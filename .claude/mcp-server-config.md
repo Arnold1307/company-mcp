@@ -338,15 +338,15 @@ Tests call `McpToolProvider` directly and verify:
 
 ## Known Issues (Task 7 Review)
 
-| Issue | Severity | Impact | Workaround | Status |
-|-------|----------|--------|-----------|--------|
-| Tenant-isolation bypass | CRITICAL | Cross-tenant data leak | Don't expose to untrusted clients | Needs fix |
-| Project-slug RLS failure | IMPORTANT | Project resolution fails under real RLS | Works in dev (superuser), fails in prod | Needs fix |
-| Missing transport tests | IMPORTANT | HTTP path not verified | Manual testing required | Needs fix |
-| Telemetry not tested | IMPORTANT | Usage events may not persist | Monitor logs for errors | Needs fix |
-| Error handling incomplete | IMPORTANT | Raw exceptions instead of 400/422 | Return 500 on missing context | Needs fix |
+| Issue | Severity | Impact | Status |
+|-------|----------|--------|--------|
+| Tenant-isolation bypass | CRITICAL | Cross-tenant data leak | ✅ FIXED |
+| Project-slug RLS failure | IMPORTANT | Project resolution fails under real RLS | ✅ FIXED |
+| Missing transport tests | IMPORTANT | HTTP path not verified | ✅ FIXED |
+| Telemetry not tested | IMPORTANT | Usage events may not persist | ✅ FIXED |
+| Error handling incomplete | IMPORTANT | Raw exceptions instead of 400/422 | ✅ FIXED |
 
-See `CLAUDE.md` for full details and recommended fixes.
+**All Task 7 critical and important issues have been fixed (commit d75b34c).**
 
 ---
 
