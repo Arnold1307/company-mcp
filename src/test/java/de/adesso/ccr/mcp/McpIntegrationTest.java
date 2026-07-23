@@ -2,9 +2,12 @@ package de.adesso.ccr.mcp;
 
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
+import de.adesso.ccr.catalog.TprItemRepository;
+import de.adesso.ccr.telemetry.TprUsageRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.reactive.server.WebTestClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -13,6 +16,9 @@ class McpIntegrationTest extends BaseIntegrationTest {
 
     @Autowired McpToolProvider toolProvider;
     @Autowired McpAuthService authService;
+    @Autowired WebTestClient webTestClient;
+    @Autowired TprUsageRepository usageRepository;
+    @Autowired TprItemRepository itemRepository;
 
     @Test
     void mcpAuthService_validToken() {
@@ -59,5 +65,148 @@ class McpIntegrationTest extends BaseIntegrationTest {
                 () -> toolProvider.loadSkill(
                         principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
                         "experimental-linter"));
+    }
+
+    @Test
+    void transportPath_skillSearch_viaHttp() {
+        String mcpPayload = """
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "tools/call",
+                  "params": {
+                    "name": "skill_search",
+                    "arguments": {"query": "style", "type": null}
+                  }
+                }""";
+
+        webTestClient.post()
+                .uri("/mcp/t/adesso/p/demo-shop")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(mcpPayload)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.result.content").isArray();
+    }
+
+    @Test
+    void transportPath_loadSkill_viaHttp() {
+        String mcpPayload = """
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "tools/call",
+                  "params": {
+                    "name": "load_skill",
+                    "arguments": {"name": "company-style-guide"}
+                  }
+                }""";
+
+        webTestClient.post()
+                .uri("/mcp/t/adesso/p/demo-shop")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(mcpPayload)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.result.content").value(content -> assertThat(content).asString().isNotBlank());
+    }
+
+    @Test
+    void telemetry_recordsSearchEvent() {
+        long beforeCount = usageRepository.count();
+
+        var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
+        toolProvider.skillSearch(
+                principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
+                "style", null);
+
+        // Give async telemetry a moment to persist
+        try {
+            Thread.sleep(100);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        long afterCount = usageRepository.count();
+        assertThat(afterCount).isGreaterThan(beforeCount);
+
+        var usage = usageRepository.findAll().stream()
+                .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_ADESSO))
+                .filter(u -> u.getAction().name().equals("SEARCH"))
+                .findFirst();
+        assertThat(usage).isPresent();
+    }
+
+    @Test
+    void telemetry_recordsLoadEvent() {
+        long beforeCount = usageRepository.count();
+
+        var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
+        toolProvider.loadSkill(
+                principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
+                "company-style-guide");
+
+        // Give async telemetry a moment to persist
+        try {
+            Thread.sleep(100);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        long afterCount = usageRepository.count();
+        assertThat(afterCount).isGreaterThan(beforeCount);
+
+        var usage = usageRepository.findAll().stream()
+                .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_ADESSO))
+                .filter(u -> u.getAction().name().equals("LOAD"))
+                .findFirst();
+        assertThat(usage).isPresent();
+    }
+
+    @Test
+    void transportPath_missingAuthHeader_returns401() {
+        String mcpPayload = """
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "tools/call",
+                  "params": {
+                    "name": "skill_search",
+                    "arguments": {"query": "style", "type": null}
+                  }
+                }""";
+
+        webTestClient.post()
+                .uri("/mcp/t/adesso/p/demo-shop")
+                .header("Content-Type", "application/json")
+                .bodyValue(mcpPayload)
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
+    void transportPath_invalidToken_returns401() {
+        String mcpPayload = """
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "tools/call",
+                  "params": {
+                    "name": "skill_search",
+                    "arguments": {"query": "style", "type": null}
+                  }
+                }""";
+
+        webTestClient.post()
+                .uri("/mcp/t/adesso/p/demo-shop")
+                .header("Authorization", "Bearer ccr_0000000000000000000000000000000000000000")
+                .header("Content-Type", "application/json")
+                .bodyValue(mcpPayload)
+                .exchange()
+                .expectStatus().isUnauthorized();
     }
 }

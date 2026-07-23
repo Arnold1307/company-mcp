@@ -1,6 +1,7 @@
 package de.adesso.ccr.config;
 
 import de.adesso.ccr.iam.ProjectRepository;
+import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.iam.TenantRepository;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
@@ -33,7 +34,7 @@ public class McpConfig {
     public WebFluxStreamableServerTransportProvider mcpTransportProvider(
             @Qualifier("mcpServerJsonMapper") JsonMapper jsonMapper,
             McpServerStreamableHttpProperties properties,
-            TenantRepository tenantRepo, ProjectRepository projectRepo) {
+            TenantRepository tenantRepo, ProjectRepository projectRepo, TenantContext tenantContext) {
         return WebFluxStreamableServerTransportProvider.builder()
                 .jsonMapper(new JacksonMcpJsonMapper(jsonMapper))
                 .messageEndpoint(properties.getMcpEndpoint())
@@ -41,23 +42,38 @@ public class McpConfig {
                 .disallowDelete(properties.isDisallowDelete())
                 .contextExtractor(serverRequest -> {
                     Map<String, Object> ctx = new HashMap<>();
-                    ctx.put("authorization", serverRequest.headers().firstHeader("Authorization"));
+                    String authHeader = serverRequest.headers().firstHeader("Authorization");
+                    if (authHeader == null || authHeader.isEmpty()) {
+                        ctx.put("authorization", null);
+                    } else {
+                        ctx.put("authorization", authHeader);
+                    }
 
                     String tenantSlug = serverRequest.headers().firstHeader("X-TPR-Tenant-Slug");
                     String projectSlug = serverRequest.headers().firstHeader("X-TPR-Project-Slug");
-                    ctx.put("tenantSlug", tenantSlug);
-                    ctx.put("projectSlug", projectSlug);
 
                     // Resolve slugs to IDs (these are blocking calls, executed synchronously as
                     // required by the McpTransportContextExtractor contract).
-                    if (tenantSlug != null) {
-                        tenantRepo.findBySlug(tenantSlug).ifPresent(t -> {
-                            ctx.put("tenantId", t.getId().toString());
-                            if (projectSlug != null) {
-                                projectRepo.findByTenantIdAndSlug(t.getId(), projectSlug)
-                                        .ifPresent(p -> ctx.put("projectId", p.getId().toString()));
+                    if (tenantSlug != null && !tenantSlug.isEmpty()) {
+                        var tenantOpt = tenantRepo.findBySlug(tenantSlug);
+                        if (tenantOpt.isPresent()) {
+                            var tenant = tenantOpt.get();
+                            ctx.put("tenantId", tenant.getId().toString());
+
+                            if (projectSlug != null && !projectSlug.isEmpty()) {
+                                tenantContext.activate(tenant.getId());
+                                var projectOpt = projectRepo.findByTenantIdAndSlug(tenant.getId(), projectSlug);
+                                if (projectOpt.isPresent()) {
+                                    ctx.put("projectId", projectOpt.get().getId().toString());
+                                } else {
+                                    // Project not found; skip projectId
+                                    // @McpTool methods will operate in tenant-only scope
+                                }
                             }
-                        });
+                        } else {
+                            // Tenant not found; skip tenantId
+                            // @McpTool methods will fail with authentication error
+                        }
                     }
 
                     return McpTransportContext.create(ctx);
