@@ -1,0 +1,35 @@
+package de.adesso.ccr;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.ResultSet;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+class MigrationTest extends BaseIntegrationTest {
+
+    @Autowired
+    DataSource dataSource;
+
+    @Test
+    void migrationsShouldRunAndSeedDataShouldExist() throws Exception {
+        try (Connection conn = dataSource.getConnection()) {
+            // Verify tables exist
+            ResultSet tables = conn.getMetaData().getTables(null, "public", "tpr_item", null);
+            assertThat(tables.next()).isTrue();
+
+            // Verify seed tenant exists (tenant table has no RLS FORCE — owner bypasses)
+            try (var stmt = conn.prepareStatement("SELECT slug FROM tenant WHERE id = ?")) {
+                stmt.setObject(1, TestSeeds.TENANT_ADESSO);
+                ResultSet rs = stmt.executeQuery();
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString("slug")).isEqualTo("adesso");
+            }
+        }
+    }
+}
