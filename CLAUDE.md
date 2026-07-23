@@ -13,14 +13,44 @@
 ### Prerequisites
 - Java 21 (with `spring.threads.virtual.enabled: true`)
 - Maven 3.8+ (or use `mvnw`/`mvnw.cmd`)
-- Docker (for PostgreSQL via docker-compose)
+- Docker & Docker Compose (for containerized PostgreSQL + app)
 - Git
 
-### Running the Project
+### Option A: Full Stack with Docker Compose (Recommended)
+
+**1. Start PostgreSQL + TPR-Platform together**
+```bash
+docker-compose up -d
+```
+- PostgreSQL runs on `localhost:5432` (DB/user/password: `tpr`/`tpr`/`tpr`)
+- TPR-Platform runs on `http://localhost:8080`
+- Flyway migrations run automatically on startup
+- Health checks monitor both services
+
+**2. Verify the stack is running**
+```bash
+curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
+  http://localhost:8080/api/v1/items
+```
+
+**3. View logs**
+```bash
+docker-compose logs -f tpr-platform
+docker-compose logs -f postgres
+```
+
+**4. Stop the stack**
+```bash
+docker-compose down
+# Remove persistent data (optional):
+docker-compose down -v
+```
+
+### Option B: Local Development (Without Docker)
 
 **1. Start PostgreSQL (docker-compose)**
 ```bash
-docker-compose up -d
+docker-compose up -d postgres
 ```
 Postgres runs on `localhost:5432`, DB/user/password all `tpr`.
 

@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
+    container_name: tpr-postgres
     ports:
       - "5432:5432"
     environment:
@@ -9,6 +10,43 @@ services:
       POSTGRES_PASSWORD: tpr
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tpr"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tpr-network
+
+  tpr-platform:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tpr-platform
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tpr
+      SPRING_DATASOURCE_USERNAME: tpr
+      SPRING_DATASOURCE_PASSWORD: tpr
+      SPRING_FLYWAY_USER: tpr
+      SPRING_FLYWAY_PASSWORD: tpr
+      SPRING_THREADS_VIRTUAL_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - tpr-network
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/v1/items"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
 volumes:
   pgdata:
+
+networks:
+  tpr-network:
+    driver: bridge
