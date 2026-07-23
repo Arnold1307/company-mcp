@@ -151,18 +151,16 @@ See `TestSeeds.java` for UUID constants.
 
 ## Known Issues & Recommendations
 
-### Task 7 Review Findings (Unfixed)
+### Task 7 Review Findings (FIXED ✅ commit d75b34c)
 
-**CRITICAL:**
-- **Tenant-isolation bypass**: `McpToolProvider` uses client-supplied tenant from headers instead of authenticated principal's tenant. Fix: use `principal.tenantId()` for resolver calls.
+**All critical and important issues have been resolved:**
+- ✅ **Tenant-isolation bypass**: `McpToolProvider` now uses `principal.tenantId()` instead of client-supplied headers
+- ✅ **Project-slug RLS failure**: `McpConfig` now activates tenant context before project table queries
+- ✅ **Transport-wiring tests**: Added WebTestClient HTTP tests exercising full MCP protocol path
+- ✅ **Telemetry persistence**: Added test assertions verifying SEARCH/LOAD events recorded in tpr_usage table
+- ✅ **Error handling**: Added comprehensive null-checks and exception wrapping for missing/invalid context headers
 
-**IMPORTANT:**
-- **Project-slug RLS failure**: `McpConfig`'s `contextExtractor` queries project table without activating tenant context. Fix: call `tenantContext.activate(tenantId)` before project lookup.
-- **Transport-wiring tests missing**: `McpIntegrationTest` calls methods directly, doesn't exercise HTTP → filter → headers → transport path.
-- **Telemetry persistence not tested**: No test verifies usage rows written to `tpr_usage` after skill_search/load_skill.
-- **Error handling incomplete**: Missing context headers throw raw exceptions instead of 400/422 responses.
-
-See `.superpowers/sdd/review-6247481..cc36cb3.diff` for full review.
+Changes summary: McpToolProvider.java (+28 lines), McpConfig.java (+25 lines), McpIntegrationTest.java (+152 lines)
 
 ### REST API Quality Recommendations (Task 6 Review)
 - Request validation missing (no DTO validation, bare Map<String, String>)
@@ -265,12 +263,14 @@ Both routes require `Authorization: Bearer ccr_...` header.
 5. Commit: `feat: add /api/v1/... endpoint`
 
 ### Deploying Stage 1
-1. Ensure Task 7 fixes are applied (tenant isolation, RLS context activation)
-2. Run full test suite locally: `./mvnw clean test`
+1. ✅ Task 7 critical and important fixes applied (commit d75b34c)
+2. Run full test suite locally: `./mvnw clean test` (requires Docker for Testcontainers Postgres)
 3. Build JAR: `./mvnw clean package`
 4. Deploy `target/tpr-platform-0.1.0-SNAPSHOT.jar` to production
 5. Run Flyway migrations on production DB (automatic on Spring Boot startup if `spring.flyway.enabled=true`)
 6. Verify MCP server responding: `curl http://prod:8080/api/v1/items -H "Authorization: Bearer ..."`
+7. Run final code review: `/superpowers:requesting-code-review` (optional, for whole-branch review)
+8. Finish development branch: `/superpowers:finishing-a-development-branch`
 
 ---
 
