@@ -1,0 +1,57 @@
+package de.papplic.ccr.portal;
+
+import de.papplic.ccr.catalog.Subscription;
+import de.papplic.ccr.catalog.SubscriptionService;
+import de.papplic.ccr.iam.TprPrincipal;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequiredArgsConstructor
+public class SubscriptionController {
+
+    private final SubscriptionService subscriptionService;
+    private final Scheduler virtualScheduler;
+
+    @GetMapping("/api/v1/subscriptions")
+    public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() ->
+                subscriptionService.findByUser(p.tenantId(), p.userId()).stream()
+                        .map(this::toMap).toList()
+        ).subscribeOn(virtualScheduler);
+    }
+
+    @PutMapping("/api/v1/items/{itemId}/subscription")
+    public Mono<Map<String, Object>> set(@PathVariable UUID itemId,
+                                          @RequestBody Map<String, Object> body,
+                                          @AuthenticationPrincipal TprPrincipal p) {
+        boolean optedIn = Boolean.parseBoolean(body.get("optedIn").toString());
+        return Mono.fromCallable(() -> toMap(
+                subscriptionService.setSubscription(p.tenantId(), p.userId(), itemId, optedIn)
+        )).subscribeOn(virtualScheduler);
+    }
+
+    @DeleteMapping("/api/v1/items/{itemId}/subscription")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> remove(@PathVariable UUID itemId,
+                              @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromRunnable(() ->
+                subscriptionService.removeSubscription(p.tenantId(), p.userId(), itemId)
+        ).subscribeOn(virtualScheduler).then();
+    }
+
+    private Map<String, Object> toMap(Subscription s) {
+        return Map.of(
+                "id", s.getId().toString(),
+                "itemId", s.getItemId().toString(),
+                "optedIn", s.isOptedIn());
+    }
+}
