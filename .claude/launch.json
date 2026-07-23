@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tpr-platform-dev",
+      "runtimeExecutable": "mvnw.cmd",
+      "runtimeArgs": [
+        "spring-boot:run"
+      ],
+      "port": 8080,
+      "url": "http://localhost:8080",
+      "description": "TPR-Plattform Spring Boot dev server (Java 21, WebFlux, MCP Server)"
+    },
+    {
+      "name": "docker-postgres",
+      "runtimeExecutable": "docker-compose",
+      "runtimeArgs": [
+        "up",
+        "-d"
+      ],
+      "port": 5432,
+      "description": "PostgreSQL 16 via docker-compose (db: tpr, user: tpr, pass: tpr)"
+    }
+  ]
+}

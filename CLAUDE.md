@@ -1,0 +1,346 @@
+# TPR-Plattform Stage 1 — Claude Code Configuration
+
+**Project:** Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant/project/user scopes.
+
+**Tech Stack:** Java 21 • Spring Boot 3.4.1 • Spring AI 2.0.0 MCP Server • PostgreSQL 16 • Flyway • Spring Security (PAT auth) • Spring Data JPA • Testcontainers
+
+**Status:** Stage 1 implementation complete (7 tasks, 6 approved, 1 pending fixes). See `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md` and `docs/superpowers/plans/2026-07-23-tpr-platform-stage1.md`.
+
+---
+
+## Quick Start
+
+### Prerequisites
+- Java 21 (with `spring.threads.virtual.enabled: true`)
+- Maven 3.8+ (or use `mvnw`/`mvnw.cmd`)
+- Docker (for PostgreSQL via docker-compose)
+- Git
+
+### Running the Project
+
+**1. Start PostgreSQL (docker-compose)**
+```bash
+docker-compose up -d
+```
+Postgres runs on `localhost:5432`, DB/user/password all `tpr`.
+
+**2. Build and run tests**
+```bash
+./mvnw clean test          # Full suite: 36/36 tests
+./mvnw clean package       # Build JAR
+```
+
+**3. Start the MCP server**
+```bash
+./mvnw spring-boot:run
+```
+Server starts on `http://localhost:8080`.
+
+**4. Access the REST API**
+```bash
+curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
+  http://localhost:8080/api/v1/items
+```
+Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_cccc...` (carol).
+
+---
+
+## Architecture Overview
+
+### Layered Design
+- **`config/`**: Spring Security (PAT auth), virtual-thread Scheduler, MCP transport provider config
+- **`iam/`**: Identity/access — tenants, projects, users, roles, PAT tokens
+- **`catalog/`**: Items, versions (with lifecycle), subscriptions
+- **`resolution/`**: Protocol-free resolver (computes effective item sets per user+project)
+- **`mcp/`**: MCP adapter — `skill_search` and `load_skill` meta-tools, context filter, auth service
+- **`portal/`**: REST API controllers (items, versions, subscriptions, tokens, resolve)
+- **`telemetry/`**: Usage event recording (async, fire-and-forget on virtual threads)
+
+### Data Flow
+1. **Request** → Spring Security extracts PAT token
+2. **Auth** → `PatAuthenticationManager` validates token hash, loads user/roles, activates RLS tenant context
+3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant
+4. **Resolver** → Computes effective item set based on precedence (USER > PROJECT > TENANT) and enforcement (PFLICHT/STANDARD/OPTIONAL)
+5. **Response** → REST API or MCP tools return resolved items with content
+
+### Key Constraints
+- **Scope precedence:** USER > PROJECT > TENANT (except PFLICHT always wins)
+- **Enforcement levels:** PFLICHT (mandatory), STANDARD (default on, opt-out), OPTIONAL (default off, opt-in)
+- **Immutable versions:** DRAFT → PUBLISHED → DEPRECATED → ARCHIVED (only one PUBLISHED per channel)
+- **Subscription opt-in carry-over:** User opt-in to a name applies across scopes (e.g., carol's opt-in to "experimental-linter" TENANT applies to PROJECT version too)
+- **5-minute cache TTL** on resolved sets per (userId, projectId)
+- **Virtual-thread blocking I/O** — JPA operations offloaded via `Mono.fromCallable().subscribeOn(virtualScheduler)`
+
+---
+
+## Development Workflow
+
+### TDD Pattern (Recommended)
+1. Write failing test first
+2. Run test to verify failure
+3. Implement production code (minimal)
+4. Run test to verify pass
+5. Commit with message: `feat: description`
+
+Example:
+```bash
+./mvnw test -Dtest=SomeIntegrationTest#someTestMethod
+# [FAIL]
+# [implement code]
+./mvnw test -Dtest=SomeIntegrationTest#someTestMethod
+# [PASS]
+git add -A && git commit -m "feat: implement feature"
+```
+
+### Running Specific Tests
+```bash
+./mvnw test -Dtest=MigrationTest
+./mvnw test -Dtest=RepositoryIntegrationTest
+./mvnw test -Dtest=AuthenticationIntegrationTest
+./mvnw test -Dtest=TprResolverIntegrationTest
+./mvnw test -Dtest=CatalogServiceIntegrationTest
+./mvnw test -Dtest=RestApiIntegrationTest
+./mvnw test -Dtest=McpIntegrationTest
+```
+
+### Adding a New Feature
+1. **Plan:** Update spec/design doc if scope changes
+2. **Task brief:** Extract from plan or write new brief
+3. **Implement:** TDD (test-first)
+4. **Test:** Run full suite to check regressions
+5. **Commit:** `git commit -m "feat: description"`
+6. **Review:** Request code review or run local checks
+
+---
+
+## Database & RLS
+
+### Flyway Migrations
+- **V1__schema.sql:** 9 tables (tenant, project, app_user, role_binding, personal_access_token, tpr_item, tpr_item_version, subscription, tpr_usage) + RLS policies
+- **V2__seed_testdata.sql:** Seed matrix (tenant papplic, users alice/bob/carol, 9 items, 2 subscriptions)
+- **V3__fix_rls_empty_tenant_context.sql:** NULLIF wrapper for `current_setting()` reset bug
+- **V4__pat_owner_bypass_for_app_role.sql:** Transfer `personal_access_token` ownership to `tpr_app` for RLS bypass
+- **V5__mcp_context_activation.sql:** (placeholder for future context management fixes)
+
+### RLS Policies
+- **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
+- **ENABLE only** (no FORCE) on: personal_access_token (allows initial PAT lookup without tenant context)
+- Policy: `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)`
+- Activation: `TenantContext.activate(tenantId)` calls `set_config('app.current_tenant_id', '<uuid>', true)`
+
+### Seed Data
+**Tenant:** papplic (a1a1a1a1-0000-4000-8000-000000000001)
+
+**Users:**
+- alice (c3c3c3c3-0000-4000-8000-000000000001) — ADMIN on TENANT
+- bob (c3c3c3c3-0000-4000-8000-000000000002) — EDITOR on demo-shop, VIEWER on backend-api
+- carol (c3c3c3c3-0000-4000-8000-000000000003) — No project roles
+
+**Projects:**
+- demo-shop (b2b2b2b2-0000-4000-8000-000000000001)
+- backend-api (b2b2b2b2-0000-4000-8000-000000000002)
+
+**PAT Tokens (test use only):**
+- alice: `ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`
+- bob: `ccr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`
+- carol: `ccr_cccccccccccccccccccccccccccccccccccccccc`
+
+See `TestSeeds.java` for UUID constants.
+
+---
+
+## Known Issues & Recommendations
+
+### Task 7 Review Findings (Unfixed)
+
+**CRITICAL:**
+- **Tenant-isolation bypass**: `McpToolProvider` uses client-supplied tenant from headers instead of authenticated principal's tenant. Fix: use `principal.tenantId()` for resolver calls.
+
+**IMPORTANT:**
+- **Project-slug RLS failure**: `McpConfig`'s `contextExtractor` queries project table without activating tenant context. Fix: call `tenantContext.activate(tenantId)` before project lookup.
+- **Transport-wiring tests missing**: `McpIntegrationTest` calls methods directly, doesn't exercise HTTP → filter → headers → transport path.
+- **Telemetry persistence not tested**: No test verifies usage rows written to `tpr_usage` after skill_search/load_skill.
+- **Error handling incomplete**: Missing context headers throw raw exceptions instead of 400/422 responses.
+
+See `.superpowers/sdd/review-6247481..cc36cb3.diff` for full review.
+
+### REST API Quality Recommendations (Task 6 Review)
+- Request validation missing (no DTO validation, bare Map<String, String>)
+- Enum parsing not fail-safe (catches enum.valueOf but not JSON deserialization)
+- GlobalExceptionHandler incomplete (no catch-all for generic exceptions)
+- SubscriptionController routing inconsistent (inline paths instead of class-level @RequestMapping)
+
+---
+
+## REST API Endpoints
+
+All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v1`
+
+### Items
+- `GET /items` — List all items (filter by ?type=TOOL|PROMPT|RESOURCE)
+- `GET /items/{itemId}` — Get single item
+- `POST /items` — Create item (body: name, displayName, description, type, scopeType, scopeId, enforcement)
+- `PUT /items/{itemId}` — Update item (body: displayName, description, enforcement)
+- `DELETE /items/{itemId}` — Delete item (rejected if PFLICHT or active subscriptions)
+
+### Versions
+- `GET /items/{itemId}/versions` — List versions for item
+- `GET /items/{itemId}/versions/{versionId}` — Get version
+- `POST /items/{itemId}/versions` — Create version (body: versionNumber, contentType, content)
+- `PUT /items/{itemId}/versions/{versionId}/publish` — DRAFT → PUBLISHED (auto-deprecates previous)
+- `PUT /items/{itemId}/versions/{versionId}/deprecate` — PUBLISHED → DEPRECATED
+- `PUT /items/{itemId}/versions/{versionId}/archive` — DEPRECATED → ARCHIVED
+
+### Subscriptions
+- `GET /subscriptions` — List user's subscriptions
+- `PUT /items/{itemId}/subscription` — Opt in/out (body: optedIn=true|false)
+- `DELETE /items/{itemId}/subscription` — Remove subscription
+
+### Tenants & Projects (Read-Only in Stage 1)
+- `GET /tenants/{slug}` — Get tenant metadata
+- `GET /tenants/{slug}/projects` — List projects for tenant
+- `GET /tenants/{slug}/projects/{projectSlug}` — Get project metadata
+
+### Tokens
+- `GET /tokens` — List user's PATs (prefix + name + expiry)
+- `POST /tokens` — Create PAT (body: name, expiresAt optional) — returns full token once
+- `DELETE /tokens/{tokenId}` — Revoke PAT
+
+### Resolve (Preview Effective Set)
+- `GET /resolve?projectSlug={slug}` — Returns resolved items for user + project context
+
+---
+
+## MCP Server Usage
+
+### Local Testing with `.mcp.json`
+
+Add to your `.mcp.json`:
+```json
+{
+  "mcpServers": {
+    "tpr": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp/t/papplic/p/demo-shop",
+      "headers": {
+        "Authorization": "Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  }
+}
+```
+
+Then use in Claude:
+- `/skill_search query` — Search effective set
+- `/load_skill name` — Load full content
+- Prompts and resources available via `/prompts/list` and `/resources/list` (Stage 2+)
+
+### URL Routes
+- `/mcp/t/{tenantSlug}/p/{projectSlug}` — Project-scoped resolution
+- `/mcp/t/{tenantSlug}` — Tenant-only resolution (projectId = null)
+
+Both routes require `Authorization: Bearer ccr_...` header.
+
+---
+
+## Common Tasks
+
+### Adding a New Item Type (Enum)
+1. Add to `ItemType.java` (or `ContentType`, `Enforcement`, etc.)
+2. Update V1 schema if adding to SQL enum
+3. Add test cases with new type
+4. Commit: `feat: add ItemType.XYZ`
+
+### Adding a New Resolver Test Scenario
+1. Seed new users/items/subscriptions in V2 seed data
+2. Add test method to `TprResolverIntegrationTest`
+3. Verify 4 resolver scenarios still pass
+4. Commit: `test: add resolver scenario for ...`
+
+### Extending REST API
+1. Add controller method (or new controller)
+2. Add DTO if complex request/response
+3. Update `GlobalExceptionHandler` if new error cases
+4. Write integration test in `RestApiIntegrationTest`
+5. Commit: `feat: add /api/v1/... endpoint`
+
+### Deploying Stage 1
+1. Ensure Task 7 fixes are applied (tenant isolation, RLS context activation)
+2. Run full test suite locally: `./mvnw clean test`
+3. Build JAR: `./mvnw clean package`
+4. Deploy `target/tpr-platform-0.1.0-SNAPSHOT.jar` to production
+5. Run Flyway migrations on production DB (automatic on Spring Boot startup if `spring.flyway.enabled=true`)
+6. Verify MCP server responding: `curl http://prod:8080/api/v1/items -H "Authorization: Bearer ..."`
+
+---
+
+## Important Files & Directories
+
+```
+├── docs/
+│   ├── superpowers/
+│   │   ├── specs/2026-07-23-tpr-platform-stage1-design.md
+│   │   └── plans/2026-07-23-tpr-platform-stage1.md
+│   └── ...
+├── .claude/
+│   ├── skills/                    # Custom skills (if defined)
+│   ├── agents/                    # Custom agent configs (if defined)
+│   └── launch.json                # Dev server config
+├── src/main/java/de/papplic/ccr/
+│   ├── TprPlatformApplication.java
+│   ├── config/
+│   ├── iam/
+│   ├── catalog/
+│   ├── resolution/
+│   ├── mcp/
+│   ├── portal/
+│   └── telemetry/
+├── src/main/resources/
+│   ├── application.yml
+│   └── db/migration/V{1-5}__*.sql
+├── src/test/java/de/papplic/ccr/
+│   ├── BaseIntegrationTest.java
+│   ├── TestSeeds.java
+│   └── **/Integration*Test.java
+├── pom.xml
+├── docker-compose.yml
+├── CLAUDE.md                      # This file
+└── .superpowers/sdd/
+    ├── progress.md
+    └── *.diff / *.brief / *.report
+```
+
+---
+
+## Contributing
+
+### Before Opening a PR
+1. Run full test suite locally and verify all pass
+2. Follow TDD: write test first, implement, verify pass
+3. Update this CLAUDE.md if behavior/architecture changes
+4. Include commit message: `feat/fix/test: description`
+5. Check Stage 1 design spec for constraints you might violate
+
+### Review Criteria
+- **Spec Compliance:** Does it match the design spec or a task brief?
+- **Test Coverage:** Are new features/fixes tested? Do all tests pass?
+- **Code Quality:** Is it clean, DRY, and well-structured? Are error cases handled?
+- **No Regressions:** Does the full suite still pass?
+
+---
+
+## References
+
+- **Design Spec:** `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md`
+- **Implementation Plan:** `docs/superpowers/plans/2026-07-23-tpr-platform-stage1.md`
+- **SDD Progress:** `.superpowers/sdd/progress.md`
+- **Spring AI MCP Server:** https://github.com/spring-projects/spring-ai
+- **Spring Boot 3.4.1:** https://spring.io/projects/spring-boot
+- **PostgreSQL Row-Level Security:** https://www.postgresql.org/docs/current/ddl-rowsecurity.html
+- **Java 21 Virtual Threads:** https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html
+
+---
+
+**Last Updated:** 2026-07-23  
+**Author:** Claude Code (Subagent-Driven Development)  
+**Status:** Stage 1 implementation (6 tasks approved, 1 task pending fixes)
