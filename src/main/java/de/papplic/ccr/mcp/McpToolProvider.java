@@ -26,12 +26,32 @@ public class McpToolProvider {
             McpTransportContext ctx,
             @McpToolParam(description = "Search query — matches against name, displayName, and description (case-insensitive substring)", required = true) String query,
             @McpToolParam(description = "Filter by type: TOOL, PROMPT, or RESOURCE", required = false) String type) {
-        TprPrincipal principal = authService.authenticate((String) ctx.get("authorization"));
-        UUID tenantId = UUID.fromString((String) ctx.get("tenantId"));
-        String projectIdStr = (String) ctx.get("projectId");
-        UUID projectId = projectIdStr != null && !projectIdStr.isEmpty() ? UUID.fromString(projectIdStr) : null;
+        try {
+            String authHeader = (String) ctx.get("authorization");
+            if (authHeader == null || authHeader.isEmpty()) {
+                throw new IllegalArgumentException("Missing Authorization header in MCP context");
+            }
 
-        return skillSearch(principal, tenantId, projectId, query, type);
+            TprPrincipal principal = authService.authenticate(authHeader);
+            UUID tenantId = principal.tenantId();
+            if (tenantId == null) {
+                throw new IllegalArgumentException("Authentication failed: tenant not found for principal");
+            }
+
+            String projectIdStr = (String) ctx.get("projectId");
+            UUID projectId = null;
+            try {
+                projectId = projectIdStr != null && !projectIdStr.isEmpty() ? UUID.fromString(projectIdStr) : null;
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid projectId format in MCP context", e);
+            }
+
+            return skillSearch(principal, tenantId, projectId, query, type);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Error in skill_search MCP tool: " + e.getMessage(), e);
+        }
     }
 
     public List<Map<String, String>> skillSearch(TprPrincipal principal, UUID tenantId, UUID projectId,
@@ -63,12 +83,32 @@ public class McpToolProvider {
     public Map<String, String> loadSkill(
             McpTransportContext ctx,
             @McpToolParam(description = "Exact name of the skill to load", required = true) String name) {
-        TprPrincipal principal = authService.authenticate((String) ctx.get("authorization"));
-        UUID tenantId = UUID.fromString((String) ctx.get("tenantId"));
-        String projectIdStr = (String) ctx.get("projectId");
-        UUID projectId = projectIdStr != null && !projectIdStr.isEmpty() ? UUID.fromString(projectIdStr) : null;
+        try {
+            String authHeader = (String) ctx.get("authorization");
+            if (authHeader == null || authHeader.isEmpty()) {
+                throw new IllegalArgumentException("Missing Authorization header in MCP context");
+            }
 
-        return loadSkill(principal, tenantId, projectId, name);
+            TprPrincipal principal = authService.authenticate(authHeader);
+            UUID tenantId = principal.tenantId();
+            if (tenantId == null) {
+                throw new IllegalArgumentException("Authentication failed: tenant not found for principal");
+            }
+
+            String projectIdStr = (String) ctx.get("projectId");
+            UUID projectId = null;
+            try {
+                projectId = projectIdStr != null && !projectIdStr.isEmpty() ? UUID.fromString(projectIdStr) : null;
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Invalid projectId format in MCP context", e);
+            }
+
+            return loadSkill(principal, tenantId, projectId, name);
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new RuntimeException("Error in load_skill MCP tool: " + e.getMessage(), e);
+        }
     }
 
     public Map<String, String> loadSkill(TprPrincipal principal, UUID tenantId, UUID projectId, String name) {
