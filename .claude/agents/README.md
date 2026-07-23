@@ -186,6 +186,54 @@ SDD execution hit the monthly spend limit while dispatching the fix subagent for
 
 ---
 
+## Optimization Agents
+
+Four specialized agents for optimizing different aspects of TPR-Plattform:
+
+### performance-analyzer
+- **Model**: Sonnet
+- **Focus**: Database query optimization, caching strategy, virtual thread tuning, MCP tool latency
+- **Use when**: "skill_search is slow", "profile resolver queries", "optimize virtual thread pool"
+- **Tools**: Grep, Bash (profiling), Read
+
+### security-analyzer
+- **Model**: Sonnet
+- **Focus**: RLS enforcement, tenant isolation, PAT token handling, attack simulation
+- **Use when**: "audit RLS", "test cross-tenant access", "verify Task 7 fixes", "check token leakage"
+- **Tools**: Grep, Read, Bash (security tests)
+
+### test-optimizer
+- **Model**: Haiku
+- **Focus**: Coverage analysis, slow test identification, mutation testing, test quality
+- **Use when**: "find untested code", "why is test suite slow?", "suggest missing tests"
+- **Tools**: Bash (JaCoCo, Pitest), Grep, Read
+
+### build-optimizer
+- **Model**: Haiku
+- **Focus**: Maven performance, Docker optimization, JAR size analysis, CI/CD improvements
+- **Use when**: "why does Maven take so long?", "reduce Docker image size", "speed up CI"
+- **Tools**: Bash (Maven profiling), Read (pom.xml, Dockerfile)
+
+### How to Invoke
+
+```
+@Agent(type="performance-analyzer")
+"profile resolver cache effectiveness"
+
+@Agent(type="security-analyzer")
+"audit RLS enforcement under production load"
+
+@Agent(type="test-optimizer")
+"find the slowest 5 tests and suggest improvements"
+
+@Agent(type="build-optimizer")
+"profile Maven build and suggest optimizations"
+```
+
+---
+
 **Status:** Stage 1 complete; Stage 2 ready for planning  
 **Last Updated:** 2026-07-23  
-**SDD Sessions:** 1 (Tasks 1-7, all implemented, 6 approved, 1 in-review)
+**Optimization Agents:** 4 new agents (performance, security, testing, build)  
+**Optimization Skills:** 5 new skills (profile-queries, cache, RLS audit, coverage, build-time)  
+**SDD Sessions:** 1 (Tasks 1-7, all implemented, 6 approved, Task 7 all critical/important issues fixed)

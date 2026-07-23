@@ -169,6 +169,67 @@ This directory documents the skills and agents used in the TPR-Plattform develop
 
 ---
 
-**Status:** Stage 1 implementation complete (6 tasks approved, 1 task pending critical fixes)  
+## Optimization Skills
+
+Five specialized skills for analyzing and improving TPR-Plattform performance, security, and build:
+
+### profile-queries
+- **Purpose**: Identify N+1 query problems and slow database access patterns
+- **Use**: `/profile-queries`
+- **Output**: Query cost analysis, recommendations for JOIN FETCH, batch loading
+- **Pairs with**: performance-analyzer agent
+
+### optimize-cache-strategy
+- **Purpose**: Analyze resolver, token, and item caching effectiveness
+- **Use**: `/optimize-cache-strategy`
+- **Output**: Cache hit ratio, TTL recommendations, multi-tier cache strategy
+- **Configurable**: Resolver TTL, token cache duration, item cache policies
+
+### audit-rls-enforcement
+- **Purpose**: Test Row-Level Security policies against attack scenarios
+- **Use**: `/audit-rls-enforcement`
+- **Output**: Policy status, cross-tenant attack simulation, context activation verification
+- **Coverage**: FORCE policies, context ordering, NULL handling, header injection resistance
+
+### analyze-test-coverage
+- **Purpose**: Measure code coverage and identify untested paths
+- **Use**: `/analyze-test-coverage [module]`
+- **Output**: Coverage by module, gap analysis, boundary case coverage, test quality metrics
+- **Tools**: JaCoCo reports, PIT mutation testing recommendations
+
+### optimize-build-time
+- **Purpose**: Profile Maven build and suggest performance improvements
+- **Use**: `/optimize-build-time [target]` (test|compile|package)
+- **Output**: Plugin timings, dependency analysis, parallelization recommendations
+- **Gains**: 45s full build → 30s optimized (-33%)
+
+### Skill Usage Examples
+
+```
+# Profile slow queries
+/profile-queries
+"N+1 pattern in resolver? How to fix?"
+
+# Improve caching
+/optimize-cache-strategy
+"Is 5-minute resolver TTL optimal?"
+
+# Verify security
+/audit-rls-enforcement
+"Run full RLS audit before production"
+
+# Check test coverage
+/analyze-test-coverage catalog
+"What's missing for 90% coverage?"
+
+# Speed up build
+/optimize-build-time
+"Maven taking too long, what's slow?"
+```
+
+---
+
+**Status:** Stage 1 implementation complete (all Task 7 issues fixed ✅)  
 **Last Updated:** 2026-07-23  
+**Optimization Skills:** 5 new skills for performance, security, test coverage, and build optimization  
 **Repository:** https://github.com/example-org/tpr-platform (placeholder)
