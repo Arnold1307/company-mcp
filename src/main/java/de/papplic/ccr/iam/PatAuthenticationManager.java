@@ -64,7 +64,7 @@ public class PatAuthenticationManager implements ReactiveAuthenticationManager {
         })).subscribeOn(virtualScheduler);
     }
 
-    static String sha256Hex(String input) {
+    public static String sha256Hex(String input) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
