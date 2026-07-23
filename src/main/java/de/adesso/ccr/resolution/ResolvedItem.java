@@ -15,6 +15,7 @@ public record ResolvedItem(
         Enforcement enforcement,
         String content,
         String contentType,
-        String versionNumber
+        String versionNumber,
+        UUID versionId
 ) {
 }

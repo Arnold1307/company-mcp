@@ -1,0 +1,42 @@
+package de.adesso.ccr.mcp;
+
+import de.adesso.ccr.iam.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.time.Instant;
+
+@Service
+@RequiredArgsConstructor
+public class McpAuthService {
+
+    private final PersonalAccessTokenRepository tokenRepo;
+    private final AppUserRepository userRepo;
+    private final TenantContext tenantContext;
+    private final TransactionTemplate transactionTemplate;
+
+    public TprPrincipal authenticate(String authorizationHeader) {
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ccr_")) {
+            throw new SecurityException("Missing or invalid authorization");
+        }
+        String rawToken = authorizationHeader.substring("Bearer ".length());
+        String hash = PatAuthenticationManager.sha256Hex(rawToken);
+
+        return transactionTemplate.execute(status -> {
+            PersonalAccessToken pat = tokenRepo.findByTokenHash(hash)
+                    .orElseThrow(() -> new SecurityException("Invalid token"));
+            if (pat.getExpiresAt() != null && pat.getExpiresAt().isBefore(Instant.now())) {
+                throw new SecurityException("Token expired");
+            }
+            // app_user is FORCE RLS — the tenant context must be activated before this query,
+            // now that we know which tenant the token belongs to.
+            tenantContext.activate(pat.getTenantId());
+            AppUser user = userRepo.findById(pat.getUserId())
+                    .orElseThrow(() -> new SecurityException("User not found"));
+            pat.setLastUsedAt(Instant.now());
+            tokenRepo.save(pat);
+            return new TprPrincipal(user.getId(), user.getTenantId(), user.getUsername());
+        });
+    }
+}

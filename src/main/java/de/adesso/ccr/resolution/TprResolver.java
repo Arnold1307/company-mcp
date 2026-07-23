@@ -98,7 +98,7 @@ public class TprResolver {
             result.add(new ResolvedItem(
                     winner.getId(), winner.getName(), winner.getDisplayName(),
                     winner.getType(), winner.getScopeType(), winner.getEnforcement(),
-                    v.getContent(), v.getContentType().name(), v.getVersionNumber()));
+                    v.getContent(), v.getContentType().name(), v.getVersionNumber(), v.getId()));
         }
 
         return result;
