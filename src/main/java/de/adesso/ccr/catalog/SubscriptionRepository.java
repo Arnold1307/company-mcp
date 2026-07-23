@@ -7,5 +7,6 @@ import java.util.UUID;
 
 public interface SubscriptionRepository extends JpaRepository<Subscription, UUID> {
     List<Subscription> findByUserId(UUID userId);
+    List<Subscription> findByItemId(UUID itemId);
     Optional<Subscription> findByUserIdAndItemId(UUID userId, UUID itemId);
 }
