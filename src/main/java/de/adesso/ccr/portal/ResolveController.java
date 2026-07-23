@@ -1,0 +1,56 @@
+package de.adesso.ccr.portal;
+
+import de.adesso.ccr.iam.ProjectRepository;
+import de.adesso.ccr.iam.TenantContext;
+import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.resolution.ResolvedItem;
+import de.adesso.ccr.resolution.TprResolver;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/resolve")
+@RequiredArgsConstructor
+public class ResolveController {
+
+    private final TprResolver resolver;
+    private final ProjectRepository projectRepo;
+    private final TenantContext tenantContext;
+    private final TransactionTemplate transactionTemplate;
+    private final Scheduler virtualScheduler;
+
+    @GetMapping
+    public Mono<List<Map<String, Object>>> resolve(
+            @RequestParam(required = false) String projectSlug,
+            @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> {
+            UUID projectId = null;
+            if (projectSlug != null) {
+                projectId = transactionTemplate.execute(status -> {
+                    tenantContext.activate(p.tenantId());
+                    return projectRepo.findByTenantIdAndSlug(p.tenantId(), projectSlug)
+                            .orElseThrow().getId();
+                });
+            }
+            List<ResolvedItem> resolved = resolver.resolve(p.tenantId(), p.userId(), projectId);
+            return resolved.stream()
+                    .map(r -> Map.<String, Object>of(
+                            "name", r.name(),
+                            "displayName", r.displayName(),
+                            "type", r.type().name(),
+                            "scopeType", r.scopeType().name(),
+                            "enforcement", r.enforcement().name(),
+                            "versionNumber", r.versionNumber(),
+                            "contentType", r.contentType()))
+                    .toList();
+        }).subscribeOn(virtualScheduler);
+    }
+}

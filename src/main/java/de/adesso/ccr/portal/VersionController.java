@@ -1,0 +1,89 @@
+package de.adesso.ccr.portal;
+
+import de.adesso.ccr.catalog.ContentType;
+import de.adesso.ccr.catalog.TprItemVersion;
+import de.adesso.ccr.catalog.VersionService;
+import de.adesso.ccr.iam.TprPrincipal;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/v1/items/{itemId}/versions")
+@RequiredArgsConstructor
+public class VersionController {
+
+    private final VersionService versionService;
+    private final Scheduler virtualScheduler;
+
+    @GetMapping
+    public Mono<List<Map<String, Object>>> list(@PathVariable UUID itemId,
+                                                 @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() ->
+                versionService.findByItemId(p.tenantId(), itemId).stream()
+                        .map(this::toMap).toList()
+        ).subscribeOn(virtualScheduler);
+    }
+
+    @GetMapping("/{versionId}")
+    public Mono<Map<String, Object>> get(@PathVariable UUID itemId,
+                                          @PathVariable UUID versionId,
+                                          @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> toMap(versionService.findById(p.tenantId(), versionId)))
+                .subscribeOn(virtualScheduler);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<Map<String, Object>> create(@PathVariable UUID itemId,
+                                             @RequestBody Map<String, String> body,
+                                             @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> toMap(versionService.create(
+                p.tenantId(), itemId,
+                body.get("versionNumber"),
+                ContentType.valueOf(body.get("contentType")),
+                body.get("content")
+        ))).subscribeOn(virtualScheduler);
+    }
+
+    @PutMapping("/{versionId}/publish")
+    public Mono<Map<String, Object>> publish(@PathVariable UUID itemId,
+                                              @PathVariable UUID versionId,
+                                              @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> toMap(versionService.publish(p.tenantId(), versionId)))
+                .subscribeOn(virtualScheduler);
+    }
+
+    @PutMapping("/{versionId}/deprecate")
+    public Mono<Map<String, Object>> deprecate(@PathVariable UUID itemId,
+                                                @PathVariable UUID versionId,
+                                                @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> toMap(versionService.deprecate(p.tenantId(), versionId)))
+                .subscribeOn(virtualScheduler);
+    }
+
+    @PutMapping("/{versionId}/archive")
+    public Mono<Map<String, Object>> archive(@PathVariable UUID itemId,
+                                              @PathVariable UUID versionId,
+                                              @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> toMap(versionService.archive(p.tenantId(), versionId)))
+                .subscribeOn(virtualScheduler);
+    }
+
+    private Map<String, Object> toMap(TprItemVersion v) {
+        return Map.of(
+                "id", v.getId().toString(),
+                "versionNumber", v.getVersionNumber(),
+                "channel", v.getChannel().name(),
+                "lifecycle", v.getLifecycle().name(),
+                "contentType", v.getContentType().name(),
+                "content", v.getContent());
+    }
+}
