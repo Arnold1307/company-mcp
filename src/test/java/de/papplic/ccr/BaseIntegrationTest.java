@@ -5,6 +5,10 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+
 @ActiveProfiles("test")
 public abstract class BaseIntegrationTest {
 
@@ -14,14 +18,38 @@ public abstract class BaseIntegrationTest {
                     .withUsername("tpr")
                     .withPassword("tpr");
 
+    // Testcontainers' postgres image makes the configured POSTGRES_USER ("tpr") the
+    // bootstrap superuser. Superusers always bypass Row Level Security, regardless of
+    // FORCE ROW LEVEL SECURITY, which would make RLS tests pass vacuously. We provision
+    // a separate non-superuser login role that the application (JPA/Hikari) connects as,
+    // while Flyway keeps migrating the schema as the superuser owner "tpr".
+    static final String APP_ROLE = "tpr_app";
+    static final String APP_ROLE_PASSWORD = "tpr_app";
+
     static {
         POSTGRES.start();
+        try (Connection connection = POSTGRES.createConnection("");
+             Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE " + APP_ROLE + " LOGIN PASSWORD '" + APP_ROLE_PASSWORD + "'");
+            statement.execute("GRANT USAGE ON SCHEMA public TO " + APP_ROLE);
+            statement.execute("ALTER DEFAULT PRIVILEGES FOR ROLE " + POSTGRES.getUsername()
+                    + " IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO " + APP_ROLE);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to provision non-superuser application role", e);
+        }
     }
 
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
+        // Flyway migrates the schema using the superuser owner role.
+        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
+
+        // The application datasource (JPA/Hikari) connects as the non-superuser role
+        // so that Row Level Security policies are actually enforced in tests.
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
+        registry.add("spring.datasource.username", () -> APP_ROLE);
+        registry.add("spring.datasource.password", () -> APP_ROLE_PASSWORD);
     }
 }
