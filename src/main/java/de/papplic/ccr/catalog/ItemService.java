@@ -2,6 +2,7 @@ package de.papplic.ccr.catalog;
 
 import de.papplic.ccr.iam.ScopeType;
 import de.papplic.ccr.iam.TenantContext;
+import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.resolution.ResolutionCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -37,7 +38,22 @@ public class ItemService {
     @Transactional(readOnly = true)
     public TprItem findById(UUID tenantId, UUID itemId) {
         tenantContext.activate(tenantId);
-        return itemRepo.findById(itemId).orElseThrow(() -> new NoSuchElementException("Item not found"));
+        return requireItemInTenant(tenantId, itemId);
+    }
+
+    /**
+     * Loads an item and asserts it belongs to {@code requiredTenantId}. This is the
+     * application-layer IDOR guard: even if Row-Level Security is bypassed and the
+     * repository returns a foreign-tenant row, a cross-tenant access fails here.
+     */
+    private TprItem requireItemInTenant(UUID requiredTenantId, UUID itemId) {
+        TprItem item = itemRepo.findById(itemId)
+                .orElseThrow(() -> new NoSuchElementException("Item not found"));
+        if (!item.getTenantId().equals(requiredTenantId)) {
+            throw new ForbiddenException(
+                    "Item " + itemId + " not in tenant " + requiredTenantId);
+        }
+        return item;
     }
 
     @Transactional
@@ -64,8 +80,7 @@ public class ItemService {
     public TprItem update(UUID tenantId, UUID itemId, String displayName, String description,
                           Enforcement enforcement) {
         tenantContext.activate(tenantId);
-        TprItem item = itemRepo.findById(itemId)
-                .orElseThrow(() -> new NoSuchElementException("Item not found"));
+        TprItem item = requireItemInTenant(tenantId, itemId);
         item.setDisplayName(displayName);
         if (description != null) item.setDescription(description);
         item.setEnforcement(enforcement);
@@ -77,8 +92,7 @@ public class ItemService {
     @Transactional
     public void delete(UUID tenantId, UUID itemId) {
         tenantContext.activate(tenantId);
-        TprItem item = itemRepo.findById(itemId)
-                .orElseThrow(() -> new NoSuchElementException("Item not found"));
+        TprItem item = requireItemInTenant(tenantId, itemId);
         if (item.getEnforcement() == Enforcement.PFLICHT) {
             throw new IllegalStateException("Cannot delete PFLICHT items");
         }

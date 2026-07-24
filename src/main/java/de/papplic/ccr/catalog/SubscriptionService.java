@@ -1,12 +1,14 @@
 package de.papplic.ccr.catalog;
 
 import de.papplic.ccr.iam.TenantContext;
+import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.resolution.ResolutionCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -15,6 +17,7 @@ import java.util.UUID;
 public class SubscriptionService {
 
     private final SubscriptionRepository subscriptionRepo;
+    private final TprItemRepository itemRepo;
     private final TenantContext tenantContext;
     private final ResolutionCache cache;
 
@@ -33,6 +36,7 @@ public class SubscriptionService {
     @Transactional
     public Subscription setSubscription(UUID tenantId, UUID userId, UUID itemId, boolean optedIn) {
         tenantContext.activate(tenantId);
+        requireItemInTenant(tenantId, itemId);
         Subscription sub = subscriptionRepo.findByUserIdAndItemId(userId, itemId)
                 .orElseGet(() -> {
                     Subscription s = new Subscription();
@@ -45,6 +49,20 @@ public class SubscriptionService {
         Subscription saved = subscriptionRepo.save(sub);
         cache.invalidateAll();
         return saved;
+    }
+
+    /**
+     * Asserts the target item belongs to {@code requiredTenantId} before a
+     * subscription is created or modified. Prevents a user in one tenant from
+     * subscribing to an item owned by another tenant (application-layer IDOR guard).
+     */
+    private void requireItemInTenant(UUID requiredTenantId, UUID itemId) {
+        TprItem item = itemRepo.findById(itemId)
+                .orElseThrow(() -> new NoSuchElementException("Item not found"));
+        if (!item.getTenantId().equals(requiredTenantId)) {
+            throw new ForbiddenException(
+                    "Item " + itemId + " not in tenant " + requiredTenantId);
+        }
     }
 
     @Transactional
