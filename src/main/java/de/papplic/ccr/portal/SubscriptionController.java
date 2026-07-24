@@ -3,6 +3,8 @@ package de.papplic.ccr.portal;
 import de.papplic.ccr.catalog.Subscription;
 import de.papplic.ccr.catalog.SubscriptionService;
 import de.papplic.ccr.iam.TprPrincipal;
+import de.papplic.ccr.portal.dto.SetSubscriptionRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,11 +33,10 @@ public class SubscriptionController {
 
     @PutMapping("/api/v1/items/{itemId}/subscription")
     public Mono<Map<String, Object>> set(@PathVariable UUID itemId,
-                                          @RequestBody Map<String, Object> body,
+                                          @Valid @RequestBody SetSubscriptionRequest request,
                                           @AuthenticationPrincipal TprPrincipal p) {
-        boolean optedIn = Boolean.parseBoolean(body.get("optedIn").toString());
         return Mono.fromCallable(() -> toMap(
-                subscriptionService.setSubscription(p.tenantId(), p.userId(), itemId, optedIn)
+                subscriptionService.setSubscription(p.tenantId(), p.userId(), itemId, request.getOptedIn())
         )).subscribeOn(virtualScheduler);
     }
 
