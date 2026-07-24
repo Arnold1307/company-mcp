@@ -54,11 +54,12 @@ public class PatAuthenticationManager implements ReactiveAuthenticationManager {
             pat.setLastUsedAt(Instant.now());
             tokenRepo.save(pat);
 
-            TprPrincipal principal = new TprPrincipal(user.getId(), user.getTenantId(), user.getUsername());
-
             List<SimpleGrantedAuthority> authorities = roles.stream()
                     .map(rb -> new SimpleGrantedAuthority("ROLE_" + rb.getRole().name()))
                     .toList();
+
+            TprPrincipal principal = new TprPrincipal(
+                    user.getId(), user.getTenantId(), user.getUsername(), authorities);
 
             return (Authentication) new TprAuthentication(principal, authorities);
         })).subscribeOn(virtualScheduler);
