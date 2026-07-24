@@ -27,8 +27,11 @@ services:
       - "8080:8080"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tpr
-      SPRING_DATASOURCE_USERNAME: tpr
-      SPRING_DATASOURCE_PASSWORD: tpr
+      # Application connects as the non-superuser role (RLS enforced). The role is
+      # provisioned by Flyway migration V5, which runs as the superuser below.
+      SPRING_DATASOURCE_USERNAME: tpr_app
+      SPRING_DATASOURCE_PASSWORD: tpr_app
+      # Flyway performs schema management (DDL + role provisioning) as the superuser.
       SPRING_FLYWAY_USER: tpr
       SPRING_FLYWAY_PASSWORD: tpr
       SPRING_THREADS_VIRTUAL_ENABLED: "true"
