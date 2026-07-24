@@ -4,6 +4,9 @@ import de.adesso.ccr.catalog.*;
 import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.ScopeType;
 import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.portal.dto.CreateItemRequest;
+import de.adesso.ccr.portal.dto.UpdateItemRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -44,19 +47,19 @@ public class ItemController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<Map<String, Object>> create(@RequestBody Map<String, String> body,
+    public Mono<Map<String, Object>> create(@Valid @RequestBody CreateItemRequest request,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
             rbacAuthorizer.requireAdmin(p.tenantId(), p);
             TprItem item = itemService.create(
                     p.tenantId(),
-                    body.get("name"),
-                    body.get("displayName"),
-                    body.get("description"),
-                    ItemType.valueOf(body.get("type")),
-                    ScopeType.valueOf(body.get("scopeType")),
-                    UUID.fromString(body.get("scopeId")),
-                    Enforcement.valueOf(body.get("enforcement")),
+                    request.getName(),
+                    request.getDisplayName(),
+                    request.getDescription(),
+                    ItemType.valueOf(request.getType()),
+                    ScopeType.valueOf(request.getScopeType()),
+                    UUID.fromString(request.getScopeId()),
+                    Enforcement.valueOf(request.getEnforcement()),
                     p.userId());
             return toMap(item);
         }).subscribeOn(virtualScheduler);
@@ -64,15 +67,15 @@ public class ItemController {
 
     @PutMapping("/{itemId}")
     public Mono<Map<String, Object>> update(@PathVariable UUID itemId,
-                                             @RequestBody Map<String, String> body,
+                                             @Valid @RequestBody UpdateItemRequest request,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
             rbacAuthorizer.requireAdmin(p.tenantId(), p);
             TprItem item = itemService.update(
                     p.tenantId(), itemId,
-                    body.get("displayName"),
-                    body.get("description"),
-                    Enforcement.valueOf(body.get("enforcement")));
+                    request.getDisplayName(),
+                    request.getDescription(),
+                    Enforcement.valueOf(request.getEnforcement()));
             return toMap(item);
         }).subscribeOn(virtualScheduler);
     }

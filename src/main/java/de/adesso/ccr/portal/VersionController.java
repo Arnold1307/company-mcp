@@ -5,6 +5,8 @@ import de.adesso.ccr.catalog.TprItemVersion;
 import de.adesso.ccr.catalog.VersionService;
 import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.portal.dto.CreateVersionRequest;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -45,13 +47,13 @@ public class VersionController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Map<String, Object>> create(@PathVariable UUID itemId,
-                                             @RequestBody Map<String, String> body,
+                                             @Valid @RequestBody CreateVersionRequest request,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> toMap(versionService.create(
                 p.tenantId(), itemId,
-                body.get("versionNumber"),
-                ContentType.valueOf(body.get("contentType")),
-                body.get("content")
+                request.getVersionNumber(),
+                ContentType.valueOf(request.getContentType()),
+                request.getContent()
         ))).subscribeOn(virtualScheduler);
     }
 
