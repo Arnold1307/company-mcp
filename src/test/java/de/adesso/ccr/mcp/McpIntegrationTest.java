@@ -4,10 +4,13 @@ import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
 import de.adesso.ccr.catalog.TprItemRepository;
 import de.adesso.ccr.telemetry.TprUsageRepository;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.reactive.server.WebTestClient;
+
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -76,7 +79,7 @@ class McpIntegrationTest extends BaseIntegrationTest {
                   "method": "tools/call",
                   "params": {
                     "name": "skill_search",
-                    "arguments": {"query": "style", "type": null}
+                    "arguments": {"query": "style"}
                   }
                 }""";
 
@@ -124,15 +127,14 @@ class McpIntegrationTest extends BaseIntegrationTest {
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
                 "style", null);
 
-        // Give async telemetry a moment to persist
-        try {
-            Thread.sleep(100);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
-        long afterCount = usageRepository.count();
-        assertThat(afterCount).isGreaterThan(beforeCount);
+        // Wait for async telemetry to persist
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(2))
+                .pollInterval(Duration.ofMillis(50))
+                .untilAsserted(() -> {
+                    long afterCount = usageRepository.count();
+                    assertThat(afterCount).isGreaterThan(beforeCount);
+                });
 
         var usage = usageRepository.findAll().stream()
                 .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_ADESSO))
@@ -150,15 +152,14 @@ class McpIntegrationTest extends BaseIntegrationTest {
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
                 "company-style-guide");
 
-        // Give async telemetry a moment to persist
-        try {
-            Thread.sleep(100);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-
-        long afterCount = usageRepository.count();
-        assertThat(afterCount).isGreaterThan(beforeCount);
+        // Wait for async telemetry to persist
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(2))
+                .pollInterval(Duration.ofMillis(50))
+                .untilAsserted(() -> {
+                    long afterCount = usageRepository.count();
+                    assertThat(afterCount).isGreaterThan(beforeCount);
+                });
 
         var usage = usageRepository.findAll().stream()
                 .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_ADESSO))
@@ -176,7 +177,7 @@ class McpIntegrationTest extends BaseIntegrationTest {
                   "method": "tools/call",
                   "params": {
                     "name": "skill_search",
-                    "arguments": {"query": "style", "type": null}
+                    "arguments": {"query": "style"}
                   }
                 }""";
 
@@ -197,7 +198,7 @@ class McpIntegrationTest extends BaseIntegrationTest {
                   "method": "tools/call",
                   "params": {
                     "name": "skill_search",
-                    "arguments": {"query": "style", "type": null}
+                    "arguments": {"query": "style"}
                   }
                 }""";
 
