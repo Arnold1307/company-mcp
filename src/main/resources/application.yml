@@ -7,9 +7,11 @@ spring:
       enabled: true
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/tpr
-    username: tpr
-    password: tpr
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tpr}
+    # Application connects as the non-superuser role so Row-Level Security is
+    # actually enforced. RLSValidator fails startup if this resolves to a superuser.
+    username: ${SPRING_DATASOURCE_USERNAME:tpr_app}
+    password: ${SPRING_DATASOURCE_PASSWORD:tpr_app}
     hikari:
       maximum-pool-size: 20
 
@@ -24,6 +26,10 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Flyway manages the schema as the superuser owner (DDL + role provisioning),
+    # while the application datasource above connects as the non-superuser tpr_app.
+    user: ${SPRING_FLYWAY_USER:tpr}
+    password: ${SPRING_FLYWAY_PASSWORD:tpr}
 
   ai:
     mcp:
