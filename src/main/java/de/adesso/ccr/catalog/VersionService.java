@@ -1,6 +1,7 @@
 package de.adesso.ccr.catalog;
 
 import de.adesso.ccr.iam.TenantContext;
+import de.adesso.ccr.iam.exception.ForbiddenException;
 import de.adesso.ccr.resolution.ResolutionCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,7 +28,22 @@ public class VersionService {
     @Transactional(readOnly = true)
     public TprItemVersion findById(UUID tenantId, UUID versionId) {
         tenantContext.activate(tenantId);
-        return versionRepo.findById(versionId).orElseThrow(() -> new NoSuchElementException("Version not found"));
+        return requireVersionInTenant(tenantId, versionId);
+    }
+
+    /**
+     * Loads a version and asserts it belongs to {@code requiredTenantId}. The
+     * version carries its own {@code tenant_id}, so ownership is validated directly.
+     * This is the application-layer IDOR guard complementing Row-Level Security.
+     */
+    private TprItemVersion requireVersionInTenant(UUID requiredTenantId, UUID versionId) {
+        TprItemVersion version = versionRepo.findById(versionId)
+                .orElseThrow(() -> new NoSuchElementException("Version not found"));
+        if (!version.getTenantId().equals(requiredTenantId)) {
+            throw new ForbiddenException(
+                    "Version " + versionId + " not in tenant " + requiredTenantId);
+        }
+        return version;
     }
 
     @Transactional
@@ -50,8 +66,7 @@ public class VersionService {
     @Transactional
     public TprItemVersion publish(UUID tenantId, UUID versionId) {
         tenantContext.activate(tenantId);
-        TprItemVersion version = versionRepo.findById(versionId)
-                .orElseThrow(() -> new NoSuchElementException("Version not found"));
+        TprItemVersion version = requireVersionInTenant(tenantId, versionId);
         if (version.getLifecycle() != Lifecycle.DRAFT) {
             throw new IllegalStateException("Only DRAFT versions can be published");
         }
@@ -71,8 +86,7 @@ public class VersionService {
     @Transactional
     public TprItemVersion deprecate(UUID tenantId, UUID versionId) {
         tenantContext.activate(tenantId);
-        TprItemVersion version = versionRepo.findById(versionId)
-                .orElseThrow(() -> new NoSuchElementException("Version not found"));
+        TprItemVersion version = requireVersionInTenant(tenantId, versionId);
         if (version.getLifecycle() != Lifecycle.PUBLISHED) {
             throw new IllegalStateException("Only PUBLISHED versions can be deprecated");
         }
@@ -85,8 +99,7 @@ public class VersionService {
     @Transactional
     public TprItemVersion archive(UUID tenantId, UUID versionId) {
         tenantContext.activate(tenantId);
-        TprItemVersion version = versionRepo.findById(versionId)
-                .orElseThrow(() -> new NoSuchElementException("Version not found"));
+        TprItemVersion version = requireVersionInTenant(tenantId, versionId);
         if (version.getLifecycle() != Lifecycle.DEPRECATED) {
             throw new IllegalStateException("Only DEPRECATED versions can be archived");
         }
