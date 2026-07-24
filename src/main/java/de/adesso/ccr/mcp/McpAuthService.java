@@ -36,7 +36,9 @@ public class McpAuthService {
                     .orElseThrow(() -> new SecurityException("User not found"));
             pat.setLastUsedAt(Instant.now());
             tokenRepo.save(pat);
-            return new TprPrincipal(user.getId(), user.getTenantId(), user.getUsername());
+            // MCP surface exposes read-only meta-tools; no write RBAC is enforced here,
+            // so the principal carries no granted authorities.
+            return new TprPrincipal(user.getId(), user.getTenantId(), user.getUsername(), java.util.List.of());
         });
     }
 }

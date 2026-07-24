@@ -3,6 +3,7 @@ package de.adesso.ccr.portal;
 import de.adesso.ccr.catalog.ContentType;
 import de.adesso.ccr.catalog.TprItemVersion;
 import de.adesso.ccr.catalog.VersionService;
+import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.TprPrincipal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,6 +23,7 @@ public class VersionController {
 
     private final VersionService versionService;
     private final Scheduler virtualScheduler;
+    private final RBACAuthorizer rbacAuthorizer;
 
     @GetMapping
     public Mono<List<Map<String, Object>>> list(@PathVariable UUID itemId,
@@ -57,24 +59,30 @@ public class VersionController {
     public Mono<Map<String, Object>> publish(@PathVariable UUID itemId,
                                               @PathVariable UUID versionId,
                                               @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> toMap(versionService.publish(p.tenantId(), versionId)))
-                .subscribeOn(virtualScheduler);
+        return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireEditor(null, p);
+            return toMap(versionService.publish(p.tenantId(), versionId));
+        }).subscribeOn(virtualScheduler);
     }
 
     @PutMapping("/{versionId}/deprecate")
     public Mono<Map<String, Object>> deprecate(@PathVariable UUID itemId,
                                                 @PathVariable UUID versionId,
                                                 @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> toMap(versionService.deprecate(p.tenantId(), versionId)))
-                .subscribeOn(virtualScheduler);
+        return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireEditor(null, p);
+            return toMap(versionService.deprecate(p.tenantId(), versionId));
+        }).subscribeOn(virtualScheduler);
     }
 
     @PutMapping("/{versionId}/archive")
     public Mono<Map<String, Object>> archive(@PathVariable UUID itemId,
                                               @PathVariable UUID versionId,
                                               @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> toMap(versionService.archive(p.tenantId(), versionId)))
-                .subscribeOn(virtualScheduler);
+        return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireEditor(null, p);
+            return toMap(versionService.archive(p.tenantId(), versionId));
+        }).subscribeOn(virtualScheduler);
     }
 
     private Map<String, Object> toMap(TprItemVersion v) {

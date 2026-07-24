@@ -1,0 +1,75 @@
+package de.adesso.ccr.config;
+
+import de.adesso.ccr.BaseIntegrationTest;
+import de.adesso.ccr.TestSeeds;
+import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.iam.exception.ForbiddenException;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class RBACAuthorizerTest extends BaseIntegrationTest {
+
+    @Autowired
+    RBACAuthorizer rbacAuthorizer;
+
+    @Test
+    void requireAdmin_withAdminRole_succeeds() {
+        var principal = new TprPrincipal(
+                TestSeeds.USER_ALICE, TestSeeds.TENANT_ADESSO, "alice",
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        assertThatCode(() -> rbacAuthorizer.requireAdmin(TestSeeds.TENANT_ADESSO, principal))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireAdmin_withoutAdminRole_throwsForbidden() {
+        var principal = new TprPrincipal(
+                TestSeeds.USER_CAROL, TestSeeds.TENANT_ADESSO, "carol",
+                List.of());
+
+        assertThatThrownBy(() -> rbacAuthorizer.requireAdmin(TestSeeds.TENANT_ADESSO, principal))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("ADMIN");
+    }
+
+    @Test
+    void requireEditor_withEditorRole_succeeds() {
+        var principal = new TprPrincipal(
+                TestSeeds.USER_BOB, TestSeeds.TENANT_ADESSO, "bob",
+                List.of(new SimpleGrantedAuthority("ROLE_EDITOR")));
+
+        assertThatCode(() -> rbacAuthorizer.requireEditor(TestSeeds.PROJECT_DEMO_SHOP, principal))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireEditor_withAdminRole_succeeds() {
+        // ADMIN satisfies the EDITOR-or-ADMIN requirement.
+        var principal = new TprPrincipal(
+                TestSeeds.USER_ALICE, TestSeeds.TENANT_ADESSO, "alice",
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        assertThatCode(() -> rbacAuthorizer.requireEditor(TestSeeds.PROJECT_DEMO_SHOP, principal))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireEditor_withoutRole_throwsForbidden() {
+        var principal = new TprPrincipal(
+                TestSeeds.USER_CAROL, TestSeeds.TENANT_ADESSO, "carol",
+                List.of());
+
+        assertThatThrownBy(() -> rbacAuthorizer.requireEditor(TestSeeds.PROJECT_DEMO_SHOP, principal))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageContaining("EDITOR");
+    }
+}

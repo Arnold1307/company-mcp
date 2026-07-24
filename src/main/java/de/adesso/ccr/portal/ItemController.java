@@ -1,6 +1,7 @@
 package de.adesso.ccr.portal;
 
 import de.adesso.ccr.catalog.*;
+import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.ScopeType;
 import de.adesso.ccr.iam.TprPrincipal;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class ItemController {
 
     private final ItemService itemService;
     private final Scheduler virtualScheduler;
+    private final RBACAuthorizer rbacAuthorizer;
 
     @GetMapping
     public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p,
@@ -45,6 +47,7 @@ public class ItemController {
     public Mono<Map<String, Object>> create(@RequestBody Map<String, String> body,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireAdmin(p.tenantId(), p);
             TprItem item = itemService.create(
                     p.tenantId(),
                     body.get("name"),
@@ -64,6 +67,7 @@ public class ItemController {
                                              @RequestBody Map<String, String> body,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireAdmin(p.tenantId(), p);
             TprItem item = itemService.update(
                     p.tenantId(), itemId,
                     body.get("displayName"),
@@ -77,8 +81,10 @@ public class ItemController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> delete(@PathVariable UUID itemId,
                               @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromRunnable(() -> itemService.delete(p.tenantId(), itemId))
-                .subscribeOn(virtualScheduler).then();
+        return Mono.fromRunnable(() -> {
+            rbacAuthorizer.requireAdmin(p.tenantId(), p);
+            itemService.delete(p.tenantId(), itemId);
+        }).subscribeOn(virtualScheduler).then();
     }
 
     private Map<String, Object> toMap(TprItem item) {
