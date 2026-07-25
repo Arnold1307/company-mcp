@@ -1,5 +1,53 @@
+# ===== Java / Maven =====
 target/
 *.class
-.idea/
 *.iml
-.vscode/
+
+# ===== IDEs and editors =====
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# IDE - VSCode
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# ===== Nx / Angular frontend =====
+# compiled output
+dist
+tmp
+/out-tsc
+
+# dependencies
+node_modules
+
+# frontend-maven-plugin installed toolchain
+/node
+
+# misc
+/.sass-cache
+/connect.lock
+/coverage
+/libpeerconnection.log
+npm-debug.log
+yarn-error.log
+testem.log
+/typings
+
+# Nx cache
+.nx/cache
+.nx/workspace-data
+
+# Angular cache
+.angular
+
+# ===== System Files =====
+.DS_Store
+Thumbs.db
