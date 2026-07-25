@@ -1,0 +1,12 @@
+.git
+node_modules
+dist
+tmp
+out-tsc
+coverage
+.angular
+.nx
+*.log
+npm-debug.log
+.DS_Store
+Thumbs.db

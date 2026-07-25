@@ -1,0 +1,11 @@
+.git
+target
+*.log
+*.swp
+*.swo
+*~
+.idea
+.gradle
+.m2
+.DS_Store
+Thumbs.db
