@@ -26,6 +26,21 @@ public class AppUser {
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
+    /**
+     * Provisioning role assigned during OIDC login. Stored as VARCHAR and constrained to
+     * the {@link AppRole} value set by a DB CHECK constraint (see migration V6).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "app_role", nullable = false)
+    private AppRole appRole = AppRole.VIEWER;
+
+    /**
+     * Entra ID immutable object id ({@code oid} claim) linking this internal user to the
+     * external OIDC identity. {@code null} for password-authenticated Stage 1 seed users.
+     */
+    @Column(name = "oauth2_id")
+    private String oauth2Id;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

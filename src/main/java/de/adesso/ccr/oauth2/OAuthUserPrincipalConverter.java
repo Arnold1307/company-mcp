@@ -1,8 +1,10 @@
 package de.adesso.ccr.oauth2;
 
+import de.adesso.ccr.iam.AppRole;
+import de.adesso.ccr.iam.AppUser;
 import de.adesso.ccr.iam.TprPrincipal;
 import de.adesso.ccr.oauth2.JwtTokenExtractor.EntraIdClaims;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
@@ -31,10 +33,67 @@ import java.util.UUID;
  * path ({@code de.adesso.ccr.iam.PatAuthenticationManager}).
  */
 @Component
-@RequiredArgsConstructor
 public class OAuthUserPrincipalConverter {
 
     private final JwtTokenExtractor jwtTokenExtractor;
+    private final OidcUserService oidcUserService;
+    private final RoleProvisioner roleProvisioner;
+
+    /**
+     * Full constructor used by the Spring context: provisioning collaborators are wired so
+     * {@link #toProvisionedPrincipal(Map)} can create/reconcile the internal user.
+     */
+    @Autowired
+    public OAuthUserPrincipalConverter(JwtTokenExtractor jwtTokenExtractor,
+                                       OidcUserService oidcUserService,
+                                       RoleProvisioner roleProvisioner) {
+        this.jwtTokenExtractor = jwtTokenExtractor;
+        this.oidcUserService = oidcUserService;
+        this.roleProvisioner = roleProvisioner;
+    }
+
+    /**
+     * Claim-only constructor for standalone unit testing of the pure mapping methods.
+     * The provisioning methods ({@code toProvisionedPrincipal}) are unavailable.
+     */
+    public OAuthUserPrincipalConverter(JwtTokenExtractor jwtTokenExtractor) {
+        this(jwtTokenExtractor, null, null);
+    }
+
+    /**
+     * Provision (create-if-not-exists) the internal {@link AppUser} for an {@link OidcUser}
+     * and return a principal bound to that internal identity. See {@link #toProvisionedPrincipal(Map)}.
+     */
+    public TprPrincipal toProvisionedPrincipal(OidcUser oidcUser) {
+        return toProvisionedPrincipal(oidcUser.getClaims());
+    }
+
+    /**
+     * Provision the internal {@link AppUser} for the given Entra claims and return a
+     * principal bound to the internal user id.
+     *
+     * <p>The {@code tid} claim selects the tenant, the {@code oid} claim links the identity,
+     * and the {@code roles} claim is resolved to an {@link AppRole} (defaulting to
+     * {@link AppRole#DEFAULT}). The resulting principal's userId is the <em>internal</em>
+     * {@code AppUser} id (linked to {@code oid} via {@code oauth2_id}), and its single
+     * authority reflects the provisioned role.
+     *
+     * @throws IllegalStateException    if this converter was built without provisioning collaborators
+     * @throws IllegalArgumentException if the {@code tid}/{@code oid} claims are missing or invalid
+     */
+    public TprPrincipal toProvisionedPrincipal(Map<String, Object> claims) {
+        if (oidcUserService == null || roleProvisioner == null) {
+            throw new IllegalStateException(
+                    "This converter was constructed without provisioning collaborators");
+        }
+        EntraIdClaims extracted = jwtTokenExtractor.extractFromClaims(claims);
+        UUID tenantId = requireUuid(extracted.tenantId(), JwtTokenExtractor.CLAIM_TENANT_ID);
+        AppRole role = roleProvisioner.resolveAppRole(extracted.roles());
+        AppUser user = oidcUserService.ensureUserExists(
+                tenantId, extracted.oid(), extracted.email(), resolveDisplayName(extracted), role);
+        return new TprPrincipal(
+                user.getId(), user.getTenantId(), resolveUsername(extracted), authoritiesFor(user.getAppRole()));
+    }
 
     /**
      * Map an {@link OidcUser} to a principal using explicit internal identifiers.
@@ -75,6 +134,20 @@ public class OAuthUserPrincipalConverter {
         UUID userId = requireUuid(extracted.oid(), JwtTokenExtractor.CLAIM_OID);
         UUID tenantId = requireUuid(extracted.tenantId(), JwtTokenExtractor.CLAIM_TENANT_ID);
         return new TprPrincipal(userId, tenantId, resolveUsername(extracted), toAuthorities(extracted));
+    }
+
+    private static String resolveDisplayName(EntraIdClaims claims) {
+        if (claims.name() != null) {
+            return claims.name();
+        }
+        return resolveUsername(claims);
+    }
+
+    private static List<GrantedAuthority> authoritiesFor(AppRole role) {
+        if (role == null || role == AppRole.NONE) {
+            return List.of();
+        }
+        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
     }
 
     private static String resolveUsername(EntraIdClaims claims) {
