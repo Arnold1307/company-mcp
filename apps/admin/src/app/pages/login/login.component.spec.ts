@@ -3,6 +3,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '@tpr/shared/auth';
 import { LoginComponent } from './login.component';
+import { environment } from '../../../environments/environment';
 
 describe('LoginComponent', () => {
   let fixture: ComponentFixture<LoginComponent>;
@@ -14,10 +15,10 @@ describe('LoginComponent', () => {
     logout: jest.Mock;
   };
   let router: { navigateByUrl: jest.Mock };
-  let returnUrl: string | null;
+  let queryParams: Record<string, string>;
 
-  beforeEach(async () => {
-    returnUrl = null;
+  async function createComponent(): Promise<void> {
+    TestBed.resetTestingModule();
     auth = {
       loginWithOAuth2: jest.fn(),
       setToken: jest.fn(),
@@ -34,7 +35,12 @@ describe('LoginComponent', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: { queryParamMap: { get: () => returnUrl } },
+            snapshot: {
+              queryParamMap: {
+                get: (key: string) => queryParams[key] ?? null,
+                has: (key: string) => key in queryParams,
+              },
+            },
           },
         },
       ],
@@ -43,6 +49,11 @@ describe('LoginComponent', () => {
     fixture = TestBed.createComponent(LoginComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  }
+
+  beforeEach(async () => {
+    queryParams = {};
+    await createComponent();
   });
 
   it('creates and defaults to the OAuth2 method', () => {
@@ -71,7 +82,7 @@ describe('LoginComponent', () => {
   });
 
   it('submitPat stores the token and navigates to returnUrl on success', () => {
-    returnUrl = '/admin/items';
+    queryParams['returnUrl'] = '/admin/items';
     component.patToken = 'ccr_valid';
     component.submitPat();
     expect(auth.setToken).toHaveBeenCalledWith('ccr_valid');
@@ -92,5 +103,69 @@ describe('LoginComponent', () => {
     expect(auth.logout).toHaveBeenCalled();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
     expect(component.error).toContain('Invalid or expired token');
+  });
+
+  describe('demo mode', () => {
+    it('exposes the seed accounts from the environment', () => {
+      expect(component.demoModeEnabled).toBe(environment.demoModeEnabled);
+      expect(component.demoAccounts).toEqual(environment.demoAccounts);
+      // Dev environment ships demo mode on with the three seed accounts.
+      expect(component.demoModeEnabled).toBe(true);
+      expect(component.demoAccounts.length).toBe(3);
+    });
+
+    it('renders a login button for each demo account when demo mode is enabled', () => {
+      const buttons: HTMLButtonElement[] = Array.from(
+        fixture.nativeElement.querySelectorAll('.login__btn--demo'),
+      );
+      expect(buttons.length).toBe(component.demoAccounts.length);
+      expect(buttons[0].textContent).toContain('Login as Alice (Admin)');
+    });
+
+    it('hides the demo section when demo mode is disabled', () => {
+      (component as unknown as { demoModeEnabled: boolean }).demoModeEnabled = false;
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.login__demo')).toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.login__btn--demo').length).toBe(0);
+    });
+
+    it('loginAsDemo sets the account token and navigates into the portal', () => {
+      const account = component.demoAccounts[0];
+      component.loginAsDemo(account);
+      expect(auth.setToken).toHaveBeenCalledWith(account.token);
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/admin');
+    });
+
+    it('clicking a demo button logs in as that account', () => {
+      const carolButton: HTMLButtonElement = Array.from(
+        fixture.nativeElement.querySelectorAll('.login__btn--demo'),
+      ).find((b) =>
+        (b as HTMLButtonElement).textContent?.includes('Carol'),
+      ) as HTMLButtonElement;
+      carolButton.click();
+      const carol = component.demoAccounts.find((a) => a.name.includes('Carol'));
+      expect(auth.setToken).toHaveBeenCalledWith(carol?.token);
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/admin');
+    });
+  });
+
+  describe('OAuth2 error fallback', () => {
+    beforeEach(async () => {
+      queryParams = { error: 'access_denied' };
+      await createComponent();
+    });
+
+    it('falls back to the PAT panel and shows a friendly message', () => {
+      expect(component.method).toBe('pat');
+      expect(component.error).toContain('Microsoft login unavailable');
+      expect(component.error).toContain('test account');
+    });
+
+    it('still allows entering a PAT after an OAuth error', () => {
+      component.patToken = 'ccr_valid';
+      component.submitPat();
+      expect(auth.setToken).toHaveBeenCalledWith('ccr_valid');
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/admin');
+    });
   });
 });
