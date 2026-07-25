@@ -18,58 +18,71 @@
 
 ### Option A: Full Stack with Docker Compose (Recommended)
 
-**1. Start PostgreSQL + TPR-Platform together**
+**1. Start the whole stack (postgres + backend + frontend)**
 ```bash
-docker-compose up -d
+docker compose up -d --build
 ```
 - PostgreSQL runs on `localhost:5432` (DB/user/password: `tpr`/`tpr`/`tpr`)
-- TPR-Platform runs on `http://localhost:8080`
-- Flyway migrations run automatically on startup
-- Health checks monitor both services
+- Backend (Spring Boot) runs on `http://localhost:8080`
+- Frontend (Angular portal) runs on `http://localhost:4200`
+- Flyway migrations run automatically on backend startup
+- Health checks gate the startup order: postgres → backend → frontend
 
-**2. Verify the stack is running**
+**2. Open the portal**
+
+Go to `http://localhost:4200`. The Docker bundle enables demo mode, so the login
+page offers one-click sign-in as Alice (Admin), Bob (Editor), or Carol (Viewer).
+
+**3. Verify the backend directly**
 ```bash
-curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
-  http://localhost:8080/api/v1/items
+curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" http://localhost:8080/api/v1/items
 ```
 
-**3. View logs**
+**4. View logs**
 ```bash
-docker-compose logs -f tpr-platform
-docker-compose logs -f postgres
+docker compose logs -f backend
 ```
 
-**4. Stop the stack**
+**5. Stop the stack**
 ```bash
-docker-compose down
-# Remove persistent data (optional):
-docker-compose down -v
+docker compose down
+```
+Remove persistent data as well:
+```bash
+docker compose down -v
 ```
 
 ### Option B: Local Development (Without Docker)
 
-**1. Start PostgreSQL (docker-compose)**
+Backend and frontend are separate projects and run independently.
+
+**1. Start PostgreSQL**
 ```bash
-docker-compose up -d postgres
+docker compose up -d postgres
 ```
 Postgres runs on `localhost:5432`, DB/user/password all `tpr`.
 
-**2. Build and run tests**
+**2. Backend — build, test, run** (from `backend/`)
 ```bash
-./mvnw clean test          # Full suite: 36/36 tests
-./mvnw clean package       # Build JAR
+cd backend && ./mvnw clean test
 ```
+```bash
+cd backend && ./mvnw spring-boot:run
+```
+Backend starts on `http://localhost:8080`.
 
-**3. Start the MCP server**
+**3. Frontend — install and serve** (from `frontend/`)
 ```bash
-./mvnw spring-boot:run
+cd frontend && npm ci
 ```
-Server starts on `http://localhost:8080`.
+```bash
+cd frontend && npm start
+```
+Dev server starts on `http://localhost:4200` and talks to the backend on `:8080`.
 
 **4. Access the REST API**
 ```bash
-curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" \
-  http://localhost:8080/api/v1/items
+curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" http://localhost:8080/api/v1/items
 ```
 Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_cccc...` (carol).
 
@@ -123,14 +136,18 @@ git add -A && git commit -m "feat: implement feature"
 ```
 
 ### Running Specific Tests
+
+Backend (from `backend/`):
 ```bash
-./mvnw test -Dtest=MigrationTest
-./mvnw test -Dtest=RepositoryIntegrationTest
-./mvnw test -Dtest=AuthenticationIntegrationTest
-./mvnw test -Dtest=TprResolverIntegrationTest
-./mvnw test -Dtest=CatalogServiceIntegrationTest
-./mvnw test -Dtest=RestApiIntegrationTest
-./mvnw test -Dtest=McpIntegrationTest
+cd backend && ./mvnw test -Dtest=TprResolverIntegrationTest
+```
+Other suites: `MigrationTest`, `RepositoryIntegrationTest`,
+`AuthenticationIntegrationTest`, `CatalogServiceIntegrationTest`,
+`RestApiIntegrationTest`, `McpIntegrationTest`.
+
+Frontend (from `frontend/`):
+```bash
+cd frontend && npx nx run-many --target=test --all
 ```
 
 ### Adding a New Feature
@@ -294,9 +311,9 @@ Both routes require `Authorization: Bearer ccr_...` header.
 
 ### Deploying Stage 1
 1. ✅ Task 7 critical and important fixes applied (commit d75b34c)
-2. Run full test suite locally: `./mvnw clean test` (requires Docker for Testcontainers Postgres)
-3. Build JAR: `./mvnw clean package`
-4. Deploy `target/tpr-platform-0.1.0-SNAPSHOT.jar` to production
+2. Run full test suite locally: `cd backend && ./mvnw clean test` (requires Docker for Testcontainers Postgres)
+3. Build JAR: `cd backend && ./mvnw clean package`
+4. Deploy `backend/target/tpr-platform-0.1.0-SNAPSHOT.jar` to production
 5. Run Flyway migrations on production DB (automatic on Spring Boot startup if `spring.flyway.enabled=true`)
 6. Verify MCP server responding: `curl http://prod:8080/api/v1/items -H "Authorization: Bearer ..."`
 7. Run final code review: `/superpowers:requesting-code-review` (optional, for whole-branch review)
@@ -306,39 +323,59 @@ Both routes require `Authorization: Bearer ccr_...` header.
 
 ## Important Files & Directories
 
+Backend and frontend are strictly separated: each owns its folder, its build
+tooling, and its Dockerfile. Neither build depends on the other.
+
 ```
+├── backend/                       # Spring Boot — MCP server + REST API
+│   ├── src/main/java/de/adesso/ccr/
+│   │   ├── TprPlatformApplication.java
+│   │   ├── config/  iam/  catalog/  resolution/
+│   │   ├── mcp/  portal/  telemetry/
+│   │   └── oauth2/
+│   ├── src/main/resources/
+│   │   ├── application.yml
+│   │   └── db/migration/V{1-6}__*.sql
+│   ├── src/test/java/de/adesso/ccr/
+│   │   ├── BaseIntegrationTest.java
+│   │   ├── TestSeeds.java
+│   │   └── **/Integration*Test.java
+│   ├── pom.xml
+│   ├── mvnw / mvnw.cmd / .mvn/
+│   ├── Dockerfile                 # Maven build → JRE runtime
+│   └── .dockerignore
+├── frontend/                      # Nx + Angular 18 — admin portal
+│   ├── apps/admin/                # Admin application
+│   │   └── src/environments/      # environment.ts | .docker.ts | .prod.ts
+│   ├── libs/shared/               # auth / api / types / ui
+│   ├── package.json
+│   ├── nx.json / tsconfig.base.json
+│   ├── Dockerfile                 # npm build → nginx runtime
+│   ├── nginx.conf                 # SPA fallback + backend reverse proxy
+│   └── .dockerignore
 ├── docs/
-│   ├── superpowers/
-│   │   ├── specs/2026-07-23-tpr-platform-stage1-design.md
-│   │   └── plans/2026-07-23-tpr-platform-stage1.md
-│   └── ...
-├── .claude/
-│   ├── skills/                    # Custom skills (if defined)
-│   ├── agents/                    # Custom agent configs (if defined)
-│   └── launch.json                # Dev server config
-├── src/main/java/de/adesso/ccr/
-│   ├── TprPlatformApplication.java
-│   ├── config/
-│   ├── iam/
-│   ├── catalog/
-│   ├── resolution/
-│   ├── mcp/
-│   ├── portal/
-│   └── telemetry/
-├── src/main/resources/
-│   ├── application.yml
-│   └── db/migration/V{1-5}__*.sql
-├── src/test/java/de/adesso/ccr/
-│   ├── BaseIntegrationTest.java
-│   ├── TestSeeds.java
-│   └── **/Integration*Test.java
-├── pom.xml
-├── docker-compose.yml
-├── CLAUDE.md                      # This file
-└── .superpowers/sdd/
-    ├── progress.md
-    └── *.diff / *.brief / *.report
+│   └── superpowers/
+│       ├── specs/2026-07-23-tpr-platform-stage1-design.md
+│       └── plans/2026-07-{23,25}-tpr-platform-stage{1,-2}.md
+├── .claude/                       # Skills, agents, launch config
+├── .superpowers/sdd/              # Progress ledger + task artifacts
+├── docker-compose.yml             # postgres + backend + frontend
+└── CLAUDE.md                      # This file
 ```
+
+### Container Boundaries
+
+| Service    | Build context | Port           | Runtime |
+|------------|---------------|----------------|---------|
+| `postgres` | image only    | 5432           | postgres:16-alpine |
+| `backend`  | `./backend`   | 8080           | eclipse-temurin:21-jre-alpine |
+| `frontend` | `./frontend`  | 4200 → 80      | nginx:1.27-alpine |
+
+nginx reverse-proxies `/api`, `/oauth2`, `/login`, and `/mcp` to `backend:8080`,
+so the browser sees a single origin and no CORS setup is required.
+
+The frontend image accepts `NG_CONFIGURATION` as a build arg: `docker` (default,
+same-origin + demo login) or `production` (no seed tokens).
 
 ---
 
