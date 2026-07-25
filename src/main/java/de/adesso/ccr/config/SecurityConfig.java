@@ -4,11 +4,14 @@ import de.adesso.ccr.iam.PatAuthenticationConverter;
 import de.adesso.ccr.iam.PatAuthenticationManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizationRequestResolver;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
+import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
 
 @Configuration
 @EnableWebFluxSecurity
@@ -16,7 +19,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http,
-                                                  PatAuthenticationManager authManager) {
+                                                  PatAuthenticationManager authManager,
+                                                  ServerOAuth2AuthorizationRequestResolver authorizationRequestResolver) {
         AuthenticationWebFilter authFilter = new AuthenticationWebFilter(authManager);
         authFilter.setServerAuthenticationConverter(new PatAuthenticationConverter());
 
@@ -26,9 +30,22 @@ public class SecurityConfig {
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/mcp/**").permitAll()
+                        // OAuth2 authorization-code endpoints must be reachable
+                        // unauthenticated so the browser can start/finish the flow.
+                        .pathMatchers("/oauth2/**", "/login/**").permitAll()
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
-                .addFilterAt(authFilter, SecurityWebFiltersOrder.AUTHENTICATION)
+                // OAuth2 / OIDC login (Entra ID). The reactive oauth2Login filter runs at
+                // the AUTHENTICATION order and handles /oauth2/authorization/entra-id and
+                // /login/oauth2/code/entra-id. The PAT filter is added *after* it so an
+                // established OAuth2 session takes precedence, while token-based API calls
+                // still authenticate via the PAT converter.
+                .oauth2Login(oauth2 -> oauth2.authorizationRequestResolver(authorizationRequestResolver))
+                // Keep the REST API stateless-token friendly: unauthenticated /api/** calls
+                // return 401 rather than being redirected into the interactive login flow.
+                .exceptionHandling(ex -> ex.authenticationEntryPoint(
+                        new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .addFilterAfter(authFilter, SecurityWebFiltersOrder.AUTHENTICATION)
                 .build();
     }
 }
