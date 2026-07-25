@@ -27,6 +27,13 @@
              at 2.18.2, which is missing classes jackson-databind 3.1.4 needs
              (e.g. com.fasterxml.jackson.annotation.JsonSerializeAs), so bump it here. -->
         <jackson-bom.version>2.21.0</jackson-bom.version>
+
+        <!-- Frontend (Nx / Angular 18) build integration -->
+        <frontend-maven-plugin.version>1.15.1</frontend-maven-plugin.version>
+        <node.version>v20.17.0</node.version>
+        <npm.version>10.8.2</npm.version>
+        <!-- Set -Dskip.frontend=true to skip the frontend build (backend-only workflows) -->
+        <skip.frontend>false</skip.frontend>
     </properties>
 
     <dependencyManagement>
@@ -142,6 +149,51 @@
                         </exclude>
                     </excludes>
                 </configuration>
+            </plugin>
+
+            <!-- Frontend build: installs an isolated Node/npm, installs JS deps,
+                 and builds the Nx Angular admin app into dist/apps/admin.
+                 Bound to prepare-package so `./mvnw clean package` produces the
+                 frontend bundle after backend tests run. -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>${frontend-maven-plugin.version}</version>
+                <configuration>
+                    <nodeVersion>${node.version}</nodeVersion>
+                    <npmVersion>${npm.version}</npmVersion>
+                    <installDirectory>${project.basedir}</installDirectory>
+                    <skip>${skip.frontend}</skip>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node-and-npm</id>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                    </execution>
+                    <execution>
+                        <id>npm-install</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <arguments>ci</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-build-admin</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>prepare-package</phase>
+                        <configuration>
+                            <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
