@@ -12,6 +12,20 @@
       "description": "TPR-Plattform Spring Boot dev server (Java 21, WebFlux, MCP Server)"
     },
     {
+      "name": "tpr-admin-web",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "nx",
+        "serve",
+        "admin",
+        "--port",
+        "4200"
+      ],
+      "port": 4200,
+      "url": "http://localhost:4200",
+      "description": "TPR admin portal (Angular 18 dev server)"
+    },
+    {
       "name": "docker-postgres",
       "runtimeExecutable": "docker-compose",
       "runtimeArgs": [
