@@ -1,7 +1,27 @@
-# ===== Java / Maven =====
-target/
+# ===== Backend: Java / Maven =====
+backend/target/
 *.class
 *.iml
+
+# ===== Frontend: Nx / Angular =====
+# compiled output
+frontend/dist
+frontend/tmp
+frontend/out-tsc
+
+# dependencies
+node_modules
+
+# caches
+frontend/.nx/cache
+frontend/.nx/workspace-data
+frontend/.angular
+coverage
+
+# logs
+npm-debug.log
+yarn-error.log
+testem.log
 
 # ===== IDEs and editors =====
 .idea/
@@ -18,35 +38,6 @@ target/
 !.vscode/tasks.json
 !.vscode/launch.json
 !.vscode/extensions.json
-
-# ===== Nx / Angular frontend =====
-# compiled output
-dist
-tmp
-/out-tsc
-
-# dependencies
-node_modules
-
-# frontend-maven-plugin installed toolchain
-/node
-
-# misc
-/.sass-cache
-/connect.lock
-/coverage
-/libpeerconnection.log
-npm-debug.log
-yarn-error.log
-testem.log
-/typings
-
-# Nx cache
-.nx/cache
-.nx/workspace-data
-
-# Angular cache
-.angular
 
 # ===== System Files =====
 .DS_Store

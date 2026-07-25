@@ -10,8 +10,8 @@ export interface DemoAccount {
 
 /**
  * Production environment. Frontend and backend are served from the same origin
- * (the Angular bundle is packaged into the Spring Boot JAR), so `backendUrl` is
- * empty and all endpoints are same-origin relative paths.
+ * (nginx serves this bundle and reverse-proxies the API to the backend), so
+ * `backendUrl` is empty and all endpoints are same-origin relative paths.
  *
  * Demo mode is disabled in production: no seed tokens are shipped and the login
  * page never renders the demo-account shortcuts.
