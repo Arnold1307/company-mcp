@@ -5,6 +5,27 @@
       <p class="login__subtitle">Sign in to the admin portal</p>
     </header>
 
+    <!-- Demo accounts (dev builds only) -->
+    <section
+      *ngIf="demoModeEnabled && demoAccounts.length"
+      class="login__demo"
+      aria-labelledby="demo-title"
+    >
+      <h2 id="demo-title" class="login__demo-title">Demo accounts</h2>
+      <p class="login__demo-hint">One-click sign-in for testing — no OAuth2 required.</p>
+      <div class="login__demo-buttons">
+        <button
+          *ngFor="let account of demoAccounts"
+          type="button"
+          class="login__btn login__btn--demo"
+          [disabled]="loading"
+          (click)="loginAsDemo(account)"
+        >
+          Login as {{ account.name }}
+        </button>
+      </div>
+    </section>
+
     <fieldset class="login__methods">
       <legend class="login__legend">Choose a sign-in method</legend>
 

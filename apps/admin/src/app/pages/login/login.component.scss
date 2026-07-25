@@ -41,6 +41,30 @@
     color: var(--lg-muted);
   }
 
+  &__demo {
+    margin: 0 0 1.25rem;
+    padding: 1rem;
+    border: 1px dashed var(--lg-accent);
+    border-radius: 12px;
+    background: rgba(37, 99, 235, 0.06);
+  }
+  &__demo-title {
+    margin: 0;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--lg-accent);
+  }
+  &__demo-hint {
+    margin: 0.35rem 0 0.85rem;
+    font-size: 0.82rem;
+    color: var(--lg-muted);
+  }
+  &__demo-buttons {
+    display: grid;
+    gap: 0.5rem;
+  }
+
   &__methods {
     border: 0;
     margin: 0 0 1.25rem;
@@ -127,6 +151,17 @@
     }
     &:focus-visible {
       outline: 2px solid var(--lg-fg);
+    }
+
+    &--demo {
+      background: transparent;
+      color: var(--lg-accent);
+      border: 1px solid var(--lg-accent);
+
+      &:hover:not(:disabled) {
+        background: var(--lg-accent);
+        color: #fff;
+      }
     }
   }
   &__error {

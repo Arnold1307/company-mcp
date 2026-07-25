@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthMethod, AuthService } from '@tpr/shared/auth';
+import { DemoAccount, environment } from '../../../environments/environment';
 
 /**
  * Login page for the TPR admin portal.
@@ -11,6 +12,15 @@ import { AuthMethod, AuthService } from '@tpr/shared/auth';
  *  - **OAuth2 / Entra ID** — redirects into the backend-driven Microsoft sign-in.
  *  - **Personal Access Token** — a `ccr_…` token pasted directly (with a security
  *    warning, since it is persisted in localStorage).
+ *
+ * When {@link environment.demoModeEnabled} is set (dev builds only) the page also
+ * renders a **Demo Account** section with one-click sign-in buttons for the seed
+ * accounts (Alice/Bob/Carol) so the portal can be exercised without an OAuth2
+ * round-trip.
+ *
+ * If the OAuth2 provider redirects back with an `?error=…` query parameter (for
+ * example when the user cancels the Microsoft prompt) the page falls back to the
+ * PAT panel and surfaces a friendly message pointing at the demo/token options.
  *
  * After a successful PAT validation the user is sent to the `returnUrl` supplied
  * by {@link AuthGuard} (defaults to `/admin`).
@@ -22,7 +32,7 @@ import { AuthMethod, AuthService } from '@tpr/shared/auth';
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -32,8 +42,23 @@ export class LoginComponent {
   loading = false;
   error: string | null = null;
 
+  /** Whether the demo-account shortcuts should be rendered (dev builds only). */
+  readonly demoModeEnabled = environment.demoModeEnabled;
+  /** Seed accounts offered for one-click login when {@link demoModeEnabled}. */
+  readonly demoAccounts: DemoAccount[] = environment.demoAccounts;
+
   private get returnUrl(): string {
     return this.route.snapshot.queryParamMap.get('returnUrl') || '/admin';
+  }
+
+  ngOnInit(): void {
+    // Spring Security redirects back to /login?error=… when the OAuth2 flow is
+    // aborted or fails. Fall back to the PAT panel and explain the options.
+    if (this.route.snapshot.queryParamMap.has('error')) {
+      this.method = 'pat';
+      this.error =
+        'Microsoft login unavailable. You can use a test account or enter a PAT token below.';
+    }
   }
 
   selectMethod(method: AuthMethod): void {
@@ -46,6 +71,16 @@ export class LoginComponent {
     this.loading = true;
     this.error = null;
     this.auth.loginWithOAuth2();
+  }
+
+  /**
+   * One-click sign-in with a seeded demo account: stores the account's PAT and
+   * navigates straight into the portal. Only reachable when demo mode is on.
+   */
+  loginAsDemo(account: DemoAccount): void {
+    this.error = null;
+    this.patToken = account.token;
+    this.submitPat();
   }
 
   /** Validates and stores a pasted PAT, then navigates into the portal. */
