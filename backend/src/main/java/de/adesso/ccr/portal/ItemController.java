@@ -6,6 +6,9 @@ import de.adesso.ccr.iam.ScopeType;
 import de.adesso.ccr.iam.TprPrincipal;
 import de.adesso.ccr.portal.dto.CreateItemRequest;
 import de.adesso.ccr.portal.dto.UpdateItemRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@Tag(name = "Items")
 @RestController
 @RequestMapping("/api/v1/items")
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class ItemController {
     private final Scheduler virtualScheduler;
     private final RBACAuthorizer rbacAuthorizer;
 
+    @Operation(summary = "List all items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p,
                                                  @RequestParam(required = false) String type) {
@@ -38,6 +43,7 @@ public class ItemController {
         }).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Get item by ID", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{itemId}")
     public Mono<Map<String, Object>> get(@PathVariable UUID itemId,
                                           @AuthenticationPrincipal TprPrincipal p) {
@@ -45,6 +51,7 @@ public class ItemController {
                 .subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Create a new item", responses = @ApiResponse(responseCode = "201"))
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Map<String, Object>> create(@Valid @RequestBody CreateItemRequest request,
@@ -65,6 +72,7 @@ public class ItemController {
         }).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Update an item", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{itemId}")
     public Mono<Map<String, Object>> update(@PathVariable UUID itemId,
                                              @Valid @RequestBody UpdateItemRequest request,
@@ -80,6 +88,7 @@ public class ItemController {
         }).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Delete an item", responses = @ApiResponse(responseCode = "204"))
     @DeleteMapping("/{itemId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> delete(@PathVariable UUID itemId,

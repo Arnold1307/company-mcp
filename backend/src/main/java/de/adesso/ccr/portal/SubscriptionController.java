@@ -4,6 +4,9 @@ import de.adesso.ccr.catalog.Subscription;
 import de.adesso.ccr.catalog.SubscriptionService;
 import de.adesso.ccr.iam.TprPrincipal;
 import de.adesso.ccr.portal.dto.SetSubscriptionRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@Tag(name = "Subscriptions")
 @RestController
 @RequiredArgsConstructor
 public class SubscriptionController {

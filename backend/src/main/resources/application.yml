@@ -87,3 +87,13 @@ search:
   indexing:
     # Hourly background backfill of missing embeddings.
     enabled: ${SEARCH_INDEXING_ENABLED:true}
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+    tagsSorter: alpha
+    tryItOutEnabled: true
+  show-actuator: false
