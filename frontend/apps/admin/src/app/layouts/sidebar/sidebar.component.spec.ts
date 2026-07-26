@@ -1,0 +1,64 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
+import { RouterTestingModule } from '@angular/router/testing';
+import { BehaviorSubject } from 'rxjs';
+import { SidebarComponent } from './sidebar.component';
+
+describe('SidebarComponent', () => {
+  let fixture: ComponentFixture<SidebarComponent>;
+  let component: SidebarComponent;
+  let queryParamMap: BehaviorSubject<ParamMap>;
+
+  async function setup(params: Record<string, string> = {}): Promise<void> {
+    queryParamMap = new BehaviorSubject<ParamMap>(convertToParamMap(params));
+    await TestBed.configureTestingModule({
+      imports: [SidebarComponent, RouterTestingModule],
+      providers: [{ provide: ActivatedRoute, useValue: { queryParamMap } }],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(SidebarComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  }
+
+  beforeEach(() => setup());
+
+  it('renders the four primary nav items', () => {
+    const labels = Array.from(
+      fixture.nativeElement.querySelectorAll('.sidebar__link:not(.sidebar__link--filter) .sidebar__label'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(labels).toEqual(['Dashboard', 'Skills & Items', 'Projects', 'Settings']);
+  });
+
+  it('renders All + the three type filters', () => {
+    const filterLabels = Array.from(
+      fixture.nativeElement.querySelectorAll('.sidebar__link--filter .sidebar__label'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(filterLabels).toEqual(['All types', 'Tools', 'Prompts', 'Resources']);
+  });
+
+  it('treats "All types" as active when no type query param is set', () => {
+    expect(component.activeType()).toBeNull();
+    const allLink = fixture.nativeElement.querySelector('.sidebar__link--filter');
+    expect(allLink.classList).toContain('sidebar__link--active');
+  });
+
+  it('marks the matching type filter active from the query param', () => {
+    queryParamMap.next(convertToParamMap({ type: 'PROMPT' }));
+    fixture.detectChanges();
+    expect(component.activeType()).toBe('PROMPT');
+  });
+
+  it('ignores an unknown type query param', () => {
+    queryParamMap.next(convertToParamMap({ type: 'BOGUS' }));
+    fixture.detectChanges();
+    expect(component.activeType()).toBeNull();
+  });
+
+  it('emits navigate when a link is activated', () => {
+    const spy = jest.fn();
+    component.navigate.subscribe(spy);
+    component.onNavigate();
+    expect(spy).toHaveBeenCalled();
+  });
+});
