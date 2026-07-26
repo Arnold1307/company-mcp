@@ -95,4 +95,110 @@
       <dd><code>{{ it.id }}</code></dd>
     </div>
   </dl>
+
+  <!-- ── Subscription panel ─────────────────────────────────────────────── -->
+  <section class="tpr-subs" aria-labelledby="subs-heading">
+    <div class="tpr-subs__head">
+      <h2 class="tpr-subs__heading" id="subs-heading">Subscription</h2>
+      <span
+        class="tpr-subs__status"
+        [attr.data-active]="effectivelyActive()"
+        data-testid="subscription-status"
+      >
+        {{ effectivelyActive() ? 'Active' : 'Inactive' }}
+      </span>
+    </div>
+
+    <!-- PFLICHT: mandatory, no toggle at all -->
+    <div class="tpr-subs__body" *ngIf="!canToggleSubscription()">
+      <span class="tpr-subs__mandatory" data-testid="mandatory-badge">
+        Mandatory — always active
+      </span>
+      <p class="tpr-subs__hint">
+        This item is enforced as <strong>PFLICHT</strong> and cannot be opted out of.
+      </p>
+    </div>
+
+    <!-- STANDARD / OPTIONAL: toggle -->
+    <div class="tpr-subs__body" *ngIf="canToggleSubscription()">
+      <p class="tpr-subs__hint" data-testid="subscription-state">
+        <ng-container [ngSwitch]="subscriptionState()">
+          <ng-container *ngSwitchCase="'OPTED_IN'">You opted in to this item.</ng-container>
+          <ng-container *ngSwitchCase="'OPTED_OUT'">You opted out of this item.</ng-container>
+          <ng-container *ngSwitchDefault>
+            No explicit choice — the
+            <strong>{{ it.enforcement }}</strong> default applies
+            ({{ it.enforcement === 'STANDARD' ? 'on by default' : 'off by default' }}).
+          </ng-container>
+        </ng-container>
+      </p>
+      <div class="tpr-subs__actions">
+        <button
+          type="button"
+          class="tpr-btn"
+          [class.tpr-btn--primary]="!effectivelyActive()"
+          [class.tpr-btn--ghost]="effectivelyActive()"
+          [disabled]="subscriptionSaving() || subscriptionLoading()"
+          (click)="toggleSubscription()"
+          data-testid="subscription-toggle"
+        >
+          {{ subscriptionSaving() ? 'Saving…' : toggleLabel() }}
+        </button>
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--ghost"
+          *ngIf="subscriptionState() !== 'NONE'"
+          [disabled]="subscriptionSaving()"
+          (click)="resetSubscription()"
+          data-testid="subscription-reset"
+        >
+          Reset to default
+        </button>
+      </div>
+    </div>
+
+    <div class="detail__banner" *ngIf="subscriptionError()" role="alert">
+      {{ subscriptionError() }}
+    </div>
+  </section>
+
+  <!-- ── Versions ───────────────────────────────────────────────────────── -->
+  <section class="tpr-versions" aria-labelledby="versions-heading">
+    <h2 class="tpr-subs__heading" id="versions-heading">Versions</h2>
+
+    <p class="tpr-versions__empty" *ngIf="versionsLoading()">Loading versions…</p>
+
+    <div class="detail__banner" *ngIf="versionsError()" role="alert">
+      {{ versionsError() }}
+    </div>
+
+    <ng-container *ngIf="!versionsLoading() && !versionsError()">
+      <p class="tpr-versions__empty" *ngIf="versions().length === 0" data-testid="versions-empty">
+        This item has no versions yet.
+      </p>
+
+      <!-- Published version, with content -->
+      <article class="tpr-version tpr-version--published" *ngIf="publishedVersion() as pub">
+        <header class="tpr-version__head">
+          <span class="tpr-version__number">v{{ pub.versionNumber }}</span>
+          <span class="tpr-version__badge" [attr.data-lifecycle]="pub.lifecycle">
+            {{ pub.lifecycle }}
+          </span>
+          <span class="tpr-version__meta">{{ pub.channel }} · {{ pub.contentType }}</span>
+        </header>
+        <pre class="tpr-version__content" data-testid="published-content">{{ pub.content }}</pre>
+      </article>
+
+      <!-- History -->
+      <ul class="tpr-versions__list" *ngIf="versionHistory().length > 0">
+        <li class="tpr-version tpr-version--compact" *ngFor="let v of versionHistory()">
+          <span class="tpr-version__number">v{{ v.versionNumber }}</span>
+          <span class="tpr-version__badge" [attr.data-lifecycle]="v.lifecycle">
+            {{ v.lifecycle }}
+          </span>
+          <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
+        </li>
+      </ul>
+    </ng-container>
+  </section>
 </article>
