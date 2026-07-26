@@ -1,6 +1,9 @@
 package de.adesso.ccr.portal;
 
 import de.adesso.ccr.iam.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -11,6 +14,7 @@ import reactor.core.scheduler.Scheduler;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "Tenants & Projects")
 @RestController
 @RequestMapping("/api/v1/tenants")
 @RequiredArgsConstructor
@@ -22,6 +26,7 @@ public class TenantController {
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
 
+    @Operation(summary = "Get tenant by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}")
     public Mono<Map<String, Object>> getTenant(@PathVariable String slug,
                                                 @AuthenticationPrincipal TprPrincipal principal) {
@@ -35,6 +40,7 @@ public class TenantController {
         })).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "List projects for a tenant", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}/projects")
     public Mono<List<Map<String, Object>>> listProjects(@PathVariable String slug,
                                                          @AuthenticationPrincipal TprPrincipal principal) {
@@ -49,6 +55,7 @@ public class TenantController {
         })).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Get project by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{tenantSlug}/projects/{projectSlug}")
     public Mono<Map<String, Object>> getProject(@PathVariable String tenantSlug,
                                                  @PathVariable String projectSlug,

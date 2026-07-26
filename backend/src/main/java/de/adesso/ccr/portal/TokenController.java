@@ -1,6 +1,9 @@
 package de.adesso.ccr.portal;
 
 import de.adesso.ccr.iam.*;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@Tag(name = "Tokens")
 @RestController
 @RequestMapping("/api/v1/tokens")
 @RequiredArgsConstructor
@@ -26,6 +30,7 @@ public class TokenController {
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
 
+    @Operation(summary = "List personal access tokens", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
@@ -41,6 +46,7 @@ public class TokenController {
         })).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Create a personal access token", responses = @ApiResponse(responseCode = "201"))
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Map<String, Object>> create(@RequestBody Map<String, String> body,
@@ -72,6 +78,7 @@ public class TokenController {
         })).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Revoke a personal access token", responses = @ApiResponse(responseCode = "204"))
     @DeleteMapping("/{tokenId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> revoke(@PathVariable UUID tokenId,

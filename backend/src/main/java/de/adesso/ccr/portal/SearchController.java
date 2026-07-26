@@ -5,6 +5,9 @@ import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.iam.TprPrincipal;
 import de.adesso.ccr.search.SearchResult;
 import de.adesso.ccr.search.SemanticSearchService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,6 +29,7 @@ import java.util.UUID;
  * tenant is always taken from the authenticated principal, never from a request
  * parameter.
  */
+@Tag(name = "Search")
 @RestController
 @RequestMapping("/api/v1/search")
 @RequiredArgsConstructor
@@ -37,6 +41,7 @@ public class SearchController {
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
 
+    @Operation(summary = "Hybrid search over items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<SearchResult>> search(
             @RequestParam(name = "q", required = false) String query,

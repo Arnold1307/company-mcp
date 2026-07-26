@@ -5,6 +5,9 @@ import de.adesso.ccr.analytics.DailyActivity;
 import de.adesso.ccr.analytics.ItemUsageStat;
 import de.adesso.ccr.analytics.TotalStats;
 import de.adesso.ccr.iam.TprPrincipal;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,6 +33,7 @@ import java.util.List;
  * <p>JPA work is blocking, so each handler is offloaded onto the virtual-thread
  * scheduler exactly like the other reactive controllers in this package.
  */
+@Tag(name = "Analytics")
 @RestController
 @RequestMapping("/api/v1/analytics")
 @RequiredArgsConstructor
@@ -44,6 +48,7 @@ public class DashboardController {
      * <p>{@code from}/{@code to} are optional ISO dates and both inclusive; when
      * omitted the service falls back to the last 30 days.
      */
+    @Operation(summary = "Top items by usage", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/top-items")
     public Mono<List<ItemUsageStat>> topItems(
             @RequestParam(defaultValue = "10") int limit,
@@ -60,6 +65,7 @@ public class DashboardController {
      *
      * <p>Sparse series: days without events are not returned.
      */
+    @Operation(summary = "Daily activity time series", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/daily-activity")
     public Mono<List<DailyActivity>> dailyActivity(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -74,6 +80,7 @@ public class DashboardController {
      * {@code GET /api/v1/analytics/user-activity?limit=10} — always scoped to the
      * authenticated user; there is deliberately no {@code userId} parameter.
      */
+    @Operation(summary = "Current user's activity", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/user-activity")
     public Mono<List<ItemUsageStat>> userActivity(
             @RequestParam(defaultValue = "10") int limit,
@@ -84,7 +91,7 @@ public class DashboardController {
                 .subscribeOn(virtualScheduler);
     }
 
-    /** {@code GET /api/v1/analytics/stats} — tenant-wide roll-up counters. */
+    @Operation(summary = "Tenant-wide aggregate stats", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/stats")
     public Mono<TotalStats> stats(@AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> analyticsService.getTotalStats(principal.tenantId()))
