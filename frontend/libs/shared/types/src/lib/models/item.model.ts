@@ -35,3 +35,39 @@ export interface TprItem {
 
 /** The three item types in display order, handy for building filter controls. */
 export const ITEM_TYPES: readonly ItemType[] = ['TOOL', 'PROMPT', 'RESOURCE'];
+
+/** The three scopes in display order, for building scope selectors. */
+export const SCOPE_TYPES: readonly ScopeType[] = ['TENANT', 'PROJECT', 'USER'];
+
+/** The three enforcement levels in display order, for building selectors. */
+export const ENFORCEMENTS: readonly Enforcement[] = ['PFLICHT', 'STANDARD', 'OPTIONAL'];
+
+/**
+ * Request body for `POST /api/v1/items`. Mirrors backend
+ * {@code de.adesso.ccr.portal.dto.CreateItemRequest}: every field except
+ * {@link description} is required server-side.
+ *
+ * {@link scopeId} is the UUID of the owning tenant / project / user, matched to
+ * {@link scopeType}.
+ */
+export interface CreateItemPayload {
+  name: string;
+  displayName: string;
+  description?: string;
+  type: ItemType;
+  scopeType: ScopeType;
+  scopeId: string;
+  enforcement: Enforcement;
+}
+
+/**
+ * Request body for `PUT /api/v1/items/{itemId}`. Mirrors backend
+ * {@code de.adesso.ccr.portal.dto.UpdateItemRequest}: only the mutable
+ * attributes (display name, description, enforcement) are accepted — name,
+ * type and scope are immutable once an item exists.
+ */
+export interface UpdateItemPayload {
+  displayName: string;
+  description?: string;
+  enforcement: Enforcement;
+}

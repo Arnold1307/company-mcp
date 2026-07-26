@@ -39,16 +39,28 @@ export const appRoutes: Route[] = [
           import('./pages/items/items.component').then((m) => m.ItemsComponent),
       },
       {
+        // Must precede `items/:id` so "new" is not captured as an item id.
+        path: 'items/new',
+        loadComponent: () =>
+          import('./pages/item-form/item-form.component').then(
+            (m) => m.ItemFormComponent,
+          ),
+        data: { mode: 'create' },
+      },
+      {
+        path: 'items/:id/edit',
+        loadComponent: () =>
+          import('./pages/item-form/item-form.component').then(
+            (m) => m.ItemFormComponent,
+          ),
+        data: { mode: 'edit' },
+      },
+      {
         path: 'items/:id',
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/item-detail/item-detail.component').then(
+            (m) => m.ItemDetailComponent,
           ),
-        data: {
-          title: 'Item detail',
-          message:
-            'A full item detail view (versions, subscriptions, content) arrives in a later task.',
-        },
       },
       {
         path: 'projects',
