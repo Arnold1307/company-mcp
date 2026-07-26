@@ -1,39 +1,42 @@
-import { Component, inject } from '@angular/core';
+import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
-import { AuthService } from '@tpr/shared/auth';
+import { SkillBrowserComponent } from '../../components/skill-browser/skill-browser.component';
 
 /**
- * Placeholder admin landing page. Task 5 replaces the body with the real
- * dashboard (item list, analytics). It exists here so the {@link authGuard}
- * has a protected route to defend and the logout action has a home.
+ * Admin landing page. Renders a short heading and embeds the
+ * {@link SkillBrowserComponent}, which lists the catalog items resolved for the
+ * signed-in principal. The surrounding chrome (navbar + sidebar) is provided by
+ * the {@link DashboardLayoutComponent} parent route.
  */
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, SkillBrowserComponent],
   template: `
-    <main class="dashboard">
-      <h1>TPR Admin Dashboard</h1>
-      <p>You are signed in.</p>
-      <button type="button" (click)="logout()">Sign out</button>
-    </main>
+    <header class="page-head">
+      <h1 class="page-head__title">Dashboard</h1>
+      <p class="page-head__subtitle">
+        Tools, prompts and resources resolved for your effective set.
+      </p>
+    </header>
+
+    <app-skill-browser></app-skill-browser>
   `,
   styles: [
     `
-      .dashboard {
-        max-width: 60rem;
-        margin: 0 auto;
-        padding: 2rem 1.5rem;
+      .page-head {
+        margin: 0 0 1.25rem;
+      }
+      .page-head__title {
+        margin: 0;
+        font-size: 1.5rem;
+        font-weight: 700;
+      }
+      .page-head__subtitle {
+        margin: 0.25rem 0 0;
+        color: var(--tpr-muted);
       }
     `,
   ],
 })
-export class DashboardComponent {
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
-
-  logout(): void {
-    this.auth.logout().subscribe(() => this.router.navigateByUrl('/login'));
-  }
-}
+export class DashboardComponent {}

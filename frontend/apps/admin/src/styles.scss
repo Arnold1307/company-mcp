@@ -1,1 +1,87 @@
-/* You can add global styles to this file, and also import other style files */
+/* Global styles + theme tokens for the TPR admin portal.
+ *
+ * The active theme is driven by a `data-theme` attribute on <html>, set by
+ * ThemeService:
+ *   - data-theme="light" / "dark"  → explicit user override
+ *   - attribute absent (system)    → follows the OS via prefers-color-scheme
+ *
+ * All components consume the `--tpr-*` custom properties below, so a single
+ * attribute flip re-themes the whole app.
+ */
+
+:root {
+  --tpr-bg: #f1f5f9;
+  --tpr-surface: #ffffff;
+  --tpr-surface-2: #f8fafc;
+  --tpr-fg: #0f172a;
+  --tpr-muted: #64748b;
+  --tpr-border: #e2e8f0;
+  --tpr-accent: #2563eb;
+  --tpr-accent-fg: #ffffff;
+  --tpr-accent-soft: rgba(37, 99, 235, 0.1);
+  --tpr-danger: #dc2626;
+  --tpr-danger-soft: rgba(220, 38, 38, 0.1);
+  --tpr-success: #16a34a;
+  --tpr-warn: #d97706;
+  --tpr-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --tpr-radius: 12px;
+  --tpr-navbar-h: 3.5rem;
+  --tpr-sidebar-w: 15.5rem;
+
+  color-scheme: light;
+}
+
+@mixin tpr-dark {
+  --tpr-bg: #0b1220;
+  --tpr-surface: #111a2e;
+  --tpr-surface-2: #0d1526;
+  --tpr-fg: #e2e8f0;
+  --tpr-muted: #94a3b8;
+  --tpr-border: #24334d;
+  --tpr-accent: #3b82f6;
+  --tpr-accent-fg: #f8fafc;
+  --tpr-accent-soft: rgba(59, 130, 246, 0.16);
+  --tpr-danger: #f87171;
+  --tpr-danger-soft: rgba(248, 113, 113, 0.14);
+  --tpr-success: #4ade80;
+  --tpr-warn: #fbbf24;
+  --tpr-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  color-scheme: dark;
+}
+
+/* Explicit user override wins. */
+:root[data-theme='dark'] {
+  @include tpr-dark;
+}
+
+/* System preference applies only when the user has not forced light. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include tpr-dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+  background: var(--tpr-bg);
+  color: var(--tpr-fg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Accessible focus ring for keyboard users across the app. */
+:focus-visible {
+  outline: 2px solid var(--tpr-accent);
+  outline-offset: 2px;
+}
