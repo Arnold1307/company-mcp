@@ -27,6 +27,7 @@ public class SubscriptionController {
     private final SubscriptionService subscriptionService;
     private final Scheduler virtualScheduler;
 
+    @Operation(summary = "List user subscriptions", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/api/v1/subscriptions")
     public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() ->
@@ -35,6 +36,7 @@ public class SubscriptionController {
         ).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Opt in or out of an item", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/api/v1/items/{itemId}/subscription")
     public Mono<Map<String, Object>> set(@PathVariable UUID itemId,
                                           @Valid @RequestBody SetSubscriptionRequest request,
@@ -44,6 +46,7 @@ public class SubscriptionController {
         )).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Remove a subscription", responses = @ApiResponse(responseCode = "204"))
     @DeleteMapping("/api/v1/items/{itemId}/subscription")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> remove(@PathVariable UUID itemId,
