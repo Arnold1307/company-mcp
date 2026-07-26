@@ -25,7 +25,8 @@ const TYPE_LABELS: Record<ItemType, string> = {
  * Collapsible left navigation for the dashboard layout.
  *
  * Contains two groups:
- *  - **Primary navigation** — Dashboard, Skills/Items, Projects, Settings.
+ *  - **Primary navigation** — Dashboard, Skills/Items, Subscriptions, Projects,
+ *    Settings.
  *    Active-route highlighting is provided by `routerLinkActive`.
  *  - **Type filters** — Tools / Prompts / Resources. These are links into the
  *    item browser (`/admin/items?type=…`); the active one is derived from the
@@ -54,6 +55,7 @@ export class SidebarComponent {
   readonly navItems: readonly NavItem[] = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: '▤', exact: false },
     { label: 'Skills & Items', path: '/admin/items', icon: '◆' },
+    { label: 'Subscriptions', path: '/admin/subscriptions', icon: '★' },
     { label: 'Projects', path: '/admin/projects', icon: '▦' },
     { label: 'Settings', path: '/admin/settings', icon: '⚙' },
   ];

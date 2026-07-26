@@ -1,0 +1,125 @@
+<header class="subs-page__head">
+  <div>
+    <h1 class="subs-page__title">Subscriptions</h1>
+    <p class="subs-page__sub">
+      Your explicit opt-in and opt-out choices, grouped by the scope each item is
+      defined at.
+    </p>
+  </div>
+  <button
+    type="button"
+    class="tpr-btn tpr-btn--ghost"
+    (click)="reload()"
+    [disabled]="loading()"
+  >
+    Refresh
+  </button>
+</header>
+
+<!-- Loading -->
+<div class="tpr-state" *ngIf="loading()" aria-busy="true">
+  <span class="tpr-spinner" aria-hidden="true"></span>
+  <p>Loading subscriptions…</p>
+</div>
+
+<!-- Load error -->
+<div
+  class="tpr-state tpr-state--error"
+  *ngIf="!loading() && loadError()"
+  role="alert"
+>
+  <p>{{ loadError() }}</p>
+  <button type="button" class="tpr-btn tpr-btn--ghost" (click)="reload()">
+    Try again
+  </button>
+</div>
+
+<!-- Action error -->
+<div class="subs-page__banner" *ngIf="actionError()" role="alert">
+  {{ actionError() }}
+</div>
+
+<!-- Empty state -->
+<div class="subs-page__empty" *ngIf="empty()" data-testid="subscriptions-empty">
+  <p class="subs-page__empty-title">No subscriptions yet</p>
+  <p class="subs-page__empty-text">
+    Items follow their enforcement defaults until you opt in or out. Browse the
+    catalog to pick the ones you want.
+  </p>
+  <a class="tpr-btn tpr-btn--primary" routerLink="/admin/items">Browse items</a>
+</div>
+
+<!-- Grouped list -->
+<section
+  class="scope-group"
+  *ngFor="let group of groups()"
+  [attr.data-scope]="group.scope"
+>
+  <h2 class="scope-group__heading">
+    {{ group.scope }}
+    <span class="scope-group__count">{{ group.rows.length }}</span>
+  </h2>
+
+  <ul class="sub-list">
+    <li
+      class="sub-row"
+      *ngFor="let row of group.rows; trackBy: trackRow"
+      [class.sub-row--pending]="isPending(row)"
+    >
+      <div class="sub-row__main">
+        <a
+          class="sub-row__name"
+          *ngIf="row.item; else unresolved"
+          [routerLink]="['/admin/items', row.subscription.itemId]"
+        >
+          {{ row.label }}
+        </a>
+        <ng-template #unresolved>
+          <span class="sub-row__name sub-row__name--muted">{{ row.label }}</span>
+        </ng-template>
+
+        <span class="sub-row__tags">
+          <span class="sub-row__tag" *ngIf="row.item" [attr.data-type]="row.item.type">
+            {{ row.item.type }}
+          </span>
+          <span
+            class="sub-row__tag"
+            *ngIf="row.item"
+            [attr.data-enforcement]="row.item.enforcement"
+          >
+            {{ row.item.enforcement }}
+          </span>
+          <span
+            class="sub-row__state"
+            [attr.data-opted-in]="row.subscription.optedIn"
+            data-testid="row-state"
+          >
+            {{ row.subscription.optedIn ? 'Opted in' : 'Opted out' }}
+          </span>
+        </span>
+      </div>
+
+      <div class="sub-row__actions">
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--ghost"
+          *ngIf="row.subscription.optedIn"
+          [disabled]="isPending(row)"
+          (click)="optOut(row)"
+          data-testid="row-opt-out"
+        >
+          {{ isPending(row) ? 'Saving…' : 'Opt out' }}
+        </button>
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--ghost"
+          [disabled]="isPending(row)"
+          (click)="remove(row)"
+          data-testid="row-remove"
+        >
+          Remove
+        </button>
+      </div>
+    </li>
+  </ul>
+</section>
