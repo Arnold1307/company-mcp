@@ -3,3 +3,9 @@ spring:
     show-sql: true
   flyway:
     enabled: true
+
+# The hourly reindex must not fire on its own during integration tests --
+# SearchIntegrationTest drives SearchIndexScheduler#reindexPending() directly.
+search:
+  indexing:
+    enabled: false
