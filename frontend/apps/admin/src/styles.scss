@@ -85,3 +85,87 @@ body {
   outline: 2px solid var(--tpr-accent);
   outline-offset: 2px;
 }
+
+/* ---------------------------------------------------------------------------
+ * Shared UI utilities used by the item CRUD pages (form + detail). Kept global
+ * so the two components don't each re-declare identical button and async-state
+ * styling (and stay within the per-component style budget).
+ * ------------------------------------------------------------------------- */
+
+.tpr-btn {
+  padding: 0.6rem 1.05rem;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  &--primary {
+    background: var(--tpr-accent);
+    color: var(--tpr-accent-fg);
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+  }
+  &--danger {
+    background: var(--tpr-danger);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.05);
+    }
+  }
+  &--ghost {
+    background: transparent;
+    color: var(--tpr-fg);
+    border-color: var(--tpr-border);
+
+    &:hover:not(:disabled) {
+      border-color: var(--tpr-accent);
+      color: var(--tpr-accent);
+    }
+  }
+}
+
+.tpr-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  color: var(--tpr-muted);
+  background: var(--tpr-surface);
+  border: 1px dashed var(--tpr-border);
+  border-radius: var(--tpr-radius);
+
+  &--error {
+    color: var(--tpr-danger);
+    border-color: var(--tpr-danger);
+    background: var(--tpr-danger-soft);
+  }
+}
+
+.tpr-spinner {
+  width: 1.4rem;
+  height: 1.4rem;
+  border: 2px solid var(--tpr-border);
+  border-top-color: var(--tpr-accent);
+  border-radius: 50%;
+  animation: tpr-spin 0.7s linear infinite;
+}
+
+@keyframes tpr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

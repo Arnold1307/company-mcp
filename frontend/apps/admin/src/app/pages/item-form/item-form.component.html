@@ -1,0 +1,198 @@
+<header class="page-head">
+  <h1 class="page-head__title">
+    {{ isEdit() ? 'Edit item' : 'New item' }}
+  </h1>
+  <p class="page-head__subtitle">
+    {{
+      isEdit()
+        ? 'Update the display name, description or enforcement of this item.'
+        : 'Create a new tool, prompt or resource in the catalog.'
+    }}
+  </p>
+</header>
+
+<!-- Loading the existing item (edit mode) -->
+<div class="tpr-state" *ngIf="loading()" aria-busy="true">
+  <span class="tpr-spinner" aria-hidden="true"></span>
+  <p>Loading item…</p>
+</div>
+
+<!-- Fatal load error (edit mode) -->
+<div class="tpr-state tpr-state--error" *ngIf="loadError()" role="alert">
+  <p>{{ loadError() }}</p>
+  <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/items">Back to items</a>
+</div>
+
+<form
+  *ngIf="!loading() && !loadError()"
+  class="form"
+  [formGroup]="form"
+  (ngSubmit)="submit()"
+  novalidate
+>
+  <!-- Form-level error banner (403 / 409 / network) -->
+  <div class="form__banner" *ngIf="formError()" role="alert">
+    {{ formError() }}
+  </div>
+
+  <!-- Name: editable on create, read-only on edit -->
+  <div class="field">
+    <label class="field__label" for="name">Name</label>
+    <ng-container *ngIf="!isEdit(); else nameReadonly">
+      <input
+        id="name"
+        class="field__input"
+        type="text"
+        formControlName="name"
+        autocomplete="off"
+        placeholder="e.g. code-review"
+        [attr.aria-invalid]="hasError('name') ? 'true' : null"
+        [attr.aria-describedby]="hasError('name') ? 'name-error' : null"
+      />
+      <p class="field__hint">
+        A stable machine name (unique within its scope).
+      </p>
+    </ng-container>
+    <ng-template #nameReadonly>
+      <p class="field__readonly">{{ item()?.name }}</p>
+      <p class="field__hint">The name is immutable once an item is created.</p>
+    </ng-template>
+    <p class="field__error" id="name-error" *ngIf="fieldError('name')">
+      {{ fieldError('name') }}
+    </p>
+  </div>
+
+  <!-- Display name -->
+  <div class="field">
+    <label class="field__label" for="displayName">Display name</label>
+    <input
+      id="displayName"
+      class="field__input"
+      type="text"
+      formControlName="displayName"
+      placeholder="e.g. Code Review"
+      [attr.aria-invalid]="hasError('displayName') ? 'true' : null"
+      [attr.aria-describedby]="hasError('displayName') ? 'displayName-error' : null"
+    />
+    <p class="field__error" id="displayName-error" *ngIf="fieldError('displayName')">
+      {{ fieldError('displayName') }}
+    </p>
+  </div>
+
+  <!-- Description -->
+  <div class="field">
+    <label class="field__label" for="description">
+      Description <span class="field__optional">(optional)</span>
+    </label>
+    <textarea
+      id="description"
+      class="field__input field__input--area"
+      formControlName="description"
+      rows="3"
+      placeholder="What does this item do?"
+    ></textarea>
+  </div>
+
+  <!-- Type: editable on create, read-only on edit -->
+  <div class="field">
+    <label class="field__label" for="type">Type</label>
+    <ng-container *ngIf="!isEdit(); else typeReadonly">
+      <select
+        id="type"
+        class="field__input"
+        formControlName="type"
+        [attr.aria-invalid]="hasError('type') ? 'true' : null"
+        [attr.aria-describedby]="hasError('type') ? 'type-error' : null"
+      >
+        <option value="" disabled>Select a type…</option>
+        <option *ngFor="let t of itemTypes" [value]="t">{{ t }}</option>
+      </select>
+    </ng-container>
+    <ng-template #typeReadonly>
+      <p class="field__readonly">{{ item()?.type }}</p>
+    </ng-template>
+    <p class="field__error" id="type-error" *ngIf="fieldError('type')">
+      {{ fieldError('type') }}
+    </p>
+  </div>
+
+  <!-- Scope type + scope id: editable on create, read-only on edit -->
+  <div class="field-row" *ngIf="!isEdit(); else scopeReadonly">
+    <div class="field">
+      <label class="field__label" for="scopeType">Scope</label>
+      <select
+        id="scopeType"
+        class="field__input"
+        formControlName="scopeType"
+        [attr.aria-invalid]="hasError('scopeType') ? 'true' : null"
+        [attr.aria-describedby]="hasError('scopeType') ? 'scopeType-error' : null"
+      >
+        <option value="" disabled>Select a scope…</option>
+        <option *ngFor="let s of scopeTypes" [value]="s">{{ s }}</option>
+      </select>
+      <p class="field__error" id="scopeType-error" *ngIf="fieldError('scopeType')">
+        {{ fieldError('scopeType') }}
+      </p>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="scopeId">Scope ID</label>
+      <input
+        id="scopeId"
+        class="field__input"
+        type="text"
+        formControlName="scopeId"
+        autocomplete="off"
+        placeholder="tenant / project / user UUID"
+        [attr.aria-invalid]="hasError('scopeId') ? 'true' : null"
+        [attr.aria-describedby]="hasError('scopeId') ? 'scopeId-error' : null"
+      />
+      <p class="field__error" id="scopeId-error" *ngIf="fieldError('scopeId')">
+        {{ fieldError('scopeId') }}
+      </p>
+    </div>
+  </div>
+  <ng-template #scopeReadonly>
+    <div class="field">
+      <label class="field__label">Scope</label>
+      <p class="field__readonly">{{ item()?.scopeType }}</p>
+      <p class="field__hint">The scope is immutable once an item is created.</p>
+    </div>
+  </ng-template>
+
+  <!-- Enforcement -->
+  <div class="field">
+    <label class="field__label" for="enforcement">Enforcement</label>
+    <select
+      id="enforcement"
+      class="field__input"
+      formControlName="enforcement"
+      [attr.aria-invalid]="hasError('enforcement') ? 'true' : null"
+      [attr.aria-describedby]="hasError('enforcement') ? 'enforcement-error' : null"
+    >
+      <option value="" disabled>Select an enforcement level…</option>
+      <option *ngFor="let e of enforcements" [value]="e">{{ e }}</option>
+    </select>
+    <p class="field__hint">
+      PFLICHT = mandatory · STANDARD = on by default · OPTIONAL = off by default.
+    </p>
+    <p class="field__error" id="enforcement-error" *ngIf="fieldError('enforcement')">
+      {{ fieldError('enforcement') }}
+    </p>
+  </div>
+
+  <div class="form__actions">
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancel()">
+      Cancel
+    </button>
+    <button type="submit" class="tpr-btn tpr-btn--primary" [disabled]="submitting()">
+      {{
+        submitting()
+          ? 'Saving…'
+          : isEdit()
+            ? 'Save changes'
+            : 'Create item'
+      }}
+    </button>
+  </div>
+</form>

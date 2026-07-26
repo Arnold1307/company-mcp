@@ -1,0 +1,114 @@
+:host {
+  display: block;
+}
+
+.page-head {
+  margin: 0 0 1.5rem;
+
+  &__title {
+    margin: 0;
+    font-size: 1.5rem;
+    font-weight: 700;
+  }
+  &__subtitle {
+    margin: 0.25rem 0 0;
+    color: var(--tpr-muted);
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  max-width: 42rem;
+  padding: 1.5rem;
+  background: var(--tpr-surface);
+  border: 1px solid var(--tpr-border);
+  border-radius: var(--tpr-radius);
+  box-shadow: var(--tpr-shadow);
+
+  &__banner {
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    color: var(--tpr-danger);
+    background: var(--tpr-danger-soft);
+    border: 1px solid var(--tpr-danger);
+    font-size: 0.88rem;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    margin-top: 0.5rem;
+  }
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+
+  @media (max-width: 34rem) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  &__label {
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  &__optional {
+    font-weight: 400;
+    color: var(--tpr-muted);
+  }
+  &__input {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--tpr-border);
+    border-radius: 10px;
+    background: var(--tpr-surface-2);
+    color: var(--tpr-fg);
+    font: inherit;
+
+    &:focus {
+      outline: 2px solid var(--tpr-accent);
+      outline-offset: 1px;
+      border-color: var(--tpr-accent);
+    }
+    &[aria-invalid='true'] {
+      border-color: var(--tpr-danger);
+    }
+  }
+  &__input--area {
+    resize: vertical;
+    min-height: 3.5rem;
+  }
+  &__readonly {
+    margin: 0;
+    padding: 0.6rem 0.75rem;
+    border: 1px dashed var(--tpr-border);
+    border-radius: 10px;
+    background: var(--tpr-surface-2);
+    color: var(--tpr-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85rem;
+  }
+  &__hint {
+    margin: 0;
+    font-size: 0.78rem;
+    color: var(--tpr-muted);
+  }
+  &__error {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--tpr-danger);
+  }
+}
+
