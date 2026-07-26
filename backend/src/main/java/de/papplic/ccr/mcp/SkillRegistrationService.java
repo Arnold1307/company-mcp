@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -36,6 +37,14 @@ public class SkillRegistrationService {
     }
 
     /**
+     * The effective RESOURCE-type items for the principal in the given project context,
+     * i.e. the set that backs {@code resources/list}.
+     */
+    public List<ResolvedItem> resolveResourceSkills(UUID tenantId, UUID userId, UUID projectId) {
+        return resolveByType(tenantId, userId, projectId, ItemType.RESOURCE);
+    }
+
+    /**
      * Generic seam: the effective set filtered to a single {@link ItemType}. Task 8 (resources)
      * reuses this with {@link ItemType#RESOURCE}.
      */
@@ -56,5 +65,17 @@ public class SkillRegistrationService {
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException(
                         "Prompt '" + name + "' not found in effective set"));
+    }
+
+    /**
+     * Look up a single effective RESOURCE skill by exact name. Unlike
+     * {@link #findPromptSkill}, a miss is returned as an empty {@link Optional} rather than an
+     * exception: {@code resources/read} treats an unknown URI as a graceful miss (see
+     * {@link ResourceSkillAdapter}).
+     */
+    public Optional<ResolvedItem> findResourceSkill(UUID tenantId, UUID userId, UUID projectId, String name) {
+        return resolveResourceSkills(tenantId, userId, projectId).stream()
+                .filter(item -> item.name().equals(name))
+                .findFirst();
     }
 }
