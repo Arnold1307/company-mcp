@@ -889,43 +889,40 @@ Plan complete and saved to `docs/superpowers/plans/2026-07-25-tpr-platform-stage
 
 ## Findings Log
 
-Severity: 🔴 blocks a planned task or breaks a contract · 🟡 real debt, fix
-before production · 🟢 polish.
+Grouped by severity. The **Area** column keeps the frontend/backend/integration
+origin visible. Severity tiers:
+🔴 **Blocker** — breaks a planned task · 🟡 **Real debt** — fix before production ·
+🟢 **Polish**.
 
-### Integration / cross-cutting
+### 🔴 Blocker (breaks a planned task)
 
-| ID | Sev | Finding | Location |
-|----|-----|---------|----------|
-| F1 | 🔴 | **Flyway version collision.** Plan Phase 3/4 (Task 10/12) and the file-structure diagram reference `V6__add_embeddings_table.sql`, `V7__add_skill_registration.sql`, `V8__add_usage_analytics.sql`, but **V6 is already taken** by Task 3 (`V6__add_app_role_and_oauth2_id.sql`). Those tasks would fail on a clean DB. Renumber the planned migrations to V7+ and fix the diagram. | plan §file-structure, §Task 10/12 vs `backend/.../db/migration/V6__*` |
-| F2 | 🟡 | **No backend logout endpoint.** `AuthService.logout()` calls `/api/v1/auth/logout`; backend has no handler (grep: none). OIDC session cookie is never invalidated server-side — client-only logout. | `frontend/libs/shared/auth`, `backend/.../oauth2` |
-| F3 | 🟡 | **MCP integration suite is red.** `McpIntegrationTest` has 3 failures + 2 errors on this branch (Streamable-HTTP `Accept`-header / telemetry timing), yet CLAUDE.md marks Task 7 "FIXED". A permanently-red suite hides real regressions and blocks a "green build" gate. | `backend/.../mcp/McpIntegrationTest` |
-| F4 | 🟡 | **No CI pipeline.** No `.github/workflows/`. Nothing automatically runs backend `mvn test`, frontend `nx test`, or the two Docker builds — the split repo has no integration gate. | repo root |
-| F5 | 🟡 | **Lint gate broken.** `nx lint` crashes for all projects (angular-eslint `ban-ts-comment` template-linting toolchain bug). Style/a11y regressions pass unnoticed. | `frontend/` eslint toolchain |
+| ID | Area | Finding | Location |
+|----|------|---------|----------|
+| F1 | Integration | **Flyway version collision.** Plan Phase 3/4 (Task 10/12) and the file-structure diagram reference `V6__add_embeddings_table.sql`, `V7__add_skill_registration.sql`, `V8__add_usage_analytics.sql`, but **V6 is already taken** by Task 3 (`V6__add_app_role_and_oauth2_id.sql`). Those tasks would fail on a clean DB. Renumber the planned migrations to V7+ and fix the diagram. | plan §file-structure, §Task 10/12 vs `backend/.../db/migration/V6__*` |
 
-### Backend
+### 🟡 Real debt (fix before production)
 
-| ID | Sev | Finding | Location |
-|----|-----|---------|----------|
-| F6 | 🟡 | **Cache invalidation is global.** Every catalog mutation calls `cache.invalidateAll()` (9 call sites in Item/Version/Subscription services), flushing the entire 5-min per-(user,project) resolution cache. Collapses hit ratio under normal editing. Scope invalidation to affected keys. | `backend/.../catalog/*Service.java`, `resolution/ResolutionCache.java` |
-| F7 | 🟡 | **Resolver N+1.** Version resolution issues per-candidate queries on top of the fixed scope queries. Batch the version lookup + add index `(item_id, channel, lifecycle, created_at DESC)`. (~50–150 ms/resolve, per earlier analysis.) | `backend/.../resolution/TprResolver.java` |
-| F8 | 🟢 | **scopeId UUID validation off-DTO.** Enforced in `ItemController.create()` via `UUID.fromString()` rather than a DTO `@Pattern`; correct today but drifts if that logic moves. | `backend/.../portal` |
+| ID | Area | Finding | Location |
+|----|------|---------|----------|
+| F2 | Integration | **No backend logout endpoint.** `AuthService.logout()` calls `/api/v1/auth/logout`; backend has no handler (grep: none). OIDC session cookie is never invalidated server-side — client-only logout. | `frontend/libs/shared/auth`, `backend/.../oauth2` |
+| F3 | Backend | **MCP integration suite is red.** `McpIntegrationTest` has 3 failures + 2 errors on this branch (Streamable-HTTP `Accept`-header / telemetry timing), yet CLAUDE.md marks Task 7 "FIXED". A permanently-red suite hides real regressions and blocks a "green build" gate. | `backend/.../mcp/McpIntegrationTest` |
+| F4 | Integration | **No CI pipeline.** No `.github/workflows/`. Nothing automatically runs backend `mvn test`, frontend `nx test`, or the two Docker builds — the split repo has no integration gate. | repo root |
+| F5 | Frontend | **Lint gate broken.** `nx lint` crashes for all projects (angular-eslint `ban-ts-comment` template-linting toolchain bug). Style/a11y regressions pass unnoticed. | `frontend/` eslint toolchain |
+| F6 | Backend | **Cache invalidation is global.** Every catalog mutation calls `cache.invalidateAll()` (9 call sites in Item/Version/Subscription services), flushing the entire 5-min per-(user,project) resolution cache. Collapses hit ratio under normal editing. Scope invalidation to affected keys. | `backend/.../catalog/*Service.java`, `resolution/ResolutionCache.java` |
+| F7 | Backend | **Resolver N+1.** Version resolution issues per-candidate queries on top of the fixed scope queries. Batch the version lookup + add index `(item_id, channel, lifecycle, created_at DESC)`. (~50–150 ms/resolve, per earlier analysis.) | `backend/.../resolution/TprResolver.java` |
 
-### Frontend
+### 🟢 Polish
 
-| ID | Sev | Finding | Location |
-|----|-----|---------|----------|
-| F9  | 🟢 | **Mobile-drawer focus leak.** `[attr.aria-hidden]="null"` is a no-op; sidebar links stay keyboard-focusable when the drawer is visually closed. | `dashboard-layout.component.html` |
-| F10 | 🟢 | **Duplicated styles.** `.page-head__title/__subtitle` copied between dashboard and items components. Extract to `@tpr/shared/ui`. | `apps/admin/.../dashboard`, `.../items` |
-| F11 | 🟢 | **queryParams not merged.** Sidebar type-filter links omit `queryParamsHandling="merge"`; would silently drop other params once any are added. | sidebar component |
-| F12 | 🟢 | **Hard-coded badge colors.** Type badges use hex literals instead of the `--tpr-*` theme tokens; break under theming. | item list/detail SCSS |
-| F13 | 🟢 | **Redundant 400 UX.** On per-field validation errors, a generic banner and the field messages both render. | `item-form.component` |
-
-### Docs / hygiene
-
-| ID | Sev | Finding | Location |
-|----|-----|---------|----------|
-| F14 | 🟡 | **CLAUDE.md is stale.** Header "Stage 1", status "6 approved / 1 pending", "Task 7 FIXED", Last Updated 2026-07-23 — all contradict current reality (Stage 2 in progress, repo split, MCP tests red). Misleads every future agent/onboarding. | `CLAUDE.md` |
-| F15 | 🟢 | **Demo PATs committed.** Seed tokens live in `environment.docker.ts` (fine for the demo image) — document the boundary and make the token-free `production` config the deploy default so seed tokens can never ship to prod. | `frontend/apps/admin/src/environments` |
+| ID | Area | Finding | Location |
+|----|------|---------|----------|
+| F8  | Backend | **scopeId UUID validation off-DTO.** Enforced in `ItemController.create()` via `UUID.fromString()` rather than a DTO `@Pattern`; correct today but drifts if that logic moves. | `backend/.../portal` |
+| F9  | Frontend | **Mobile-drawer focus leak.** `[attr.aria-hidden]="null"` is a no-op; sidebar links stay keyboard-focusable when the drawer is visually closed. | `dashboard-layout.component.html` |
+| F10 | Frontend | **Duplicated styles.** `.page-head__title/__subtitle` copied between dashboard and items components. Extract to `@tpr/shared/ui`. | `apps/admin/.../dashboard`, `.../items` |
+| F11 | Frontend | **queryParams not merged.** Sidebar type-filter links omit `queryParamsHandling="merge"`; would silently drop other params once any are added. | sidebar component |
+| F12 | Frontend | **Hard-coded badge colors.** Type badges use hex literals instead of the `--tpr-*` theme tokens; break under theming. | item list/detail SCSS |
+| F13 | Frontend | **Redundant 400 UX.** On per-field validation errors, a generic banner and the field messages both render. | `item-form.component` |
+| F14 | Docs | **CLAUDE.md is stale.** Header "Stage 1", status "6 approved / 1 pending", "Task 7 FIXED", Last Updated 2026-07-23 — all contradict current reality (Stage 2 in progress, repo split, MCP tests red). Misleads every future agent/onboarding. | `CLAUDE.md` |
+| F15 | Frontend | **Demo PATs committed.** Seed tokens live in `environment.docker.ts` (fine for the demo image) — document the boundary and make the token-free `production` config the deploy default so seed tokens can never ship to prod. | `frontend/apps/admin/src/environments` |
 
 ## Proposed remediation tasks
 
