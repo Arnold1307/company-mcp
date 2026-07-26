@@ -168,6 +168,8 @@ cd frontend && npx nx run-many --target=test --all
 - **V3__fix_rls_empty_tenant_context.sql:** NULLIF wrapper for `current_setting()` reset bug
 - **V4__pat_owner_bypass_for_app_role.sql:** Transfer `personal_access_token` ownership to `tpr_app` for RLS bypass
 - **V5__mcp_context_activation.sql:** (placeholder for future context management fixes)
+- **V6__add_app_role_and_oauth2_id.sql:** `app_user.app_role` + `oauth2_id` for OIDC provisioning
+- **V7__add_pgvector_search.sql:** Hybrid search — optional pgvector `embedding vector(1536)` + IVFFlat index (skipped when the extension is unavailable), plus an always-on `content_fts` generated tsvector column + GIN index
 
 ### RLS Policies
 - **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
@@ -253,6 +255,12 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 
 ### Resolve (Preview Effective Set)
 - `GET /resolve?projectSlug={slug}` — Returns resolved items for user + project context
+
+### Search (Hybrid: pgvector + Full-Text)
+- `GET /search?q={query}&projectSlug={slug}&limit={n}` — Hybrid search over PUBLISHED versions of the caller's tenant. Returns `[{itemId, versionId, itemName, score, snippet}]`.
+- Vector leg (cosine similarity) runs only when pgvector is installed **and** an embedding provider is configured; otherwise results come from PostgreSQL full-text search alone.
+- Embedding provider config: `anthropic.api-key`, `search.embedding.{url,model,dimensions,auth-style}`. Defaults point at the endpoint named in the Stage 2 brief, which does not exist — see `EmbeddingService` javadoc.
+- `SearchIndexScheduler` backfills missing embeddings hourly (`search.indexing.enabled`, disabled in the `test` profile).
 
 ---
 

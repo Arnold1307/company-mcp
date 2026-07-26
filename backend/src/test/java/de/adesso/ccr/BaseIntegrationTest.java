@@ -4,6 +4,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -12,8 +13,13 @@ import java.sql.Statement;
 @ActiveProfiles("test")
 public abstract class BaseIntegrationTest {
 
+    // pgvector/pgvector:pg16 is the stock postgres:16 image with the `vector`
+    // extension pre-installed, so V7 can CREATE EXTENSION vector and the
+    // semantic-search tests exercise the real vector code path instead of
+    // silently falling back to full-text search.
     static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:16-alpine")
+            new PostgreSQLContainer<>(DockerImageName.parse("pgvector/pgvector:pg16")
+                    .asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName("tpr")
                     .withUsername("tpr")
                     .withPassword("tpr");
