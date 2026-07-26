@@ -63,3 +63,27 @@ spring:
         protocol: STREAMABLE
         annotation-scanner:
           enabled: true
+
+# Embedding provider credential. Empty by default: EmbeddingService then skips
+# embedding generation entirely and search answers from full-text only.
+anthropic:
+  api-key: ${ANTHROPIC_API_KEY:}
+
+# Hybrid search (Stage 2, Task 10).
+#
+# NOTE: the default embedding URL/model below are the ones named in the task
+# brief. Anthropic does not currently serve a /v1/embeddings endpoint and
+# voyage-3-lite is a Voyage AI model (https://api.voyageai.com/v1/embeddings,
+# native dimensionality 512/1024). Point these at a real provider -- and keep
+# `dimensions` in sync with the vector(N) column created in V7 -- to enable the
+# vector leg of the hybrid search.
+search:
+  embedding:
+    url: ${SEARCH_EMBEDDING_URL:https://api.anthropic.com/v1/embeddings}
+    model: ${SEARCH_EMBEDDING_MODEL:voyage-3-lite}
+    dimensions: ${SEARCH_EMBEDDING_DIMENSIONS:1536}
+    # x-api-key (+ anthropic-version) or bearer
+    auth-style: ${SEARCH_EMBEDDING_AUTH_STYLE:x-api-key}
+  indexing:
+    # Hourly background backfill of missing embeddings.
+    enabled: ${SEARCH_INDEXING_ENABLED:true}
