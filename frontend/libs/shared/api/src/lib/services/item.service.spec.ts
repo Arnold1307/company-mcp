@@ -3,7 +3,7 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from '@angular/common/http/testing';
-import { TprItem } from '@tpr/shared/types';
+import { CreateItemPayload, TprItem, UpdateItemPayload } from '@tpr/shared/types';
 import { ItemService } from './item.service';
 import { API_CONFIG } from '../api.config';
 
@@ -67,5 +67,67 @@ describe('ItemService', () => {
     req.flush(sampleItem);
 
     expect(result).toEqual(sampleItem);
+  });
+
+  it('getById fetches a single item by id', () => {
+    let result: TprItem | undefined;
+    service.getById(sampleItem.id).subscribe((item) => (result = item));
+
+    const req = httpMock.expectOne(`${backendUrl}/api/v1/items/${sampleItem.id}`);
+    expect(req.request.method).toBe('GET');
+    req.flush(sampleItem);
+
+    expect(result).toEqual(sampleItem);
+  });
+
+  it('creates an item with a POST to the items endpoint', () => {
+    const payload: CreateItemPayload = {
+      name: 'code-review',
+      displayName: 'Code Review',
+      description: 'Reviews code',
+      type: 'TOOL',
+      scopeType: 'TENANT',
+      scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
+      enforcement: 'STANDARD',
+    };
+
+    let result: TprItem | undefined;
+    service.create(payload).subscribe((item) => (result = item));
+
+    const req = httpMock.expectOne(`${backendUrl}/api/v1/items`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+    req.flush(sampleItem);
+
+    expect(result).toEqual(sampleItem);
+  });
+
+  it('updates an item with a PUT to the item endpoint', () => {
+    const payload: UpdateItemPayload = {
+      displayName: 'Code Review v2',
+      description: 'Updated',
+      enforcement: 'PFLICHT',
+    };
+
+    let result: TprItem | undefined;
+    service.update(sampleItem.id, payload).subscribe((item) => (result = item));
+
+    const req = httpMock.expectOne(`${backendUrl}/api/v1/items/${sampleItem.id}`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(payload);
+    req.flush({ ...sampleItem, ...payload });
+
+    expect(result?.displayName).toBe('Code Review v2');
+  });
+
+  it('deletes an item with a DELETE to the item endpoint', () => {
+    let completed = false;
+    service.delete(sampleItem.id).subscribe(() => (completed = true));
+
+    const req = httpMock.expectOne(`${backendUrl}/api/v1/items/${sampleItem.id}`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+
+    expect(completed).toBe(true);
   });
 });

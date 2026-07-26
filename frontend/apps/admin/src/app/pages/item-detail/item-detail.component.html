@@ -1,0 +1,98 @@
+<nav class="crumbs" aria-label="Breadcrumb">
+  <a routerLink="/admin/items">Items</a>
+  <span aria-hidden="true">/</span>
+  <span>Detail</span>
+</nav>
+
+<!-- Loading -->
+<div class="tpr-state" *ngIf="loading()" aria-busy="true">
+  <span class="tpr-spinner" aria-hidden="true"></span>
+  <p>Loading item…</p>
+</div>
+
+<!-- Load error -->
+<div class="tpr-state tpr-state--error" *ngIf="!loading() && loadError()" role="alert">
+  <p>{{ loadError() }}</p>
+  <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/items">Back to items</a>
+</div>
+
+<!-- Populated -->
+<article class="detail" *ngIf="!loading() && !loadError() && item() as it">
+  <header class="detail__head">
+    <div class="detail__title-wrap">
+      <span class="detail__badge" [attr.data-type]="it.type">{{ it.type }}</span>
+      <h1 class="detail__title">{{ it.displayName || it.name }}</h1>
+    </div>
+    <div class="detail__actions">
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="edit()">Edit</button>
+      <button
+        type="button"
+        class="tpr-btn tpr-btn--danger"
+        (click)="askDelete()"
+        *ngIf="!confirmingDelete()"
+      >
+        Delete
+      </button>
+    </div>
+  </header>
+
+  <!-- Inline delete confirmation -->
+  <div class="confirm" *ngIf="confirmingDelete()" role="alertdialog" aria-label="Confirm delete">
+    <p class="confirm__text">
+      Delete <strong>{{ it.displayName || it.name }}</strong>? This cannot be undone.
+    </p>
+    <div class="confirm__actions">
+      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancelDelete()">
+        Cancel
+      </button>
+      <button
+        type="button"
+        class="tpr-btn tpr-btn--danger"
+        (click)="confirmDelete()"
+        [disabled]="deleting()"
+      >
+        {{ deleting() ? 'Deleting…' : 'Confirm delete' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Delete error (403 / 409) -->
+  <div class="detail__banner" *ngIf="deleteError()" role="alert">
+    {{ deleteError() }}
+  </div>
+
+  <dl class="detail__grid">
+    <div class="detail__row">
+      <dt>Name</dt>
+      <dd><code>{{ it.name }}</code></dd>
+    </div>
+    <div class="detail__row">
+      <dt>Display name</dt>
+      <dd>{{ it.displayName }}</dd>
+    </div>
+    <div class="detail__row">
+      <dt>Description</dt>
+      <dd>{{ it.description || '—' }}</dd>
+    </div>
+    <div class="detail__row">
+      <dt>Type</dt>
+      <dd>{{ it.type }}</dd>
+    </div>
+    <div class="detail__row">
+      <dt>Scope</dt>
+      <dd>{{ it.scopeType }}</dd>
+    </div>
+    <div class="detail__row">
+      <dt>Enforcement</dt>
+      <dd>
+        <span class="detail__enforcement" [attr.data-enforcement]="it.enforcement">
+          {{ it.enforcement }}
+        </span>
+      </dd>
+    </div>
+    <div class="detail__row">
+      <dt>ID</dt>
+      <dd><code>{{ it.id }}</code></dd>
+    </div>
+  </dl>
+</article>
