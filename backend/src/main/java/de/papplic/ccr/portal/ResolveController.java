@@ -5,6 +5,9 @@ import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.resolution.ResolvedItem;
 import de.papplic.ccr.resolution.TprResolver;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@Tag(name = "Resolve")
 @RestController
 @RequestMapping("/api/v1/resolve")
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class ResolveController {
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
 
+    @Operation(summary = "Resolve effective item set for the authenticated user", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<Map<String, Object>>> resolve(
             @RequestParam(required = false) String projectSlug,
