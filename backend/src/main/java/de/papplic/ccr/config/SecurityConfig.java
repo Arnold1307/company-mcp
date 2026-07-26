@@ -33,6 +33,9 @@ public class SecurityConfig {
                         // OAuth2 authorization-code endpoints must be reachable
                         // unauthenticated so the browser can start/finish the flow.
                         .pathMatchers("/oauth2/**", "/login/**").permitAll()
+                        // Swagger UI and API docs are public
+                        .pathMatchers("/swagger-ui.html", "/swagger-ui/**",
+                                "/api-docs", "/api-docs/**", "/webjars/**").permitAll()
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 // OAuth2 / OIDC login (Entra ID). The reactive oauth2Login filter runs at
