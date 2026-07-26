@@ -253,6 +253,14 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 - `POST /tokens` — Create PAT (body: name, expiresAt optional) — returns full token once
 - `DELETE /tokens/{tokenId}` — Revoke PAT
 
+### Analytics (Dashboard)
+- `GET /analytics/top-items?limit=10&from=2026-01-01&to=2026-12-31` — most-used items, ranked by event count (`from`/`to` optional, inclusive, default last 30 days)
+- `GET /analytics/daily-activity?from=...&to=...` — event counts per UTC day (sparse: days without events are omitted)
+- `GET /analytics/user-activity?limit=10` — per-item usage for the authenticated user (always self-scoped; no `userId` parameter)
+- `GET /analytics/stats` — tenant roll-up (items, versions, users, events, active subscriptions)
+
+All analytics queries are aggregate SQL executed under an active RLS tenant context, so a caller only ever sees its own tenant.
+
 ### Resolve (Preview Effective Set)
 - `GET /resolve?projectSlug={slug}` — Returns resolved items for user + project context
 
@@ -343,7 +351,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 │   │   └── oauth2/
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/V{1-6}__*.sql
+│   │   └── db/migration/V{1-8}__*.sql
 │   ├── src/test/java/de/papplic/ccr/
 │   │   ├── BaseIntegrationTest.java
 │   │   ├── TestSeeds.java

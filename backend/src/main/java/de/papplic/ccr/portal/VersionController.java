@@ -6,6 +6,9 @@ import de.papplic.ccr.catalog.VersionService;
 import de.papplic.ccr.config.RBACAuthorizer;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.portal.dto.CreateVersionRequest;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+@Tag(name = "Versions")
 @RestController
 @RequestMapping("/api/v1/items/{itemId}/versions")
 @RequiredArgsConstructor
@@ -27,6 +31,7 @@ public class VersionController {
     private final Scheduler virtualScheduler;
     private final RBACAuthorizer rbacAuthorizer;
 
+    @Operation(summary = "List versions for an item", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<Map<String, Object>>> list(@PathVariable UUID itemId,
                                                  @AuthenticationPrincipal TprPrincipal p) {
@@ -36,6 +41,7 @@ public class VersionController {
         ).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Get a version by ID", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{versionId}")
     public Mono<Map<String, Object>> get(@PathVariable UUID itemId,
                                           @PathVariable UUID versionId,
@@ -44,6 +50,7 @@ public class VersionController {
                 .subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Create a new version", responses = @ApiResponse(responseCode = "201"))
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<Map<String, Object>> create(@PathVariable UUID itemId,
@@ -57,6 +64,7 @@ public class VersionController {
         ))).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Publish a version (DRAFT → PUBLISHED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/publish")
     public Mono<Map<String, Object>> publish(@PathVariable UUID itemId,
                                               @PathVariable UUID versionId,
@@ -67,6 +75,7 @@ public class VersionController {
         }).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Deprecate a version (PUBLISHED → DEPRECATED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/deprecate")
     public Mono<Map<String, Object>> deprecate(@PathVariable UUID itemId,
                                                 @PathVariable UUID versionId,
@@ -77,6 +86,7 @@ public class VersionController {
         }).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Archive a version (DEPRECATED → ARCHIVED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/archive")
     public Mono<Map<String, Object>> archive(@PathVariable UUID itemId,
                                               @PathVariable UUID versionId,
