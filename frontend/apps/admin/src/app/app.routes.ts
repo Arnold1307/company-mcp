@@ -1,6 +1,16 @@
 import { Route } from '@angular/router';
 import { authGuard } from '@tpr/shared/auth';
 
+/**
+ * Application routes.
+ *
+ *  - `/login` — public sign-in page (OAuth2 / PAT / demo accounts).
+ *  - `/admin` — the authenticated area, guarded by {@link authGuard}. It uses
+ *    {@link DashboardLayoutComponent} as a persistent shell (navbar + sidebar)
+ *    and lazy-loads each child page.
+ *  - Anything else redirects into `/admin`, where the guard decides whether the
+ *    user proceeds or is bounced to `/login` with a `returnUrl`.
+ */
 export const appRoutes: Route[] = [
   {
     path: 'login',
@@ -11,7 +21,58 @@ export const appRoutes: Route[] = [
     path: 'admin',
     canActivate: [authGuard],
     loadComponent: () =>
-      import('./pages/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+      import('./layouts/dashboard/dashboard-layout.component').then(
+        (m) => m.DashboardLayoutComponent,
+      ),
+    children: [
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      {
+        path: 'dashboard',
+        loadComponent: () =>
+          import('./pages/dashboard/dashboard.component').then(
+            (m) => m.DashboardComponent,
+          ),
+      },
+      {
+        path: 'items',
+        loadComponent: () =>
+          import('./pages/items/items.component').then((m) => m.ItemsComponent),
+      },
+      {
+        path: 'items/:id',
+        loadComponent: () =>
+          import('./pages/placeholder/placeholder.component').then(
+            (m) => m.PlaceholderComponent,
+          ),
+        data: {
+          title: 'Item detail',
+          message:
+            'A full item detail view (versions, subscriptions, content) arrives in a later task.',
+        },
+      },
+      {
+        path: 'projects',
+        loadComponent: () =>
+          import('./pages/placeholder/placeholder.component').then(
+            (m) => m.PlaceholderComponent,
+          ),
+        data: {
+          title: 'Projects',
+          message: 'Project administration arrives in a later Stage 2 task.',
+        },
+      },
+      {
+        path: 'settings',
+        loadComponent: () =>
+          import('./pages/placeholder/placeholder.component').then(
+            (m) => m.PlaceholderComponent,
+          ),
+        data: {
+          title: 'Settings',
+          message: 'Account and workspace settings arrive in a later Stage 2 task.',
+        },
+      },
+    ],
   },
   { path: '', redirectTo: 'admin', pathMatch: 'full' },
   { path: '**', redirectTo: 'admin' },

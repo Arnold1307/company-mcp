@@ -1,0 +1,24 @@
+<div class="layout" [class.layout--drawer-open]="sidebarOpen()">
+  <app-navbar (toggleSidebar)="toggleSidebar()"></app-navbar>
+
+  <div class="layout__body">
+    <aside
+      class="layout__sidebar"
+      [class.layout__sidebar--open]="sidebarOpen()"
+      [attr.aria-hidden]="null"
+    >
+      <app-sidebar (navigate)="closeSidebar()"></app-sidebar>
+    </aside>
+
+    <div
+      class="layout__scrim"
+      *ngIf="sidebarOpen()"
+      (click)="closeSidebar()"
+      aria-hidden="true"
+    ></div>
+
+    <main class="layout__content" id="main-content">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>
