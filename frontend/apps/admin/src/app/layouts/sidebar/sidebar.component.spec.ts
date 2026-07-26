@@ -23,11 +23,22 @@ describe('SidebarComponent', () => {
 
   beforeEach(() => setup());
 
-  it('renders the four primary nav items', () => {
+  it('renders the primary nav items including Subscriptions', () => {
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll('.sidebar__link:not(.sidebar__link--filter) .sidebar__label'),
     ).map((el) => (el as HTMLElement).textContent?.trim());
-    expect(labels).toEqual(['Dashboard', 'Skills & Items', 'Projects', 'Settings']);
+    expect(labels).toEqual([
+      'Dashboard',
+      'Skills & Items',
+      'Subscriptions',
+      'Projects',
+      'Settings',
+    ]);
+  });
+
+  it('points the Subscriptions nav item at /admin/subscriptions', () => {
+    const entry = component.navItems.find((i) => i.label === 'Subscriptions');
+    expect(entry?.path).toBe('/admin/subscriptions');
   });
 
   it('renders All + the three type filters', () => {

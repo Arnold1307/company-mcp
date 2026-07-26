@@ -1,19 +1,44 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ItemService, toApiError } from '@tpr/shared/api';
-import { TprItem } from '@tpr/shared/types';
+import {
+  ItemService,
+  SubscriptionService,
+  VersionService,
+  toApiError,
+} from '@tpr/shared/api';
+import {
+  Subscription,
+  SubscriptionState,
+  TprItem,
+  TprItemVersion,
+  findPublished,
+  isEffectivelyActive,
+  isSubscriptionToggleable,
+  subscriptionState,
+} from '@tpr/shared/types';
 
 /**
  * Read-only view of a single catalog item (`GET /api/v1/items/{id}`) with Edit
- * and Delete actions.
+ * and Delete actions, its version history, and a subscription panel.
+ *
+ * Three independent loads run per route id, each with its own error channel so
+ * a failing sub-resource never blanks the page:
+ *  - the item metadata (`/items/{id}`),
+ *  - its versions (`/items/{id}/versions`) — the `PUBLISHED` one is shown
+ *    expanded, the rest listed as history with lifecycle badges,
+ *  - the user's subscription record (derived from `/subscriptions`).
  *
  * Delete is a two-step interaction: the first click reveals an inline
  * confirmation, the second performs `DELETE /items/{id}`. Server errors are
  * surfaced in-place — 403 when the principal lacks the admin/editor role, and
  * 409 when the backend refuses the delete (a PFLICHT item or one with active
  * subscriptions).
+ *
+ * The subscription toggle honours the item's enforcement level: `PFLICHT` items
+ * render a "Mandatory" badge with no control at all, `STANDARD` items offer
+ * opt-out (and re-opt-in), `OPTIONAL` items offer opt-in (and opt-out again).
  */
 @Component({
   selector: 'app-item-detail',
@@ -24,6 +49,8 @@ import { TprItem } from '@tpr/shared/types';
 })
 export class ItemDetailComponent {
   private readonly itemService = inject(ItemService);
+  private readonly versionService = inject(VersionService);
+  private readonly subscriptionService = inject(SubscriptionService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -37,11 +64,59 @@ export class ItemDetailComponent {
   /** Error surfaced from a failed delete (403 / 409 / network). */
   readonly deleteError = signal<string | null>(null);
 
+  // --- Versions ------------------------------------------------------------
+
+  readonly versions = signal<TprItemVersion[]>([]);
+  readonly versionsLoading = signal(false);
+  readonly versionsError = signal<string | null>(null);
+
+  /** The single `PUBLISHED` version, whose content is rendered in full. */
+  readonly publishedVersion = computed(() => findPublished(this.versions()));
+
+  /** Every version other than the published one, for the history list. */
+  readonly versionHistory = computed(() => {
+    const published = this.publishedVersion();
+    return this.versions().filter((v) => v.id !== published?.id);
+  });
+
+  // --- Subscription --------------------------------------------------------
+
+  readonly subscription = signal<Subscription | null>(null);
+  readonly subscriptionLoading = signal(false);
+  readonly subscriptionSaving = signal(false);
+  readonly subscriptionError = signal<string | null>(null);
+
+  /** `OPTED_IN` / `OPTED_OUT` / `NONE` for the current item. */
+  readonly subscriptionState = computed<SubscriptionState>(() =>
+    subscriptionState(this.subscription()),
+  );
+
+  /** Whether the item is in the user's effective set right now. */
+  readonly effectivelyActive = computed(() => {
+    const item = this.item();
+    return item
+      ? isEffectivelyActive(item.enforcement, this.subscription())
+      : false;
+  });
+
+  /** `false` for PFLICHT items, which expose no toggle. */
+  readonly canToggleSubscription = computed(() => {
+    const item = this.item();
+    return item ? isSubscriptionToggleable(item.enforcement) : false;
+  });
+
+  /** Label for the toggle button, derived from the current effective state. */
+  readonly toggleLabel = computed(() =>
+    this.effectivelyActive() ? 'Opt out' : 'Opt in',
+  );
+
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const id = params.get('id');
       if (id) {
         this.load(id);
+        this.loadVersions(id);
+        this.loadSubscription(id);
       }
     });
   }
@@ -60,6 +135,82 @@ export class ItemDetailComponent {
         this.item.set(null);
         this.loading.set(false);
         this.loadError.set(toApiError(err).message);
+      },
+    });
+  }
+
+  private loadVersions(id: string): void {
+    this.versionsLoading.set(true);
+    this.versionsError.set(null);
+    this.versionService.list(id).subscribe({
+      next: (versions) => {
+        this.versions.set(versions);
+        this.versionsLoading.set(false);
+      },
+      error: (err) => {
+        this.versions.set([]);
+        this.versionsLoading.set(false);
+        this.versionsError.set(toApiError(err).message);
+      },
+    });
+  }
+
+  private loadSubscription(id: string): void {
+    this.subscriptionLoading.set(true);
+    this.subscriptionError.set(null);
+    this.subscriptionService.getForItem(id).subscribe({
+      next: (sub) => {
+        this.subscription.set(sub);
+        this.subscriptionLoading.set(false);
+      },
+      error: (err) => {
+        this.subscription.set(null);
+        this.subscriptionLoading.set(false);
+        this.subscriptionError.set(toApiError(err).message);
+      },
+    });
+  }
+
+  /**
+   * Flips the user's subscription for this item. No-ops for PFLICHT items and
+   * while a save is already in flight.
+   */
+  toggleSubscription(): void {
+    const item = this.item();
+    if (!item || !this.canToggleSubscription() || this.subscriptionSaving()) {
+      return;
+    }
+    const optedIn = !this.effectivelyActive();
+    this.subscriptionSaving.set(true);
+    this.subscriptionError.set(null);
+    this.subscriptionService.set(item.id, optedIn).subscribe({
+      next: (sub) => {
+        this.subscription.set(sub);
+        this.subscriptionSaving.set(false);
+      },
+      error: (err) => {
+        this.subscriptionSaving.set(false);
+        this.subscriptionError.set(toApiError(err).message);
+      },
+    });
+  }
+
+  /** Drops the explicit record, reverting the item to its enforcement default. */
+  resetSubscription(): void {
+    const item = this.item();
+    if (!item || !this.subscription() || this.subscriptionSaving()) {
+      return;
+    }
+    this.subscriptionSaving.set(true);
+    this.subscriptionError.set(null);
+    this.subscriptionService.remove(item.id).subscribe({
+      next: () => {
+        this.subscription.set(null);
+        this.subscriptionSaving.set(false);
+      },
+      error: (err) => {
+        this.subscriptionSaving.set(false);
+        this.subscriptionError.set(toApiError(err).message);
       },
     });
   }

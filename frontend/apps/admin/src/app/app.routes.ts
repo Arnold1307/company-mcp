@@ -63,6 +63,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'subscriptions',
+        loadComponent: () =>
+          import('./pages/subscriptions/subscriptions.component').then(
+            (m) => m.SubscriptionsComponent,
+          ),
+      },
+      {
         path: 'projects',
         loadComponent: () =>
           import('./pages/placeholder/placeholder.component').then(

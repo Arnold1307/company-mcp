@@ -169,3 +169,160 @@ body {
     transform: rotate(360deg);
   }
 }
+
+/* ── Subscription panel ──────────────────────────────────────────────────
+   Shared between the item detail page and (future) resolve preview. Lives in
+   the global sheet rather than a component sheet so the per-component style
+   budget stays comfortably under 4 kB.                                     */
+
+.tpr-subs {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--tpr-border);
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+  }
+
+  &__heading {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  &__status {
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--tpr-muted);
+    background: var(--tpr-surface-2);
+    border: 1px solid var(--tpr-border);
+
+    &[data-active='true'] {
+      color: var(--tpr-success);
+      border-color: var(--tpr-success);
+    }
+  }
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  &__mandatory {
+    align-self: flex-start;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--tpr-danger);
+    background: var(--tpr-danger-soft);
+    border: 1px solid var(--tpr-danger);
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--tpr-muted);
+  }
+
+  &__actions {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+  }
+}
+
+/* ── Version history ─────────────────────────────────────────────────── */
+
+.tpr-versions {
+  margin-top: 1.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--tpr-border);
+
+  &__empty {
+    margin: 0.5rem 0 0;
+    font-size: 0.88rem;
+    color: var(--tpr-muted);
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0.75rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+}
+
+.tpr-version {
+  &--published {
+    margin-top: 0.75rem;
+    padding: 0.9rem;
+    border: 1px solid var(--tpr-border);
+    border-radius: 10px;
+    background: var(--tpr-surface-2);
+  }
+
+  &--compact {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.7rem;
+    border: 1px solid var(--tpr-border);
+    border-radius: 8px;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.6rem;
+  }
+
+  &__number {
+    font-weight: 700;
+    font-size: 0.9rem;
+  }
+
+  &__meta {
+    font-size: 0.75rem;
+    color: var(--tpr-muted);
+  }
+
+  &__badge {
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #fff;
+    background: var(--tpr-muted);
+
+    &[data-lifecycle='PUBLISHED'] { background: var(--tpr-success); }
+    &[data-lifecycle='DEPRECATED'] { background: var(--tpr-warn); }
+    &[data-lifecycle='ARCHIVED'] { background: #475569; }
+  }
+
+  &__content {
+    margin: 0;
+    padding: 0.75rem;
+    max-height: 22rem;
+    overflow: auto;
+    border-radius: 8px;
+    background: var(--tpr-surface);
+    border: 1px solid var(--tpr-border);
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
