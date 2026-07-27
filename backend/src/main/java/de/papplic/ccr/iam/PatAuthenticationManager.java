@@ -16,6 +16,9 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -58,8 +61,14 @@ public class PatAuthenticationManager implements ReactiveAuthenticationManager {
                     .map(rb -> new SimpleGrantedAuthority("ROLE_" + rb.getRole().name()))
                     .toList();
 
+            // Build project-role map for project-specific EDITOR checks in RBACAuthorizer.
+            // Reuses the already-loaded role list — no extra DB query.
+            Map<UUID, Role> projectRoles = roles.stream()
+                    .filter(rb -> rb.getScopeType() == ScopeType.PROJECT)
+                    .collect(Collectors.toMap(RoleBinding::getScopeId, RoleBinding::getRole));
+
             TprPrincipal principal = new TprPrincipal(
-                    user.getId(), user.getTenantId(), user.getUsername(), authorities);
+                    user.getId(), user.getTenantId(), user.getUsername(), authorities, projectRoles);
 
             return (Authentication) new TprAuthentication(principal, authorities);
         })).subscribeOn(virtualScheduler);
