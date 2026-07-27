@@ -25,27 +25,23 @@ describe('subscriptionState', () => {
 });
 
 describe('isEffectivelyActive', () => {
-  it('keeps PFLICHT items active regardless of the record', () => {
-    expect(isEffectivelyActive('PFLICHT', null)).toBe(true);
-    expect(isEffectivelyActive('PFLICHT', sub(false))).toBe(true);
+  it('is active when there is no subscription record (default active)', () => {
+    expect(isEffectivelyActive(null)).toBe(true);
+    expect(isEffectivelyActive(undefined)).toBe(true);
   });
 
-  it('defaults STANDARD on and OPTIONAL off with no record', () => {
-    expect(isEffectivelyActive('STANDARD', null)).toBe(true);
-    expect(isEffectivelyActive('OPTIONAL', null)).toBe(false);
+  it('is active when the record is opted in', () => {
+    expect(isEffectivelyActive(sub(true))).toBe(true);
   });
 
-  it('lets an explicit record override the default', () => {
-    expect(isEffectivelyActive('STANDARD', sub(false))).toBe(false);
-    expect(isEffectivelyActive('OPTIONAL', sub(true))).toBe(true);
+  it('is inactive only when explicitly opted out', () => {
+    expect(isEffectivelyActive(sub(false))).toBe(false);
   });
 });
 
 describe('isSubscriptionToggleable', () => {
-  it('is false only for PFLICHT', () => {
-    expect(isSubscriptionToggleable('PFLICHT')).toBe(false);
-    expect(isSubscriptionToggleable('STANDARD')).toBe(true);
-    expect(isSubscriptionToggleable('OPTIONAL')).toBe(true);
+  it('is always true (no enforcement enforcement levels)', () => {
+    expect(isSubscriptionToggleable()).toBe(true);
   });
 });
 

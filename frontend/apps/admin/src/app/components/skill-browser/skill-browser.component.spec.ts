@@ -14,7 +14,7 @@ function item(over: Partial<TprItem> = {}): TprItem {
     description: 'Reviews code',
     type: 'TOOL',
     scopeType: 'TENANT',
-    enforcement: 'STANDARD',
+    scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
     ...over,
   };
 }

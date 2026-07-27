@@ -1,8 +1,9 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, of } from 'rxjs';
 import { catchError, map, tap } from 'rxjs/operators';
 import { AUTH_CONFIG } from '../auth.config';
+import { UserProfile } from '@tpr/shared/types';
 
 /** Authentication mechanism the user selected on the login page. */
 export type AuthMethod = 'oauth2' | 'pat';
@@ -31,6 +32,9 @@ export class AuthService {
   private readonly config = inject(AUTH_CONFIG);
 
   private readonly authenticatedSubject = new BehaviorSubject<boolean>(this.hasPatToken());
+
+  /** The currently authenticated user profile, or `null` when not authenticated. */
+  readonly currentUser = signal<UserProfile | null>(null);
 
   /** Emits the current authentication state and every subsequent change. */
   isAuthenticated$(): Observable<boolean> {
@@ -61,17 +65,20 @@ export class AuthService {
   /**
    * Detects an active session by calling the backend `me` endpoint. Works for
    * both auth modes: the interceptor attaches the PAT header or the browser
-   * sends the session cookie. Updates {@link isAuthenticated$} accordingly.
+   * sends the session cookie. Updates {@link isAuthenticated$} and
+   * {@link currentUser} accordingly.
    */
   checkSession(): Observable<boolean> {
     return this.http
-      .get(this.config.backendUrl + this.config.authMeEndpoint, { withCredentials: true })
+      .get<UserProfile>(this.config.backendUrl + this.config.authMeEndpoint, { withCredentials: true })
       .pipe(
-        map(() => {
+        map((profile) => {
+          this.currentUser.set(profile);
           this.authenticatedSubject.next(true);
           return true;
         }),
         catchError(() => {
+          this.currentUser.set(null);
           this.authenticatedSubject.next(false);
           return of(false);
         }),
@@ -86,6 +93,7 @@ export class AuthService {
   logout(): Observable<void> {
     const clearLocal = () => {
       localStorage.removeItem(this.config.patStorageKey);
+      this.currentUser.set(null);
       this.authenticatedSubject.next(false);
     };
 

@@ -5,7 +5,7 @@
   <p class="page-head__subtitle">
     {{
       isEdit()
-        ? 'Update the display name, description or enforcement of this item.'
+        ? 'Update the display name or description of this item.'
         : 'Create a new tool, prompt or resource in the catalog.'
     }}
   </p>
@@ -159,27 +159,6 @@
       <p class="field__hint">The scope is immutable once an item is created.</p>
     </div>
   </ng-template>
-
-  <!-- Enforcement -->
-  <div class="field">
-    <label class="field__label" for="enforcement">Enforcement</label>
-    <select
-      id="enforcement"
-      class="field__input"
-      formControlName="enforcement"
-      [attr.aria-invalid]="hasError('enforcement') ? 'true' : null"
-      [attr.aria-describedby]="hasError('enforcement') ? 'enforcement-error' : null"
-    >
-      <option value="" disabled>Select an enforcement level…</option>
-      <option *ngFor="let e of enforcements" [value]="e">{{ e }}</option>
-    </select>
-    <p class="field__hint">
-      PFLICHT = mandatory · STANDARD = on by default · OPTIONAL = off by default.
-    </p>
-    <p class="field__error" id="enforcement-error" *ngIf="fieldError('enforcement')">
-      {{ fieldError('enforcement') }}
-    </p>
-  </div>
 
   <div class="form__actions">
     <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancel()">

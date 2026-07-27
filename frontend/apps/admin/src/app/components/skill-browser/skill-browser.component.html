@@ -57,12 +57,7 @@
           <span class="browser__name">{{ item.displayName || item.name }}</span>
           <span class="browser__desc">{{ item.description }}</span>
         </span>
-        <span
-          class="browser__enforcement"
-          [attr.data-enforcement]="item.enforcement"
-        >
-          {{ item.enforcement }}
-        </span>
+        <span class="browser__scope">{{ item.scopeType }}</span>
       </a>
     </li>
   </ul>
