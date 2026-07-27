@@ -1,5 +1,5 @@
 <nav class="crumbs" aria-label="Breadcrumb">
-  <a routerLink="/admin/items">Items</a>
+  <a routerLink="/admin/items">MCPs</a>
   <span aria-hidden="true">/</span>
   <span>Detail</span>
 </nav>
@@ -7,13 +7,13 @@
 <!-- Loading -->
 <div class="tpr-state" *ngIf="loading()" aria-busy="true">
   <span class="tpr-spinner" aria-hidden="true"></span>
-  <p>Loading item…</p>
+  <p>Loading MCP…</p>
 </div>
 
 <!-- Load error -->
 <div class="tpr-state tpr-state--error" *ngIf="!loading() && loadError()" role="alert">
   <p>{{ loadError() }}</p>
-  <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/items">Back to items</a>
+  <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/items">Back to MCPs</a>
 </div>
 
 <!-- Populated -->
@@ -24,15 +24,17 @@
       <h1 class="detail__title">{{ it.displayName || it.name }}</h1>
     </div>
     <div class="detail__actions">
-      <button type="button" class="tpr-btn tpr-btn--primary" (click)="edit()">Edit</button>
-      <button
-        type="button"
-        class="tpr-btn tpr-btn--danger"
-        (click)="askDelete()"
-        *ngIf="!confirmingDelete()"
-      >
-        Delete
-      </button>
+      @if (canEdit()) {
+        <button type="button" class="tpr-btn tpr-btn--primary" (click)="edit()">Edit</button>
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--danger"
+          (click)="askDelete()"
+          *ngIf="!confirmingDelete()"
+        >
+          Delete
+        </button>
+      }
     </div>
   </header>
 
@@ -105,22 +107,12 @@
       </span>
     </div>
 
-    <!-- PFLICHT: mandatory, no toggle at all -->
-    <div class="tpr-subs__body" *ngIf="!canToggleSubscription()">
-      <span class="tpr-subs__mandatory" data-testid="mandatory-badge">
-        Mandatory — always active
-      </span>
-      <p class="tpr-subs__hint">
-        This item is enforced as <strong>PFLICHT</strong> and cannot be opted out of.
-      </p>
-    </div>
-
-    <!-- STANDARD / OPTIONAL: toggle -->
+    <!-- Toggle: opt in / opt out -->
     <div class="tpr-subs__body" *ngIf="canToggleSubscription()">
       <p class="tpr-subs__hint" data-testid="subscription-state">
         <ng-container [ngSwitch]="subscriptionState()">
-          <ng-container *ngSwitchCase="'OPTED_IN'">You opted in to this item.</ng-container>
-          <ng-container *ngSwitchCase="'OPTED_OUT'">You opted out of this item.</ng-container>
+          <ng-container *ngSwitchCase="'OPTED_IN'">You opted in to this MCP.</ng-container>
+          <ng-container *ngSwitchCase="'OPTED_OUT'">You opted out of this MCP.</ng-container>
           <ng-container *ngSwitchDefault>No explicit choice — active by default.</ng-container>
         </ng-container>
       </p>
@@ -166,7 +158,7 @@
 
     <ng-container *ngIf="!versionsLoading() && !versionsError()">
       <p class="tpr-versions__empty" *ngIf="versions().length === 0" data-testid="versions-empty">
-        This item has no versions yet.
+        This MCP has no versions yet.
       </p>
 
       <!-- Published version, with content -->

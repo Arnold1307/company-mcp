@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
+import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { ItemService } from '@tpr/shared/api';
+import { AuthService } from '@tpr/shared/auth';
 import { DashboardComponent } from './dashboard.component';
 
 describe('DashboardComponent', () => {
@@ -11,6 +13,7 @@ describe('DashboardComponent', () => {
       imports: [DashboardComponent, RouterTestingModule],
       providers: [
         { provide: ItemService, useValue: { list: jest.fn().mockReturnValue(of([])) } },
+        { provide: AuthService, useValue: { currentUser: signal(null) } },
         { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
       ],
     }).compileComponents();

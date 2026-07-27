@@ -2,14 +2,19 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
+import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { ItemService, SubscriptionService, VersionService } from '@tpr/shared/api';
+import { AuthService } from '@tpr/shared/auth';
 import {
   Subscription,
   TprItem,
   TprItemVersion,
+  UserProfile,
 } from '@tpr/shared/types';
 import { ItemDetailComponent } from './item-detail.component';
+
+const USER_ID = 'c3c3c3c3-0000-4000-8000-000000000001';
 
 const item: TprItem = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -42,10 +47,11 @@ const draftVersion: TprItemVersion = {
 type Mocks = Partial<Record<keyof ItemService, jest.Mock>>;
 
 interface Options {
-  /** Overrides applied to the item returned by `getById`. */
   item?: Partial<TprItem>;
   versionService?: Partial<Record<keyof VersionService, jest.Mock>>;
   subscriptionService?: Partial<Record<keyof SubscriptionService, jest.Mock>>;
+  /** The authenticated user, or null for unauthenticated. */
+  currentUser?: UserProfile | null;
 }
 
 function setup(service: Mocks, options: Options = {}) {
@@ -65,6 +71,9 @@ function setup(service: Mocks, options: Options = {}) {
     getById: jest.fn().mockReturnValue(of(resolved)),
     ...service,
   };
+  const currentUserSignal = signal<UserProfile | null>(
+    options.currentUser !== undefined ? options.currentUser : null,
+  );
 
   TestBed.configureTestingModule({
     imports: [ItemDetailComponent, RouterTestingModule],
@@ -72,6 +81,7 @@ function setup(service: Mocks, options: Options = {}) {
       { provide: ItemService, useValue: itemService },
       { provide: VersionService, useValue: versionService },
       { provide: SubscriptionService, useValue: subscriptionService },
+      { provide: AuthService, useValue: { currentUser: currentUserSignal } },
       {
         provide: ActivatedRoute,
         useValue: { paramMap: of(convertToParamMap({ id: item.id })) },
@@ -88,10 +98,10 @@ function setup(service: Mocks, options: Options = {}) {
     router: { navigate },
     versionService,
     subscriptionService,
+    currentUserSignal,
   };
 }
 
-/** Shorthand for setting up with a given subscription state. */
 function setupWith(subscription: Subscription | null) {
   return setup(
     {},
@@ -108,6 +118,10 @@ const sub = (optedIn: boolean): Subscription => ({
   itemId: item.id,
   optedIn,
 });
+
+function loggedInAs(userId: string): UserProfile {
+  return { userId, tenantId: 't1', username: 'alice', authType: 'PAT', projects: [] };
+}
 
 describe('ItemDetailComponent', () => {
   it('loads the item for the route id', () => {
@@ -183,7 +197,70 @@ describe('ItemDetailComponent', () => {
     expect(component.deleteError()).toBe('Admin role required');
   });
 
-  // --- Metadata rendering --------------------------------------------------
+  // --- canEdit ---------------------------------------------------------------
+
+  it('canEdit is false for TENANT-scoped items', () => {
+    const { component } = setup({}, { currentUser: loggedInAs(USER_ID) });
+    // item fixture has scopeType TENANT
+    expect(component.canEdit()).toBe(false);
+  });
+
+  it('canEdit is true for USER-scoped items owned by the current user', () => {
+    const { component } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+      },
+    );
+    expect(component.canEdit()).toBe(true);
+  });
+
+  it('canEdit is false for USER-scoped items owned by another user', () => {
+    const { component } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: 'other-user-id' },
+        currentUser: loggedInAs(USER_ID),
+      },
+    );
+    expect(component.canEdit()).toBe(false);
+  });
+
+  it('canEdit is false when not authenticated', () => {
+    const { component } = setup(
+      {},
+      { item: { scopeType: 'USER', scopeId: USER_ID }, currentUser: null },
+    );
+    expect(component.canEdit()).toBe(false);
+  });
+
+  it('shows Edit and Delete buttons only when canEdit is true', () => {
+    const { fixture } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+      },
+    );
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('.tpr-btn'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(buttons).toContain('Edit');
+    expect(buttons).toContain('Delete');
+  });
+
+  it('hides Edit and Delete buttons when canEdit is false', () => {
+    // Default item has scopeType TENANT, so canEdit = false
+    const { fixture } = setup({}, { currentUser: loggedInAs(USER_ID) });
+    const buttons = Array.from(
+      fixture.nativeElement.querySelectorAll('.tpr-btn'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(buttons).not.toContain('Edit');
+    expect(buttons).not.toContain('Delete');
+  });
+
+  // --- Metadata rendering ----------------------------------------------------
 
   it('renders the item metadata in the detail grid', () => {
     const { fixture } = setup({});
@@ -194,7 +271,7 @@ describe('ItemDetailComponent', () => {
     expect(text).toContain('TENANT');
   });
 
-  // --- Versions ------------------------------------------------------------
+  // --- Versions ---------------------------------------------------------------
 
   it('loads the versions for the route id', () => {
     const { component, versionService } = setup({});
@@ -259,7 +336,7 @@ describe('ItemDetailComponent', () => {
     expect(component.item()).not.toBeNull();
   });
 
-  // --- Subscription --------------------------------------------------------
+  // --- Subscription ----------------------------------------------------------
 
   it('shows a toggle for all items (no PFLICHT enforcement)', () => {
     const { fixture, component } = setupWith(null);
@@ -332,7 +409,6 @@ describe('ItemDetailComponent', () => {
     component.resetSubscription();
     expect(subscriptionService.remove).toHaveBeenCalledWith(item.id);
     expect(component.subscription()).toBeNull();
-    // Without a subscription, item is active by default (not OPTED_OUT)
     expect(component.effectivelyActive()).toBe(true);
   });
 
