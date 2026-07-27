@@ -2,12 +2,15 @@ package de.papplic.ccr.mcp;
 
 import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
+import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.telemetry.TprUsageRepository;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.util.NoSuchElementException;
@@ -31,6 +34,9 @@ class PromptSkillAdapterIntegrationTest extends BaseIntegrationTest {
     @Autowired SkillRegistrationService registrationService;
     @Autowired McpAuthService authService;
     @Autowired TprUsageRepository usageRepository;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired TenantContext tenantContext;
+    @Autowired TransactionTemplate transactionTemplate;
 
     @Test
     void promptsList_containsOnlyEffectivePromptItems() {
@@ -106,23 +112,36 @@ class PromptSkillAdapterIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void promptsGet_recordsLoadTelemetry() {
-        long beforeCount = usageRepository.count();
+        long beforeCount = countUsageEvents();
         var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
 
         promptAdapter.getPrompt(
                 principal, TestSeeds.TENANT_PAPPLIC, TestSeeds.PROJECT_DEMO_SHOP, "company-style-guide");
 
+        // usageRepository.count() is blocked by FORCE RLS from the test thread (no tenant context);
+        // use JdbcTemplate + TenantContext inside a TransactionTemplate to bypass this.
         Awaitility.await()
-                .atMost(Duration.ofSeconds(2))
-                .pollInterval(Duration.ofMillis(50))
-                .untilAsserted(() -> assertThat(usageRepository.count()).isGreaterThan(beforeCount));
+                .atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> assertThat(countUsageEvents()).isGreaterThan(beforeCount));
 
-        var usage = usageRepository.findAll().stream()
-                .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_PAPPLIC))
-                .filter(u -> u.getItemId().equals(TestSeeds.ITEM_COMPANY_STYLE_GUIDE_TENANT))
-                .filter(u -> u.getAction().name().equals("LOAD"))
-                .findFirst();
-        assertThat(usage).isPresent();
+        long loadCount = transactionTemplate.execute(status -> {
+            tenantContext.activate(TestSeeds.TENANT_PAPPLIC);
+            return jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM tpr_usage WHERE tenant_id = ? AND item_id = ? AND action = 'LOAD'",
+                    Long.class, TestSeeds.TENANT_PAPPLIC, TestSeeds.ITEM_COMPANY_STYLE_GUIDE_TENANT);
+        });
+        assertThat(loadCount).isGreaterThan(0);
+    }
+
+    private long countUsageEvents() {
+        Long count = transactionTemplate.execute(status -> {
+            tenantContext.activate(TestSeeds.TENANT_PAPPLIC);
+            return jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM tpr_usage WHERE tenant_id = ?",
+                    Long.class, TestSeeds.TENANT_PAPPLIC);
+        });
+        return count != null ? count : 0L;
     }
 
     @Test
