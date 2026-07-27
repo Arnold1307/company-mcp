@@ -166,4 +166,46 @@ class ItemControllerRBACTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isForbidden();
     }
+
+    @Test
+    void createProjectScopedItem_asEditorOnWrongProject_returns403() {
+        // Bob is VIEWER on backend-api — must be rejected even though he has EDITOR on demo-shop
+        String body = """
+                {
+                    "name": "bob-wrong-project-attempt",
+                    "displayName": "Bob Wrong Project",
+                    "type": "TOOL",
+                    "scopeType": "PROJECT",
+                    "scopeId": "%s"
+                }
+                """.formatted(TestSeeds.PROJECT_BACKEND_API);
+
+        client.post().uri("/api/v1/items")
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void createProjectScopedItem_asEditorOnCorrectProject_returns201() {
+        // Bob is EDITOR on demo-shop — must be allowed
+        String body = """
+                {
+                    "name": "bob-correct-project-%d",
+                    "displayName": "Bob Correct Project",
+                    "type": "TOOL",
+                    "scopeType": "PROJECT",
+                    "scopeId": "%s"
+                }
+                """.formatted(System.nanoTime(), TestSeeds.PROJECT_DEMO_SHOP);
+
+        client.post().uri("/api/v1/items")
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isCreated();
+    }
 }

@@ -92,7 +92,7 @@ public class OAuthUserPrincipalConverter {
         AppUser user = oidcUserService.ensureUserExists(
                 tenantId, extracted.oid(), extracted.email(), resolveDisplayName(extracted), role);
         return new TprPrincipal(
-                user.getId(), user.getTenantId(), resolveUsername(extracted), authoritiesFor(user.getAppRole()));
+                user.getId(), user.getTenantId(), resolveUsername(extracted), authoritiesFor(user.getAppRole()), Map.of());
     }
 
     /**
@@ -111,7 +111,7 @@ public class OAuthUserPrincipalConverter {
      */
     public TprPrincipal toPrincipal(Map<String, Object> claims, UUID userId, UUID tenantId) {
         EntraIdClaims extracted = jwtTokenExtractor.extractFromClaims(claims);
-        return new TprPrincipal(userId, tenantId, resolveUsername(extracted), toAuthorities(extracted));
+        return new TprPrincipal(userId, tenantId, resolveUsername(extracted), toAuthorities(extracted), Map.of());
     }
 
     /**
@@ -133,7 +133,7 @@ public class OAuthUserPrincipalConverter {
         EntraIdClaims extracted = jwtTokenExtractor.extractFromClaims(claims);
         UUID userId = requireUuid(extracted.oid(), JwtTokenExtractor.CLAIM_OID);
         UUID tenantId = requireUuid(extracted.tenantId(), JwtTokenExtractor.CLAIM_TENANT_ID);
-        return new TprPrincipal(userId, tenantId, resolveUsername(extracted), toAuthorities(extracted));
+        return new TprPrincipal(userId, tenantId, resolveUsername(extracted), toAuthorities(extracted), Map.of());
     }
 
     private static String resolveDisplayName(EntraIdClaims claims) {

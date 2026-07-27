@@ -1,5 +1,6 @@
 package de.adesso.ccr.config;
 
+import de.adesso.ccr.iam.Role;
 import de.adesso.ccr.iam.TprPrincipal;
 import de.adesso.ccr.iam.exception.ForbiddenException;
 import org.springframework.security.core.GrantedAuthority;
@@ -34,15 +35,17 @@ public class RBACAuthorizer {
     }
 
     /**
-     * Requires the EDITOR role (ADMIN also satisfies it). The {@code projectId} is used
-     * only for the diagnostic message and may be {@code null} when no project context is
-     * available (e.g. tenant-scoped version lifecycle).
+     * Requires the EDITOR role (ADMIN also satisfies it) on the specific project
+     * identified by {@code projectId}. The check is performed against the project-role
+     * map in the principal — loaded at authentication time from PROJECT-scoped bindings.
+     * This prevents the cross-project bypass where a user with EDITOR on project A could
+     * create items scoped to project B.
      */
     public void requireEditor(UUID projectId, TprPrincipal principal) {
-        if (!hasAnyRole(principal, "ROLE_EDITOR", "ROLE_ADMIN")) {
+        Role role = principal.projectRoles().get(projectId);
+        if (role == null || (role != Role.EDITOR && role != Role.ADMIN)) {
             throw new ForbiddenException(
-                    "EDITOR or ADMIN role required" + (projectId != null ? " on project " + projectId : "")
-                            + " for this operation");
+                    "EDITOR or ADMIN role required on project " + projectId + " for this operation");
         }
     }
 

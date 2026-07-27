@@ -38,7 +38,7 @@ public class McpAuthService {
             tokenRepo.save(pat);
             // MCP surface exposes read-only meta-tools; no write RBAC is enforced here,
             // so the principal carries no granted authorities.
-            return new TprPrincipal(user.getId(), user.getTenantId(), user.getUsername(), java.util.List.of());
+            return new TprPrincipal(user.getId(), user.getTenantId(), user.getUsername(), java.util.List.of(), java.util.Map.of());
         });
     }
 }

@@ -4,6 +4,7 @@ import org.springframework.security.core.GrantedAuthority;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -13,18 +14,20 @@ import java.util.UUID;
  * application-layer RBAC checks ({@link de.adesso.ccr.config.RBACAuthorizer}) can be
  * performed directly against the {@code @AuthenticationPrincipal} without reaching back
  * into the {@code SecurityContext}.
+ *
+ * <p>{@code projectRoles} contains only PROJECT-scoped bindings: {@code projectId → Role}.
+ * Used by {@link de.adesso.ccr.config.RBACAuthorizer#requireEditor} for project-specific
+ * EDITOR checks. Loaded at authentication time so no extra DB query is needed per request.
  */
 public record TprPrincipal(UUID userId, UUID tenantId, String username,
-                           Collection<? extends GrantedAuthority> authorities) {
+                           Collection<? extends GrantedAuthority> authorities,
+                           Map<UUID, Role> projectRoles) {
 
     public TprPrincipal {
         authorities = authorities == null ? List.of() : List.copyOf(authorities);
+        projectRoles = projectRoles == null ? Map.of() : Map.copyOf(projectRoles);
     }
 
-    /**
-     * Bean-style accessor mirroring {@code Authentication#getAuthorities()} so RBAC
-     * helpers can treat the principal uniformly.
-     */
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return authorities;
     }
