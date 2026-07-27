@@ -28,38 +28,23 @@ public class ItemService {
     }
 
     @Transactional(readOnly = true)
-    public List<TprItem> findByType(UUID tenantId, ItemType type) {
-        tenantContext.activate(tenantId);
-        return itemRepo.findAllByTenantId(tenantId).stream()
-                .filter(i -> i.getType() == type)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
     public TprItem findById(UUID tenantId, UUID itemId) {
         tenantContext.activate(tenantId);
         return requireItemInTenant(tenantId, itemId);
     }
 
-    /**
-     * Loads an item and asserts it belongs to {@code requiredTenantId}. This is the
-     * application-layer IDOR guard: even if Row-Level Security is bypassed and the
-     * repository returns a foreign-tenant row, a cross-tenant access fails here.
-     */
     private TprItem requireItemInTenant(UUID requiredTenantId, UUID itemId) {
         TprItem item = itemRepo.findById(itemId)
                 .orElseThrow(() -> new NoSuchElementException("Item not found"));
         if (!item.getTenantId().equals(requiredTenantId)) {
-            throw new ForbiddenException(
-                    "Item " + itemId + " not in tenant " + requiredTenantId);
+            throw new ForbiddenException("Item " + itemId + " not in tenant " + requiredTenantId);
         }
         return item;
     }
 
     @Transactional
     public TprItem create(UUID tenantId, String name, String displayName, String description,
-                          ItemType type, ScopeType scopeType, UUID scopeId,
-                          Enforcement enforcement, UUID createdBy) {
+                          ItemType type, ScopeType scopeType, UUID scopeId, UUID createdBy) {
         tenantContext.activate(tenantId);
         TprItem item = new TprItem();
         item.setTenantId(tenantId);
@@ -69,7 +54,6 @@ public class ItemService {
         item.setType(type);
         item.setScopeType(scopeType);
         item.setScopeId(scopeId);
-        item.setEnforcement(enforcement);
         item.setCreatedBy(createdBy);
         TprItem saved = itemRepo.save(item);
         cache.invalidateAll();
@@ -77,13 +61,11 @@ public class ItemService {
     }
 
     @Transactional
-    public TprItem update(UUID tenantId, UUID itemId, String displayName, String description,
-                          Enforcement enforcement) {
+    public TprItem update(UUID tenantId, UUID itemId, String displayName, String description) {
         tenantContext.activate(tenantId);
         TprItem item = requireItemInTenant(tenantId, itemId);
         item.setDisplayName(displayName);
         if (description != null) item.setDescription(description);
-        item.setEnforcement(enforcement);
         TprItem saved = itemRepo.save(item);
         cache.invalidateAll();
         return saved;
@@ -93,9 +75,6 @@ public class ItemService {
     public void delete(UUID tenantId, UUID itemId) {
         tenantContext.activate(tenantId);
         TprItem item = requireItemInTenant(tenantId, itemId);
-        if (item.getEnforcement() == Enforcement.PFLICHT) {
-            throw new IllegalStateException("Cannot delete PFLICHT items");
-        }
         boolean hasActiveSubscriptions = subscriptionRepo.findByItemId(itemId).stream()
                 .anyMatch(Subscription::isOptedIn);
         if (hasActiveSubscriptions) {

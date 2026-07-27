@@ -5,10 +5,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import lombok.Data;
 
-/**
- * Request body for {@code POST /api/v1/items}. Bean Validation ensures invalid
- * enum values and missing required fields yield a 400 response instead of a 500.
- */
 @Data
 public class CreateItemRequest {
 
@@ -30,8 +26,4 @@ public class CreateItemRequest {
 
     @NotBlank(message = "scopeId is required")
     private String scopeId;
-
-    @NotNull(message = "enforcement is required")
-    @Pattern(regexp = "^(PFLICHT|STANDARD|OPTIONAL)$", message = "enforcement must be one of PFLICHT, STANDARD, OPTIONAL")
-    private String enforcement;
 }

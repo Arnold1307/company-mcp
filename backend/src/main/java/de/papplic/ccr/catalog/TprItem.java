@@ -37,10 +37,6 @@ public class TprItem {
     @Column(name = "scope_id", nullable = false)
     private UUID scopeId;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Enforcement enforcement;
-
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 

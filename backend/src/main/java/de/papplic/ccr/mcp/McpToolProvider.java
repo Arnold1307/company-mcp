@@ -73,7 +73,6 @@ public class McpToolProvider {
                             "name", item.name(),
                             "displayName", item.displayName(),
                             "type", item.type().name(),
-                            "enforcement", item.enforcement().name(),
                             "description", item.contentType() != null ? item.contentType() : "");
                 })
                 .toList();

@@ -1,6 +1,5 @@
 package de.papplic.ccr.resolution;
 
-import de.papplic.ccr.catalog.Enforcement;
 import de.papplic.ccr.catalog.ItemType;
 import de.papplic.ccr.iam.ScopeType;
 
@@ -12,10 +11,8 @@ public record ResolvedItem(
         String displayName,
         ItemType type,
         ScopeType scopeType,
-        Enforcement enforcement,
         String content,
         String contentType,
         String versionNumber,
         UUID versionId
-) {
-}
+) {}

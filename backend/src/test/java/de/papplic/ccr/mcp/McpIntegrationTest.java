@@ -62,12 +62,12 @@ class McpIntegrationTest extends BaseIntegrationTest {
     @Test
     void loadSkill_notInEffectiveSet_throws() {
         var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
-        // experimental-linter is OPTIONAL and alice hasn't opted in → not in effective set
+        // A completely unknown skill name must throw NoSuchElementException
         org.junit.jupiter.api.Assertions.assertThrows(
                 java.util.NoSuchElementException.class,
                 () -> toolProvider.loadSkill(
                         principal, TestSeeds.TENANT_PAPPLIC, TestSeeds.PROJECT_DEMO_SHOP,
-                        "experimental-linter"));
+                        "nonexistent-skill"));
     }
 
     @Test

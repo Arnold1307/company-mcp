@@ -52,7 +52,6 @@ public class ResolveController {
                             "displayName", r.displayName(),
                             "type", r.type().name(),
                             "scopeType", r.scopeType().name(),
-                            "enforcement", r.enforcement().name(),
                             "versionNumber", r.versionNumber(),
                             "contentType", r.contentType()))
                     .toList();
