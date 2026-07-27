@@ -14,13 +14,15 @@ class VersionControllerRBACTest extends BaseIntegrationTest {
     WebTestClient client;
 
     private String publishUri() {
-        return "/api/v1/items/" + TestSeeds.ITEM_SECURITY_SCANNER
-                + "/versions/" + TestSeeds.VERSION_SECURITY_SCANNER + "/publish";
+        // code-formatter-project is PROJECT-scoped to demo-shop.
+        // Bob is EDITOR on demo-shop → RBAC gate opens, service sees already-PUBLISHED → 409.
+        return "/api/v1/items/" + TestSeeds.ITEM_CODE_FORMATTER_PROJECT
+                + "/versions/" + TestSeeds.VERSION_CODE_FORMATTER_PROJECT + "/publish";
     }
 
     @Test
     void publishVersion_asEditor_passesRbacGate() {
-        // Bob is EDITOR — the RBAC gate opens. The seed version is already PUBLISHED,
+        // Bob is EDITOR on demo-shop — the RBAC gate opens. The seed version is already PUBLISHED,
         // so the service rejects the transition with 409 CONFLICT (not 403) and no
         // DB state is mutated. A non-403 status proves authorization succeeded.
         client.put().uri(publishUri())
@@ -31,7 +33,7 @@ class VersionControllerRBACTest extends BaseIntegrationTest {
 
     @Test
     void publishVersion_asNonEditor_returns403() {
-        // Carol has no roles — the RBAC gate blocks before the service is reached.
+        // Carol has no project roles — the RBAC gate blocks before the service is reached.
         client.put().uri(publishUri())
                 .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
                 .exchange()
