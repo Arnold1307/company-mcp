@@ -75,7 +75,11 @@ public class ItemController {
             switch (scopeType) {
                 case TENANT  -> rbacAuthorizer.requireAdmin(p.tenantId(), p);
                 case PROJECT -> rbacAuthorizer.requireEditor(UUID.fromString(request.getScopeId()), p);
-                case USER    -> { /* any authenticated user */ }
+                case USER    -> {
+                    if (!request.getScopeId().equals(p.userId().toString())) {
+                        throw new ForbiddenException("You can only create User-scoped MCPs for yourself");
+                    }
+                }
             }
             TprItem item = itemService.create(
                     p.tenantId(),
