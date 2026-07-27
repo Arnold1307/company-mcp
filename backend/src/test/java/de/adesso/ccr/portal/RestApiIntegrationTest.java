@@ -192,4 +192,15 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
                 .jsonPath("$.projects").isArray()
                 .jsonPath("$.projects.length()").isEqualTo(0);
     }
+
+    @Test
+    void authMe_returnsEmptyProjectsForAlice() {
+        client.get().uri("/api/v1/auth/me")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.projects").isArray()
+                .jsonPath("$.projects.length()").isEqualTo(0);
+    }
 }
