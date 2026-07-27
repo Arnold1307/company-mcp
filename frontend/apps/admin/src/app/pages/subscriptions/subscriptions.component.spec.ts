@@ -13,7 +13,7 @@ const tenantItem: TprItem = {
   description: '',
   type: 'TOOL',
   scopeType: 'TENANT',
-  enforcement: 'STANDARD',
+  scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
 };
 
 const projectItem: TprItem = {
@@ -23,7 +23,7 @@ const projectItem: TprItem = {
   description: '',
   type: 'PROMPT',
   scopeType: 'PROJECT',
-  enforcement: 'OPTIONAL',
+  scopeId: 'b2b2b2b2-0000-4000-8000-000000000001',
 };
 
 const optedInSub: Subscription = {
