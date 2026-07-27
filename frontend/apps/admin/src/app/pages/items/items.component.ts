@@ -15,12 +15,12 @@ import { SkillBrowserComponent } from '../../components/skill-browser/skill-brow
   template: `
     <header class="page-head">
       <div class="page-head__text">
-        <h1 class="page-head__title">Skills &amp; Items</h1>
+        <h1 class="page-head__title">MCP</h1>
         <p class="page-head__subtitle">
-          Browse and filter every tool, prompt and resource available to you.
+          Browse and filter every MCP available to you.
         </p>
       </div>
-      <a class="page-head__new" routerLink="/admin/items/new">+ New item</a>
+      <a class="page-head__new" routerLink="/admin/items/new">+ New MCP</a>
     </header>
 
     <app-skill-browser></app-skill-browser>

@@ -10,19 +10,14 @@ import {
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FieldErrors, ItemService, toApiError } from '@tpr/shared/api';
+import { AuthService } from '@tpr/shared/auth';
 import {
   CreateItemPayload,
   ITEM_TYPES,
   ItemType,
-  SCOPE_TYPES,
-  ScopeType,
   TprItem,
   UpdateItemPayload,
 } from '@tpr/shared/types';
-
-/** UUID (any version) used to pre-validate the scope id before hitting the API. */
-const UUID_RE =
-  /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
 /** Fails a control whose value is present but only whitespace (mirrors @NotBlank). */
 function notBlank(control: AbstractControl): ValidationErrors | null {
@@ -38,24 +33,20 @@ const LABELS: Record<string, string> = {
   displayName: 'Display name',
   description: 'Description',
   type: 'Type',
-  scopeType: 'Scope',
-  scopeId: 'Scope ID',
 };
 
 /**
  * Create / edit form for a catalog item.
  *
  * A single component serves both modes, selected by the route's `data.mode`:
- *  - **create** (`/admin/items/new`) — all fields editable; submits `POST /items`.
- *  - **edit** (`/admin/items/:id/edit`) — only the mutable attributes
- *    (display name, description) are editable; name, type and scope
- *    are shown read-only because the backend `UpdateItemRequest` does not accept
- *    them. Submits `PUT /items/{id}`.
+ *  - **create** (`/admin/items/new`) — all fields editable; scope is always
+ *    USER (auto-filled from the authenticated user's id); submits `POST /items`.
+ *  - **edit** (`/admin/items/:id/edit`) — only display name and description
+ *    are editable; name and type are read-only. Submits `PUT /items/{id}`.
  *
- * Client-side validators mirror the backend Bean Validation rules exactly
- * (`@NotBlank`, `@NotNull`, `@Pattern` enum constraints). Server-side 400
- * responses are still handled: their per-field messages are surfaced beneath the
- * matching control, and 403 (RBAC) / 409 (conflict) map to a form-level banner.
+ * Client-side validators mirror the backend Bean Validation rules exactly.
+ * Server-side 400 responses are surfaced beneath the matching control, and
+ * 403 / 409 map to a form-level banner.
  */
 @Component({
   selector: 'app-item-form',
@@ -67,28 +58,22 @@ const LABELS: Record<string, string> = {
 export class ItemFormComponent {
   private readonly fb = inject(FormBuilder);
   private readonly itemService = inject(ItemService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
   readonly itemTypes = ITEM_TYPES;
-  readonly scopeTypes = SCOPE_TYPES;
 
   readonly mode = signal<'create' | 'edit'>('create');
   readonly isEdit = computed(() => this.mode() === 'edit');
   readonly itemId = signal<string | null>(null);
   readonly item = signal<TprItem | null>(null);
 
-  /** True while the existing item is being fetched (edit mode only). */
   readonly loading = signal(false);
-  /** True while a create/update request is in flight. */
   readonly submitting = signal(false);
-  /** Fatal load error (edit mode) — the form cannot be shown. */
   readonly loadError = signal<string | null>(null);
-  /** Form-level error banner (403 / 409 / network / generic). */
   readonly formError = signal<string | null>(null);
-  /** Per-field messages returned by a server-side 400 validation failure. */
   readonly serverFieldErrors = signal<FieldErrors>({});
-  /** Set once the user tries to submit, so errors surface even for untouched fields. */
   readonly submitAttempted = signal(false);
 
   readonly form = this.fb.group({
@@ -105,14 +90,6 @@ export class ItemFormComponent {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    scopeType: this.fb.control<ScopeType | ''>('', {
-      nonNullable: true,
-      validators: [Validators.required],
-    }),
-    scopeId: this.fb.control('', {
-      nonNullable: true,
-      validators: [Validators.required, notBlank, Validators.pattern(UUID_RE)],
-    }),
   });
 
   constructor() {
@@ -120,7 +97,6 @@ export class ItemFormComponent {
       this.route.snapshot.data['mode'] === 'edit' ? 'edit' : 'create';
     this.mode.set(mode);
 
-    // Editing a fresh field invalidates any stale server-side error on it.
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       if (Object.keys(this.serverFieldErrors()).length > 0) {
         this.serverFieldErrors.set({});
@@ -128,11 +104,8 @@ export class ItemFormComponent {
     });
 
     if (mode === 'edit') {
-      // Name, type and scope are immutable — the backend ignores them on update.
       this.form.controls.name.disable();
       this.form.controls.type.disable();
-      this.form.controls.scopeType.disable();
-      this.form.controls.scopeId.disable();
 
       const id = this.route.snapshot.paramMap.get('id');
       this.itemId.set(id);
@@ -153,7 +126,6 @@ export class ItemFormComponent {
           displayName: item.displayName,
           description: item.description ?? '',
           type: item.type,
-          scopeType: item.scopeType,
         });
         this.loading.set(false);
       },
@@ -186,7 +158,11 @@ export class ItemFormComponent {
       },
       error: (err) => {
         this.submitting.set(false);
-        this.handleError(err);
+        const apiError = toApiError(err as Parameters<typeof toApiError>[0]);
+        if (apiError.status === 400 && Object.keys(apiError.fields).length > 0) {
+          this.serverFieldErrors.set(apiError.fields);
+        }
+        this.formError.set(apiError.message);
       },
     });
   }
@@ -199,49 +175,33 @@ export class ItemFormComponent {
     }
   }
 
-  /** Resolves the message to show under a control (server error wins over client). */
   fieldError(name: string): string | null {
     const control = this.form.get(name);
-    if (!control) {
-      return null;
-    }
-    const show = control.touched || this.submitAttempted();
-    if (!show) {
-      return null;
-    }
-
+    if (!control) return null;
+    if (!control.touched && !this.submitAttempted()) return null;
     const server = this.serverFieldErrors()[name];
-    if (server) {
-      return server;
-    }
-    if (control.valid) {
-      return null;
-    }
+    if (server) return server;
+    if (control.valid) return null;
     if (control.hasError('required') || control.hasError('notBlank')) {
-      return `${LABELS[name]} is required.`;
+      return `${LABELS[name] ?? name} is required.`;
     }
-    if (control.hasError('pattern')) {
-      return name === 'scopeId'
-        ? 'Scope ID must be a valid UUID (e.g. a1a1a1a1-0000-4000-8000-000000000001).'
-        : `${LABELS[name]} is invalid.`;
-    }
-    return `${LABELS[name]} is invalid.`;
+    return `${LABELS[name] ?? name} is invalid.`;
   }
 
-  /** Whether a control currently shows any error (for `aria-invalid`). */
   hasError(name: string): boolean {
     return this.fieldError(name) !== null;
   }
 
   private createPayload(): CreateItemPayload {
     const raw = this.form.getRawValue();
+    const userId = this.authService.currentUser()?.userId ?? '';
     return {
       name: raw.name.trim(),
       displayName: raw.displayName.trim(),
       description: raw.description.trim() || undefined,
       type: raw.type as ItemType,
-      scopeType: raw.scopeType as ScopeType,
-      scopeId: raw.scopeId.trim(),
+      scopeType: 'USER',
+      scopeId: userId,
     };
   }
 
@@ -251,13 +211,5 @@ export class ItemFormComponent {
       displayName: raw.displayName.trim(),
       description: raw.description.trim() || undefined,
     };
-  }
-
-  private handleError(err: unknown): void {
-    const apiError = toApiError(err as Parameters<typeof toApiError>[0]);
-    if (apiError.status === 400 && Object.keys(apiError.fields).length > 0) {
-      this.serverFieldErrors.set(apiError.fields);
-    }
-    this.formError.set(apiError.message);
   }
 }

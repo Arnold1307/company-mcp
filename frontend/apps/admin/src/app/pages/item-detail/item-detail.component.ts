@@ -8,6 +8,7 @@ import {
   VersionService,
   toApiError,
 } from '@tpr/shared/api';
+import { AuthService } from '@tpr/shared/auth';
 import {
   Subscription,
   SubscriptionState,
@@ -51,6 +52,7 @@ export class ItemDetailComponent {
   private readonly itemService = inject(ItemService);
   private readonly versionService = inject(VersionService);
   private readonly subscriptionService = inject(SubscriptionService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -103,6 +105,16 @@ export class ItemDetailComponent {
   readonly toggleLabel = computed(() =>
     this.effectivelyActive() ? 'Opt out' : 'Opt in',
   );
+
+  /**
+   * Whether the current user may edit or delete this item.
+   * Only USER-scoped items owned by the authenticated user are editable.
+   */
+  readonly canEdit = computed(() => {
+    const item = this.item();
+    const userId = this.authService.currentUser()?.userId;
+    return item?.scopeType === 'USER' && item?.scopeId === userId;
+  });
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {

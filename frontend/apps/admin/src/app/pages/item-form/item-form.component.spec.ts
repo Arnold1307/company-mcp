@@ -2,10 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
+import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { ItemService } from '@tpr/shared/api';
-import { TprItem } from '@tpr/shared/types';
+import { AuthService } from '@tpr/shared/auth';
+import { TprItem, UserProfile } from '@tpr/shared/types';
 import { ItemFormComponent } from './item-form.component';
+
+const USER_ID = 'c3c3c3c3-0000-4000-8000-000000000001';
 
 const existingItem: TprItem = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -13,16 +17,29 @@ const existingItem: TprItem = {
   displayName: 'Code Review',
   description: 'Reviews code',
   type: 'TOOL',
-  scopeType: 'TENANT',
-  scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
+  scopeType: 'USER',
+  scopeId: USER_ID,
 };
 
-function setupCreate(service: Partial<Record<keyof ItemService, jest.Mock>>) {
+function makeAuthService(userId: string | null = USER_ID) {
+  const currentUser = signal<UserProfile | null>(
+    userId
+      ? { userId, tenantId: 't1', username: 'alice', authType: 'PAT', projects: [] }
+      : null,
+  );
+  return { currentUser };
+}
+
+function setupCreate(
+  service: Partial<Record<keyof ItemService, jest.Mock>>,
+  authService = makeAuthService(),
+) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     imports: [ItemFormComponent, RouterTestingModule],
     providers: [
       { provide: ItemService, useValue: service },
+      { provide: AuthService, useValue: authService },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -47,6 +64,7 @@ function setupEdit(service: Partial<Record<keyof ItemService, jest.Mock>>) {
     imports: [ItemFormComponent, RouterTestingModule],
     providers: [
       { provide: ItemService, useValue: service },
+      { provide: AuthService, useValue: makeAuthService() },
       {
         provide: ActivatedRoute,
         useValue: {
@@ -70,8 +88,6 @@ const validCreateValues = {
   displayName: 'Code Review',
   description: 'Reviews code',
   type: 'TOOL' as const,
-  scopeType: 'TENANT' as const,
-  scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
 };
 
 describe('ItemFormComponent — create mode', () => {
@@ -87,16 +103,6 @@ describe('ItemFormComponent — create mode', () => {
     expect(component.fieldError('name')).toContain('required');
     expect(component.fieldError('displayName')).toContain('required');
     expect(component.fieldError('type')).toContain('required');
-    expect(component.fieldError('scopeType')).toContain('required');
-    expect(component.fieldError('scopeId')).toContain('required');
-  });
-
-  it('rejects a scopeId that is not a UUID', () => {
-    const { component } = setupCreate({ create: jest.fn() });
-    component.form.patchValue({ ...validCreateValues, scopeId: 'not-a-uuid' });
-    component.submit();
-    expect(component.form.controls.scopeId.valid).toBe(false);
-    expect(component.fieldError('scopeId')).toContain('UUID');
   });
 
   it('does not call the service while the form is invalid', () => {
@@ -106,7 +112,7 @@ describe('ItemFormComponent — create mode', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('creates the item and navigates to its detail page on success', () => {
+  it('creates the item with USER scope from auth and navigates to its detail page', () => {
     const create = jest.fn().mockReturnValue(of(existingItem));
     const { component, router } = setupCreate({ create });
 
@@ -118,8 +124,8 @@ describe('ItemFormComponent — create mode', () => {
       displayName: 'Code Review',
       description: 'Reviews code',
       type: 'TOOL',
-      scopeType: 'TENANT',
-      scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
+      scopeType: 'USER',
+      scopeId: USER_ID,
     });
     expect(router.navigate).toHaveBeenCalledWith(['/admin/items', existingItem.id]);
   });
@@ -130,6 +136,15 @@ describe('ItemFormComponent — create mode', () => {
     component.form.setValue({ ...validCreateValues, description: '   ' });
     component.submit();
     expect(create.mock.calls[0][0].description).toBeUndefined();
+  });
+
+  it('falls back to an empty scopeId when no user is authenticated', () => {
+    const create = jest.fn().mockReturnValue(of(existingItem));
+    const { component } = setupCreate({ create }, makeAuthService(null));
+    component.form.setValue(validCreateValues);
+    component.submit();
+    expect(create.mock.calls[0][0].scopeId).toBe('');
+    expect(create.mock.calls[0][0].scopeType).toBe('USER');
   });
 
   it('maps a 400 validation response to per-field errors', () => {
@@ -177,14 +192,12 @@ describe('ItemFormComponent — edit mode', () => {
     expect(component.form.controls.displayName.value).toBe('Code Review');
   });
 
-  it('disables the immutable name / type / scope fields', () => {
+  it('disables the immutable name and type fields', () => {
     const getById = jest.fn().mockReturnValue(of(existingItem));
     const { component } = setupEdit({ getById });
 
     expect(component.form.controls.name.disabled).toBe(true);
     expect(component.form.controls.type.disabled).toBe(true);
-    expect(component.form.controls.scopeType.disabled).toBe(true);
-    expect(component.form.controls.scopeId.disabled).toBe(true);
     expect(component.form.controls.displayName.disabled).toBe(false);
   });
 

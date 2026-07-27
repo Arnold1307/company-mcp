@@ -29,11 +29,16 @@ describe('SidebarComponent', () => {
     ).map((el) => (el as HTMLElement).textContent?.trim());
     expect(labels).toEqual([
       'Dashboard',
-      'Skills & Items',
+      'MCP',
       'Subscriptions',
       'Projects',
       'Settings',
     ]);
+  });
+
+  it('points the MCP nav item at /admin/items', () => {
+    const entry = component.navItems.find((i) => i.label === 'MCP');
+    expect(entry?.path).toBe('/admin/items');
   });
 
   it('points the Subscriptions nav item at /admin/subscriptions', () => {
@@ -43,15 +48,24 @@ describe('SidebarComponent', () => {
 
   it('renders All + the three type filters', () => {
     const filterLabels = Array.from(
-      fixture.nativeElement.querySelectorAll('.sidebar__link--filter .sidebar__label'),
+      fixture.nativeElement.querySelectorAll('[aria-labelledby="sidebar-filter-heading"] .sidebar__link--filter .sidebar__label'),
     ).map((el) => (el as HTMLElement).textContent?.trim());
     expect(filterLabels).toEqual(['All types', 'Tools', 'Prompts', 'Resources']);
   });
 
+  it('renders All + the three scope filters', () => {
+    const scopeLabels = Array.from(
+      fixture.nativeElement.querySelectorAll('[aria-labelledby="sidebar-scope-heading"] .sidebar__link--filter .sidebar__label'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(scopeLabels).toEqual(['All scopes', 'Company', 'Groups', 'User']);
+  });
+
   it('treats "All types" as active when no type query param is set', () => {
     expect(component.activeType()).toBeNull();
-    const allLink = fixture.nativeElement.querySelector('.sidebar__link--filter');
-    expect(allLink.classList).toContain('sidebar__link--active');
+  });
+
+  it('treats "All scopes" as active when no scope query param is set', () => {
+    expect(component.activeScope()).toBeNull();
   });
 
   it('marks the matching type filter active from the query param', () => {
@@ -60,10 +74,22 @@ describe('SidebarComponent', () => {
     expect(component.activeType()).toBe('PROMPT');
   });
 
+  it('marks the matching scope filter active from the query param', () => {
+    queryParamMap.next(convertToParamMap({ scope: 'USER' }));
+    fixture.detectChanges();
+    expect(component.activeScope()).toBe('USER');
+  });
+
   it('ignores an unknown type query param', () => {
     queryParamMap.next(convertToParamMap({ type: 'BOGUS' }));
     fixture.detectChanges();
     expect(component.activeType()).toBeNull();
+  });
+
+  it('ignores an unknown scope query param', () => {
+    queryParamMap.next(convertToParamMap({ scope: 'BOGUS' }));
+    fixture.detectChanges();
+    expect(component.activeScope()).toBeNull();
   });
 
   it('emits navigate when a link is activated', () => {

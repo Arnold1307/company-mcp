@@ -1,7 +1,8 @@
 <section class="browser">
+  <!-- Type chips -->
   <div class="browser__toolbar" role="group" aria-label="Filter by type">
     <a
-      *ngFor="let chip of chips"
+      *ngFor="let chip of typeChips"
       class="browser__chip"
       [class.browser__chip--active]="activeType() === chip.type"
       [routerLink]="[]"
@@ -12,10 +13,24 @@
     </a>
   </div>
 
+  <!-- Scope chips -->
+  <div class="browser__toolbar" role="group" aria-label="Filter by scope">
+    <a
+      *ngFor="let chip of scopeChips"
+      class="browser__chip"
+      [class.browser__chip--active]="activeScope() === chip.scope"
+      [routerLink]="[]"
+      [queryParams]="scopeQueryParamsFor(chip.scope)"
+      queryParamsHandling="merge"
+    >
+      {{ chip.label }}
+    </a>
+  </div>
+
   <!-- Loading -->
   <div class="browser__state" *ngIf="loading()" aria-busy="true">
     <span class="browser__spinner" aria-hidden="true"></span>
-    <p>Loading items…</p>
+    <p>Loading MCPs…</p>
   </div>
 
   <!-- Error -->
@@ -33,7 +48,7 @@
     class="browser__state"
     *ngIf="!loading() && !error() && items().length === 0"
   >
-    <p class="browser__empty-title">No items found</p>
+    <p class="browser__empty-title">No MCPs found</p>
     <p class="browser__empty-hint">
       Nothing matches the current filter for your effective set.
     </p>
@@ -59,6 +74,13 @@
         </span>
         <span class="browser__scope">{{ item.scopeType }}</span>
       </a>
+      @if (isEditable(item)) {
+        <a
+          class="browser__edit"
+          [routerLink]="['/admin/items', item.id, 'edit']"
+          [attr.aria-label]="'Edit ' + (item.displayName || item.name)"
+        >Edit</a>
+      }
     </li>
   </ul>
 </section>
