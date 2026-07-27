@@ -97,16 +97,25 @@ public class OAuth2CallbackController {
             tenantContext.activate(tpr.tenantId());
             List<RoleBinding> bindings = roleBindingRepository
                     .findByUserIdAndScopeType(tpr.userId(), ScopeType.PROJECT);
+
+            // Bulk fetch all projects to avoid N+1 query
+            List<UUID> scopeIds = bindings.stream()
+                    .map(RoleBinding::getScopeId)
+                    .toList();
+            Map<UUID, Project> projectsById = projectRepository.findAllById(scopeIds).stream()
+                    .collect(java.util.stream.Collectors.toMap(Project::getId, p -> p));
+
             List<Map<String, Object>> projects = new ArrayList<>();
             for (RoleBinding rb : bindings) {
-                projectRepository.findById(rb.getScopeId()).ifPresent(proj -> {
+                Project proj = projectsById.get(rb.getScopeId());
+                if (proj != null) {
                     Map<String, Object> entry = new LinkedHashMap<>();
                     entry.put("id",   proj.getId().toString());
                     entry.put("slug", proj.getSlug());
                     entry.put("name", proj.getName());
                     entry.put("role", rb.getRole().name());
                     projects.add(entry);
-                });
+                }
             }
             return projects;
         });
