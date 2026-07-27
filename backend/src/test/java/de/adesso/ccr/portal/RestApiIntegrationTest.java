@@ -7,6 +7,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RestApiIntegrationTest extends BaseIntegrationTest {
 
@@ -162,5 +166,30 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.length()").isEqualTo(3); // shop-deploy, code-formatter-project, experimental-linter-project
+    }
+
+    @Test
+    void authMe_returnsProjectsForBob() {
+        client.get().uri("/api/v1/auth/me")
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.username").isEqualTo("bob")
+                .jsonPath("$.projects").isArray()
+                .jsonPath("$.projects.length()").isEqualTo(2)
+                .jsonPath("$.projects[0].slug").value(slug ->
+                    assertThat(List.of("demo-shop", "backend-api")).contains((String) slug));
+    }
+
+    @Test
+    void authMe_returnsEmptyProjectsForCarol() {
+        client.get().uri("/api/v1/auth/me")
+                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.projects").isArray()
+                .jsonPath("$.projects.length()").isEqualTo(0);
     }
 }
