@@ -3,13 +3,16 @@ package de.adesso.ccr.mcp;
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
 import de.adesso.ccr.catalog.TprItemRepository;
+import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.telemetry.TprUsageRepository;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 
@@ -23,6 +26,9 @@ class McpIntegrationTest extends BaseIntegrationTest {
     @Autowired WebTestClient webTestClient;
     @Autowired TprUsageRepository usageRepository;
     @Autowired TprItemRepository itemRepository;
+    @Autowired JdbcTemplate jdbcTemplate;
+    @Autowired TenantContext tenantContext;
+    @Autowired TransactionTemplate transactionTemplate;
 
     @Test
     void mcpAuthService_validToken() {
@@ -171,52 +177,58 @@ class McpIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void telemetry_recordsSearchEvent() {
-        long beforeCount = usageRepository.count();
+        long beforeCount = countUsageEvents();
 
         var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
         toolProvider.skillSearch(
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
                 "style", null);
 
-        // Wait for async telemetry to persist
+        // usageRepository.count() is blocked by FORCE RLS from the test thread (no tenant context);
+        // use JdbcTemplate + TenantContext inside a TransactionTemplate to bypass this.
         Awaitility.await()
-                .atMost(Duration.ofSeconds(2))
-                .pollInterval(Duration.ofMillis(50))
-                .untilAsserted(() -> {
-                    long afterCount = usageRepository.count();
-                    assertThat(afterCount).isGreaterThan(beforeCount);
-                });
+                .atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> assertThat(countUsageEvents()).isGreaterThan(beforeCount));
 
-        var usage = usageRepository.findAll().stream()
-                .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_ADESSO))
-                .filter(u -> u.getAction().name().equals("SEARCH"))
-                .findFirst();
-        assertThat(usage).isPresent();
+        assertThat(countUsageEventsOfAction("SEARCH")).isGreaterThan(0);
     }
 
     @Test
     void telemetry_recordsLoadEvent() {
-        long beforeCount = usageRepository.count();
+        long beforeCount = countUsageEvents();
 
         var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
         toolProvider.loadSkill(
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
                 "company-style-guide");
 
-        // Wait for async telemetry to persist
         Awaitility.await()
-                .atMost(Duration.ofSeconds(2))
-                .pollInterval(Duration.ofMillis(50))
-                .untilAsserted(() -> {
-                    long afterCount = usageRepository.count();
-                    assertThat(afterCount).isGreaterThan(beforeCount);
-                });
+                .atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> assertThat(countUsageEvents()).isGreaterThan(beforeCount));
 
-        var usage = usageRepository.findAll().stream()
-                .filter(u -> u.getTenantId().equals(TestSeeds.TENANT_ADESSO))
-                .filter(u -> u.getAction().name().equals("LOAD"))
-                .findFirst();
-        assertThat(usage).isPresent();
+        assertThat(countUsageEventsOfAction("LOAD")).isGreaterThan(0);
+    }
+
+    private long countUsageEvents() {
+        Long count = transactionTemplate.execute(status -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            return jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM tpr_usage WHERE tenant_id = ?",
+                    Long.class, TestSeeds.TENANT_ADESSO);
+        });
+        return count != null ? count : 0L;
+    }
+
+    private long countUsageEventsOfAction(String action) {
+        Long count = transactionTemplate.execute(status -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            return jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM tpr_usage WHERE tenant_id = ? AND action = ?",
+                    Long.class, TestSeeds.TENANT_ADESSO, action);
+        });
+        return count != null ? count : 0L;
     }
 
     @Test
