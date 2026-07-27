@@ -1,0 +1,66 @@
+<header class="page-head">
+  <h1 class="page-head__title">Dashboard</h1>
+  <p class="page-head__subtitle">Welcome, {{ currentUser()?.username }}.</p>
+</header>
+
+<!-- Section B: MCP Overview -->
+<section class="dash-section">
+  <h2 class="dash-section__title">MCP Overview</h2>
+  <div class="dash-tiles">
+    <a class="dash-tile" routerLink="/admin/items" [queryParams]="{ scope: 'TENANT' }">
+      <span class="dash-tile__count">{{ companyCount() }}</span>
+      <span class="dash-tile__label">Company MCPs</span>
+    </a>
+    <a class="dash-tile" routerLink="/admin/items" [queryParams]="{ scope: 'PROJECT' }">
+      <span class="dash-tile__count">{{ groupCount() }}</span>
+      <span class="dash-tile__label">Group MCPs</span>
+    </a>
+    <a class="dash-tile" routerLink="/admin/items" [queryParams]="{ scope: 'USER' }">
+      <span class="dash-tile__count">{{ myMcpCount() }}</span>
+      <span class="dash-tile__label">My MCPs</span>
+    </a>
+  </div>
+</section>
+
+<!-- Section C: My Groups -->
+<section class="dash-section">
+  <h2 class="dash-section__title">My Groups</h2>
+  @if (currentUser()?.projects?.length) {
+    <div class="dash-groups">
+      @for (proj of currentUser()!.projects; track proj.id) {
+        <a class="dash-group-chip"
+           routerLink="/admin/items"
+           [queryParams]="{ scope: 'PROJECT', projectSlug: proj.slug }">
+          <span class="dash-group-chip__name">{{ proj.name }}</span>
+          <span class="dash-group-chip__role">{{ proj.role }}</span>
+        </a>
+      }
+    </div>
+  } @else {
+    <p class="dash-empty">You are not a member of any project yet.</p>
+  }
+</section>
+
+<!-- Section A: My Activity -->
+<section class="dash-section">
+  <h2 class="dash-section__title">My Recent Activity</h2>
+  @if (activityLoading()) {
+    <p class="dash-loading">Loading…</p>
+  } @else if (activityError()) {
+    <p class="dash-error">{{ activityError() }}</p>
+  } @else if (activity().length === 0) {
+    <p class="dash-empty">No activity yet.</p>
+  } @else {
+    <table class="dash-table">
+      <thead><tr><th>MCP</th><th>Uses</th></tr></thead>
+      <tbody>
+        @for (entry of activity(); track entry.itemId) {
+          <tr>
+            <td><a [routerLink]="['/admin/items', entry.itemId]">{{ entry.itemName }}</a></td>
+            <td>{{ entry.eventCount }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+</section>

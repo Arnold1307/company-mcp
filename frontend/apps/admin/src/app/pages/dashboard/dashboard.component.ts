@@ -1,42 +1,93 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject, signal, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SkillBrowserComponent } from '../../components/skill-browser/skill-browser.component';
+import { RouterModule } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { ItemService, API_CONFIG } from '@tpr/shared/api';
+import { AuthService } from '@tpr/shared/auth';
+import { TprItem } from '@tpr/shared/types';
+
+interface ActivityEntry {
+  itemId: string;
+  itemName: string;
+  eventCount: number;
+}
 
 /**
- * Admin landing page. Renders a short heading and embeds the
- * {@link SkillBrowserComponent}, which lists the catalog items resolved for the
- * signed-in principal. The surrounding chrome (navbar + sidebar) is provided by
- * the {@link DashboardLayoutComponent} parent route.
+ * Admin landing page.
+ *
+ * Three sections:
+ * - Section A: My Recent Activity — top-5 items by event count (self-scoped)
+ * - Section B: MCP Overview — stat tiles grouped by scope (TENANT / PROJECT / USER)
+ * - Section C: My Groups — clickable project-membership chips
  */
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, SkillBrowserComponent],
-  template: `
-    <header class="page-head">
-      <h1 class="page-head__title">Dashboard</h1>
-      <p class="page-head__subtitle">
-        Tools, prompts and resources resolved for your effective set.
-      </p>
-    </header>
-
-    <app-skill-browser></app-skill-browser>
-  `,
-  styles: [
-    `
-      .page-head {
-        margin: 0 0 1.25rem;
-      }
-      .page-head__title {
-        margin: 0;
-        font-size: 1.5rem;
-        font-weight: 700;
-      }
-      .page-head__subtitle {
-        margin: 0.25rem 0 0;
-        color: var(--tpr-muted);
-      }
-    `,
-  ],
+  imports: [CommonModule, RouterModule],
+  templateUrl: './dashboard.component.html',
+  styleUrl: './dashboard.component.scss',
 })
-export class DashboardComponent {}
+export class DashboardComponent implements OnInit {
+  private readonly itemService = inject(ItemService);
+  private readonly authService = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly apiConfig = inject(API_CONFIG);
+
+  readonly currentUser = computed(() => this.authService.currentUser());
+
+  // --- Section A: My Activity ------------------------------------------
+  readonly activity = signal<ActivityEntry[]>([]);
+  readonly activityLoading = signal(false);
+  readonly activityError = signal<string | null>(null);
+
+  // --- Section B: MCP counts -------------------------------------------
+  readonly allItems = signal<TprItem[]>([]);
+  readonly itemsLoading = signal(false);
+
+  readonly companyCount = computed(() =>
+    this.allItems().filter(i => i.scopeType === 'TENANT').length
+  );
+  readonly groupCount = computed(() =>
+    this.allItems().filter(i => i.scopeType === 'PROJECT').length
+  );
+  readonly myMcpCount = computed(() => {
+    const userId = this.currentUser()?.userId;
+    return this.allItems().filter(i => i.scopeType === 'USER' && i.scopeId === userId).length;
+  });
+
+  ngOnInit(): void {
+    this.loadActivity();
+    this.loadItems();
+  }
+
+  private loadActivity(): void {
+    this.activityLoading.set(true);
+    this.activityError.set(null);
+    this.http
+      .get<ActivityEntry[]>(
+        `${this.apiConfig.backendUrl}/api/v1/analytics/user-activity?limit=5`,
+        { withCredentials: true }
+      )
+      .subscribe({
+        next: (data) => {
+          this.activity.set(data);
+          this.activityLoading.set(false);
+        },
+        error: () => {
+          this.activityError.set('Could not load activity.');
+          this.activityLoading.set(false);
+        },
+      });
+  }
+
+  private loadItems(): void {
+    this.itemsLoading.set(true);
+    this.itemService.list().subscribe({
+      next: (items) => {
+        this.allItems.set(items);
+        this.itemsLoading.set(false);
+      },
+      error: () => this.itemsLoading.set(false),
+    });
+  }
+}
