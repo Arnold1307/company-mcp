@@ -49,4 +49,38 @@
       </li>
     </ul>
   </div>
+
+  <div class="sidebar__group">
+    <p class="sidebar__heading" id="sidebar-scope-heading">Filter by scope</p>
+    <ul class="sidebar__list" aria-labelledby="sidebar-scope-heading">
+      <li>
+        <a
+          class="sidebar__link sidebar__link--filter"
+          [class.sidebar__link--active]="activeScope() === null"
+          [routerLink]="browsePath"
+          (click)="onNavigate()"
+        >
+          <span class="sidebar__dot sidebar__dot--all" aria-hidden="true"></span>
+          <span class="sidebar__label">All scopes</span>
+        </a>
+      </li>
+      <li *ngFor="let filter of scopeFilters">
+        <a
+          class="sidebar__link sidebar__link--filter"
+          [class.sidebar__link--active]="activeScope() === filter.scope"
+          [routerLink]="browsePath"
+          [queryParams]="{ scope: filter.scope }"
+          queryParamsHandling="merge"
+          (click)="onNavigate()"
+        >
+          <span
+            class="sidebar__dot"
+            [attr.data-scope]="filter.scope"
+            aria-hidden="true"
+          ></span>
+          <span class="sidebar__label">{{ filter.label }}</span>
+        </a>
+      </li>
+    </ul>
+  </div>
 </nav>

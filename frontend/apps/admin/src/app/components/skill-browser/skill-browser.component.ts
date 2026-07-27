@@ -3,26 +3,29 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ItemService } from '@tpr/shared/api';
-import { ITEM_TYPES, ItemType, TprItem } from '@tpr/shared/types';
+import { ITEM_TYPES, ItemType, SCOPE_TYPES, ScopeType, TprItem } from '@tpr/shared/types';
+import { AuthService } from '@tpr/shared/auth';
 
-/** Filter chip descriptor rendered above the item list. */
 interface TypeChip {
-  /** `null` = the "All" chip (no server-side type filter). */
   type: ItemType | null;
   label: string;
 }
 
+interface ScopeChip {
+  scope: ScopeType | null;
+  label: string;
+}
+
 /**
- * The skill / item browser: lists the catalog items visible to the current
- * principal (`GET /api/v1/items`) and lets the user narrow them by type.
+ * The MCP browser: lists catalog items visible to the current principal and
+ * lets the user narrow them by type and scope.
  *
- * The active type is taken from the `type` query parameter, so the sidebar type
- * filters, the inline chips here, and a bookmarked URL all stay in sync. Every
- * query-param change re-fetches from the backend (the server filters by type).
+ * Active type and scope are driven by query parameters (`type`, `scope`,
+ * `projectSlug`), so the sidebar filters, inline chips, and bookmarked URLs
+ * all stay in sync. Every query-param change re-fetches from the backend.
  *
- * The four canonical states are handled explicitly: loading, error (with retry),
- * empty, and the populated list. Rows link to `/admin/items/:id` — the detail
- * page arrives in a later task, so for now the target is a routable placeholder.
+ * Edit links are shown only for items the current user owns (scopeType USER
+ * and scopeId matches the authenticated user's id).
  */
 @Component({
   selector: 'app-skill-browser',
@@ -33,29 +36,54 @@ interface TypeChip {
 })
 export class SkillBrowserComponent {
   private readonly itemService = inject(ItemService);
+  private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
 
   readonly items = signal<TprItem[]>([]);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   readonly activeType = signal<ItemType | null>(null);
+  readonly activeScope = signal<ScopeType | null>(null);
+  readonly activeProjectSlug = signal<string | null>(null);
 
-  readonly chips: readonly TypeChip[] = [
+  readonly typeChips: readonly TypeChip[] = [
     { type: null, label: 'All' },
     ...ITEM_TYPES.map((type) => ({ type, label: this.labelFor(type) })),
+  ];
+
+  readonly scopeChips: readonly ScopeChip[] = [
+    { scope: null, label: 'All Scopes' },
+    { scope: 'TENANT', label: 'Company' },
+    { scope: 'PROJECT', label: 'Groups' },
+    { scope: 'USER', label: 'User' },
   ];
 
   constructor() {
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
       const type = params.get('type');
+      const scope = params.get('scope');
+      const projectSlug = params.get('projectSlug');
       this.activeType.set(this.isItemType(type) ? type : null);
+      this.activeScope.set(this.isScopeType(scope) ? scope : null);
+      this.activeProjectSlug.set(projectSlug);
       this.load();
     });
   }
 
-  /** Query parameters that select the given chip, for its `routerLink`. */
+  get currentUserId(): string | null {
+    return this.authService.currentUser()?.userId ?? null;
+  }
+
+  isEditable(item: TprItem): boolean {
+    return item.scopeType === 'USER' && item.scopeId === this.currentUserId;
+  }
+
   queryParamsFor(type: ItemType | null): Record<string, string | null> {
     return { type };
+  }
+
+  scopeQueryParamsFor(scope: ScopeType | null): Record<string, string | null> {
+    return { scope, projectSlug: null };
   }
 
   retry(): void {
@@ -66,14 +94,16 @@ export class SkillBrowserComponent {
     this.loading.set(true);
     this.error.set(null);
     const type = this.activeType() ?? undefined;
-    this.itemService.list(type).subscribe({
+    const scope = this.activeScope() ?? undefined;
+    const projectSlug = this.activeProjectSlug() ?? undefined;
+    this.itemService.list(type, scope, projectSlug).subscribe({
       next: (items) => {
         this.items.set(items);
         this.loading.set(false);
       },
       error: () => {
         this.items.set([]);
-        this.error.set('Could not load items. Please try again.');
+        this.error.set('Could not load MCPs. Please try again.');
         this.loading.set(false);
       },
     });
@@ -85,5 +115,9 @@ export class SkillBrowserComponent {
 
   private isItemType(value: string | null): value is ItemType {
     return value === 'TOOL' || value === 'PROMPT' || value === 'RESOURCE';
+  }
+
+  private isScopeType(value: string | null): value is ScopeType {
+    return value === 'TENANT' || value === 'PROJECT' || value === 'USER';
   }
 }
