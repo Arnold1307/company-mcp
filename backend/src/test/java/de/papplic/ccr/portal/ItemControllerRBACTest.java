@@ -145,4 +145,25 @@ class ItemControllerRBACTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isForbidden();
     }
+
+    @Test
+    void createUserScopedItem_forOtherUser_returns403() {
+        // Carol tries to create a USER-scoped MCP for Alice; ownership check must reject this
+        String body = """
+                {
+                    "name": "carol-impersonation-attempt",
+                    "displayName": "Carol Impersonation Attempt",
+                    "type": "TOOL",
+                    "scopeType": "USER",
+                    "scopeId": "%s"
+                }
+                """.formatted(TestSeeds.USER_ALICE);
+
+        client.post().uri("/api/v1/items")
+                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isForbidden();
+    }
 }
