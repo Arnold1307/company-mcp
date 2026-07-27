@@ -19,7 +19,7 @@ describe('ItemService', () => {
     description: 'Reviews code',
     type: 'TOOL',
     scopeType: 'TENANT',
-    enforcement: 'STANDARD',
+    scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
   };
 
   beforeEach(() => {
@@ -43,6 +43,8 @@ describe('ItemService', () => {
     const req = httpMock.expectOne(`${backendUrl}/api/v1/items`);
     expect(req.request.method).toBe('GET');
     expect(req.request.params.has('type')).toBe(false);
+    expect(req.request.params.has('scope')).toBe(false);
+    expect(req.request.params.has('projectSlug')).toBe(false);
     req.flush([sampleItem]);
 
     expect(result).toEqual([sampleItem]);
@@ -53,6 +55,43 @@ describe('ItemService', () => {
 
     const req = httpMock.expectOne(
       (r) => r.url === `${backendUrl}/api/v1/items` && r.params.get('type') === 'PROMPT',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('passes the scope filter as a query parameter', () => {
+    service.list(undefined, 'PROJECT').subscribe();
+
+    const req = httpMock.expectOne(
+      (r) => r.url === `${backendUrl}/api/v1/items` && r.params.get('scope') === 'PROJECT',
+    );
+    expect(req.request.method).toBe('GET');
+    expect(req.request.params.has('type')).toBe(false);
+    req.flush([]);
+  });
+
+  it('passes the projectSlug filter as a query parameter', () => {
+    service.list(undefined, undefined, 'demo-shop').subscribe();
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${backendUrl}/api/v1/items` &&
+        r.params.get('projectSlug') === 'demo-shop',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
+  });
+
+  it('passes type, scope and projectSlug together when all provided', () => {
+    service.list('TOOL', 'PROJECT', 'demo-shop').subscribe();
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${backendUrl}/api/v1/items` &&
+        r.params.get('type') === 'TOOL' &&
+        r.params.get('scope') === 'PROJECT' &&
+        r.params.get('projectSlug') === 'demo-shop',
     );
     expect(req.request.method).toBe('GET');
     req.flush([]);
@@ -88,7 +127,6 @@ describe('ItemService', () => {
       type: 'TOOL',
       scopeType: 'TENANT',
       scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
-      enforcement: 'STANDARD',
     };
 
     let result: TprItem | undefined;
@@ -106,7 +144,6 @@ describe('ItemService', () => {
     const payload: UpdateItemPayload = {
       displayName: 'Code Review v2',
       description: 'Updated',
-      enforcement: 'PFLICHT',
     };
 
     let result: TprItem | undefined;

@@ -11,8 +11,6 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FieldErrors, ItemService, toApiError } from '@tpr/shared/api';
 import {
-  ENFORCEMENTS,
-  Enforcement,
   CreateItemPayload,
   ITEM_TYPES,
   ItemType,
@@ -42,7 +40,6 @@ const LABELS: Record<string, string> = {
   type: 'Type',
   scopeType: 'Scope',
   scopeId: 'Scope ID',
-  enforcement: 'Enforcement',
 };
 
 /**
@@ -51,7 +48,7 @@ const LABELS: Record<string, string> = {
  * A single component serves both modes, selected by the route's `data.mode`:
  *  - **create** (`/admin/items/new`) — all fields editable; submits `POST /items`.
  *  - **edit** (`/admin/items/:id/edit`) — only the mutable attributes
- *    (display name, description, enforcement) are editable; name, type and scope
+ *    (display name, description) are editable; name, type and scope
  *    are shown read-only because the backend `UpdateItemRequest` does not accept
  *    them. Submits `PUT /items/{id}`.
  *
@@ -75,7 +72,6 @@ export class ItemFormComponent {
 
   readonly itemTypes = ITEM_TYPES;
   readonly scopeTypes = SCOPE_TYPES;
-  readonly enforcements = ENFORCEMENTS;
 
   readonly mode = signal<'create' | 'edit'>('create');
   readonly isEdit = computed(() => this.mode() === 'edit');
@@ -116,10 +112,6 @@ export class ItemFormComponent {
     scopeId: this.fb.control('', {
       nonNullable: true,
       validators: [Validators.required, notBlank, Validators.pattern(UUID_RE)],
-    }),
-    enforcement: this.fb.control<Enforcement | ''>('', {
-      nonNullable: true,
-      validators: [Validators.required],
     }),
   });
 
@@ -162,7 +154,6 @@ export class ItemFormComponent {
           description: item.description ?? '',
           type: item.type,
           scopeType: item.scopeType,
-          enforcement: item.enforcement,
         });
         this.loading.set(false);
       },
@@ -251,7 +242,6 @@ export class ItemFormComponent {
       type: raw.type as ItemType,
       scopeType: raw.scopeType as ScopeType,
       scopeId: raw.scopeId.trim(),
-      enforcement: raw.enforcement as Enforcement,
     };
   }
 
@@ -260,7 +250,6 @@ export class ItemFormComponent {
     return {
       displayName: raw.displayName.trim(),
       description: raw.description.trim() || undefined,
-      enforcement: raw.enforcement as Enforcement,
     };
   }
 

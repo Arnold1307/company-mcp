@@ -92,18 +92,12 @@ export class ItemDetailComponent {
   );
 
   /** Whether the item is in the user's effective set right now. */
-  readonly effectivelyActive = computed(() => {
-    const item = this.item();
-    return item
-      ? isEffectivelyActive(item.enforcement, this.subscription())
-      : false;
-  });
+  readonly effectivelyActive = computed(() =>
+    isEffectivelyActive(this.subscription()),
+  );
 
-  /** `false` for PFLICHT items, which expose no toggle. */
-  readonly canToggleSubscription = computed(() => {
-    const item = this.item();
-    return item ? isSubscriptionToggleable(item.enforcement) : false;
-  });
+  /** Whether the user may change their subscription for this item. */
+  readonly canToggleSubscription = computed(() => isSubscriptionToggleable());
 
   /** Label for the toggle button, derived from the current effective state. */
   readonly toggleLabel = computed(() =>

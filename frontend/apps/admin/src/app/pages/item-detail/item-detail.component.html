@@ -83,12 +83,8 @@
       <dd>{{ it.scopeType }}</dd>
     </div>
     <div class="detail__row">
-      <dt>Enforcement</dt>
-      <dd>
-        <span class="detail__enforcement" [attr.data-enforcement]="it.enforcement">
-          {{ it.enforcement }}
-        </span>
-      </dd>
+      <dt>Scope ID</dt>
+      <dd><code>{{ it.scopeId }}</code></dd>
     </div>
     <div class="detail__row">
       <dt>ID</dt>
@@ -125,11 +121,7 @@
         <ng-container [ngSwitch]="subscriptionState()">
           <ng-container *ngSwitchCase="'OPTED_IN'">You opted in to this item.</ng-container>
           <ng-container *ngSwitchCase="'OPTED_OUT'">You opted out of this item.</ng-container>
-          <ng-container *ngSwitchDefault>
-            No explicit choice — the
-            <strong>{{ it.enforcement }}</strong> default applies
-            ({{ it.enforcement === 'STANDARD' ? 'on by default' : 'off by default' }}).
-          </ng-container>
+          <ng-container *ngSwitchDefault>No explicit choice — active by default.</ng-container>
         </ng-container>
       </p>
       <div class="tpr-subs__actions">

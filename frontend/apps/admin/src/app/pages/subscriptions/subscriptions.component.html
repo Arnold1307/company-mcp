@@ -43,8 +43,7 @@
 <div class="subs-page__empty" *ngIf="empty()" data-testid="subscriptions-empty">
   <p class="subs-page__empty-title">No subscriptions yet</p>
   <p class="subs-page__empty-text">
-    Items follow their enforcement defaults until you opt in or out. Browse the
-    catalog to pick the ones you want.
+    Items are active by default until you opt out. Browse the catalog to pick the ones you want.
   </p>
   <a class="tpr-btn tpr-btn--primary" routerLink="/admin/items">Browse items</a>
 </div>
@@ -82,13 +81,7 @@
           <span class="sub-row__tag" *ngIf="row.item" [attr.data-type]="row.item.type">
             {{ row.item.type }}
           </span>
-          <span
-            class="sub-row__tag"
-            *ngIf="row.item"
-            [attr.data-enforcement]="row.item.enforcement"
-          >
-            {{ row.item.enforcement }}
-          </span>
+          <span class="sub-row__tag" *ngIf="row.item">{{ row.item.scopeType }}</span>
           <span
             class="sub-row__state"
             [attr.data-opted-in]="row.subscription.optedIn"

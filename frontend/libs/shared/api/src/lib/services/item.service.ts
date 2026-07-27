@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import {
   CreateItemPayload,
   ItemType,
+  ScopeType,
   TprItem,
   UpdateItemPayload,
 } from '@tpr/shared/types';
@@ -26,12 +27,16 @@ export class ItemService {
   }
 
   /**
-   * Lists the catalog items visible to the current principal. When {@link type}
-   * is supplied the backend filters server-side (`?type=TOOL|PROMPT|RESOURCE`).
+   * Lists the catalog items visible to the current principal.
+   * Optional filters: {@link type} (TOOL|PROMPT|RESOURCE), {@link scope}
+   * (TENANT|PROJECT|USER), and {@link projectSlug} (project identifier).
    */
-  list(type?: ItemType): Observable<TprItem[]> {
-    const options = type ? { params: new HttpParams().set('type', type) } : {};
-    return this.http.get<TprItem[]>(this.baseUrl, options);
+  list(type?: ItemType, scope?: ScopeType, projectSlug?: string): Observable<TprItem[]> {
+    let params = new HttpParams();
+    if (type) params = params.set('type', type);
+    if (scope) params = params.set('scope', scope);
+    if (projectSlug) params = params.set('projectSlug', projectSlug);
+    return this.http.get<TprItem[]>(this.baseUrl, { params });
   }
 
   /** Fetches a single catalog item by id. */

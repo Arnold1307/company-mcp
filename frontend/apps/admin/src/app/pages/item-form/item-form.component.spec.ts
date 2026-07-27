@@ -14,7 +14,7 @@ const existingItem: TprItem = {
   description: 'Reviews code',
   type: 'TOOL',
   scopeType: 'TENANT',
-  enforcement: 'STANDARD',
+  scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
 };
 
 function setupCreate(service: Partial<Record<keyof ItemService, jest.Mock>>) {
@@ -72,7 +72,6 @@ const validCreateValues = {
   type: 'TOOL' as const,
   scopeType: 'TENANT' as const,
   scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
-  enforcement: 'STANDARD' as const,
 };
 
 describe('ItemFormComponent — create mode', () => {
@@ -90,7 +89,6 @@ describe('ItemFormComponent — create mode', () => {
     expect(component.fieldError('type')).toContain('required');
     expect(component.fieldError('scopeType')).toContain('required');
     expect(component.fieldError('scopeId')).toContain('required');
-    expect(component.fieldError('enforcement')).toContain('required');
   });
 
   it('rejects a scopeId that is not a UUID', () => {
@@ -122,7 +120,6 @@ describe('ItemFormComponent — create mode', () => {
       type: 'TOOL',
       scopeType: 'TENANT',
       scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
-      enforcement: 'STANDARD',
     });
     expect(router.navigate).toHaveBeenCalledWith(['/admin/items', existingItem.id]);
   });
@@ -178,7 +175,6 @@ describe('ItemFormComponent — edit mode', () => {
     expect(getById).toHaveBeenCalledWith(existingItem.id);
     expect(component.isEdit()).toBe(true);
     expect(component.form.controls.displayName.value).toBe('Code Review');
-    expect(component.form.controls.enforcement.value).toBe('STANDARD');
   });
 
   it('disables the immutable name / type / scope fields', () => {
@@ -200,14 +196,12 @@ describe('ItemFormComponent — edit mode', () => {
     component.form.patchValue({
       displayName: 'Code Review v2',
       description: 'Updated',
-      enforcement: 'PFLICHT',
     });
     component.submit();
 
     expect(update).toHaveBeenCalledWith(existingItem.id, {
       displayName: 'Code Review v2',
       description: 'Updated',
-      enforcement: 'PFLICHT',
     });
     expect(router.navigate).toHaveBeenCalledWith(['/admin/items', existingItem.id]);
   });

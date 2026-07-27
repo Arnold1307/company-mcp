@@ -5,7 +5,6 @@ import { RouterTestingModule } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import { ItemService, SubscriptionService, VersionService } from '@tpr/shared/api';
 import {
-  Enforcement,
   Subscription,
   TprItem,
   TprItemVersion,
@@ -19,7 +18,7 @@ const item: TprItem = {
   description: 'Reviews code',
   type: 'TOOL',
   scopeType: 'TENANT',
-  enforcement: 'PFLICHT',
+  scopeId: 'a1a1a1a1-0000-4000-8000-000000000001',
 };
 
 const publishedVersion: TprItemVersion = {
@@ -92,12 +91,11 @@ function setup(service: Mocks, options: Options = {}) {
   };
 }
 
-/** Shorthand for an item at a given enforcement with a given subscription. */
-function setupWith(enforcement: Enforcement, subscription: Subscription | null) {
+/** Shorthand for setting up with a given subscription state. */
+function setupWith(subscription: Subscription | null) {
   return setup(
     {},
     {
-      item: { enforcement },
       subscriptionService: {
         getForItem: jest.fn().mockReturnValue(of(subscription)),
       },
@@ -159,7 +157,7 @@ describe('ItemDetailComponent', () => {
   it('surfaces a 409 conflict when the delete is rejected', () => {
     const error = new HttpErrorResponse({
       status: 409,
-      error: { error: 'CONFLICT', message: 'Cannot delete a PFLICHT item' },
+      error: { error: 'CONFLICT', message: 'Cannot delete item with active subscriptions' },
     });
     const del = jest.fn().mockReturnValue(throwError(() => error));
     const { component, router } = setup({ delete: del });
@@ -167,7 +165,7 @@ describe('ItemDetailComponent', () => {
     component.askDelete();
     component.confirmDelete();
 
-    expect(component.deleteError()).toBe('Cannot delete a PFLICHT item');
+    expect(component.deleteError()).toBe('Cannot delete item with active subscriptions');
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
@@ -193,7 +191,7 @@ describe('ItemDetailComponent', () => {
     expect(text).toContain('Code Review');
     expect(text).toContain('code-review');
     expect(text).toContain('Reviews code');
-    expect(text).toContain('PFLICHT');
+    expect(text).toContain('TENANT');
   });
 
   // --- Versions ------------------------------------------------------------
@@ -263,49 +261,49 @@ describe('ItemDetailComponent', () => {
 
   // --- Subscription --------------------------------------------------------
 
-  it('shows a mandatory badge and no toggle for PFLICHT items', () => {
-    const { fixture, component } = setupWith('PFLICHT', null);
-    expect(component.canToggleSubscription()).toBe(false);
+  it('shows a toggle for all items (no PFLICHT enforcement)', () => {
+    const { fixture, component } = setupWith(null);
+    expect(component.canToggleSubscription()).toBe(true);
     expect(component.effectivelyActive()).toBe(true);
     expect(
       fixture.nativeElement.querySelector('[data-testid="mandatory-badge"]'),
-    ).toBeTruthy();
+    ).toBeNull();
     expect(
       fixture.nativeElement.querySelector('[data-testid="subscription-toggle"]'),
-    ).toBeNull();
+    ).toBeTruthy();
   });
 
-  it('offers opt-out for a STANDARD item with no explicit record', () => {
-    const { fixture, component } = setupWith('STANDARD', null);
+  it('is effectively active with no explicit subscription record', () => {
+    const { component } = setupWith(null);
     expect(component.subscriptionState()).toBe('NONE');
     expect(component.effectivelyActive()).toBe(true);
     expect(component.canToggleSubscription()).toBe(true);
     expect(component.toggleLabel()).toBe('Opt out');
-    const toggle = fixture.nativeElement.querySelector(
-      '[data-testid="subscription-toggle"]',
-    );
+    const toggle = (setup({}, {
+      subscriptionService: { getForItem: jest.fn().mockReturnValue(of(null)) },
+    })).fixture.nativeElement.querySelector('[data-testid="subscription-toggle"]');
     expect(toggle.textContent.trim()).toBe('Opt out');
   });
 
-  it('offers opt-in for an OPTIONAL item with no explicit record', () => {
-    const { component } = setupWith('OPTIONAL', null);
-    expect(component.effectivelyActive()).toBe(false);
-    expect(component.toggleLabel()).toBe('Opt in');
-  });
-
-  it('reflects an existing opt-out record on a STANDARD item', () => {
-    const { component } = setupWith('STANDARD', sub(false));
+  it('reflects an existing opt-out record', () => {
+    const { component } = setupWith(sub(false));
     expect(component.subscriptionState()).toBe('OPTED_OUT');
     expect(component.effectivelyActive()).toBe(false);
     expect(component.toggleLabel()).toBe('Opt in');
   });
 
-  it('opting out of a STANDARD item PUTs optedIn=false', () => {
+  it('reflects an existing opt-in record', () => {
+    const { component } = setupWith(sub(true));
+    expect(component.subscriptionState()).toBe('OPTED_IN');
+    expect(component.effectivelyActive()).toBe(true);
+    expect(component.toggleLabel()).toBe('Opt out');
+  });
+
+  it('toggling when active sends optedIn=false', () => {
     const set = jest.fn().mockReturnValue(of(sub(false)));
     const { component, subscriptionService } = setup(
       {},
       {
-        item: { enforcement: 'STANDARD' },
         subscriptionService: { getForItem: jest.fn().mockReturnValue(of(null)), set },
       },
     );
@@ -315,13 +313,12 @@ describe('ItemDetailComponent', () => {
     expect(component.effectivelyActive()).toBe(false);
   });
 
-  it('opting in to an OPTIONAL item PUTs optedIn=true', () => {
+  it('toggling when opted-out sends optedIn=true', () => {
     const set = jest.fn().mockReturnValue(of(sub(true)));
     const { component, subscriptionService } = setup(
       {},
       {
-        item: { enforcement: 'OPTIONAL' },
-        subscriptionService: { getForItem: jest.fn().mockReturnValue(of(null)), set },
+        subscriptionService: { getForItem: jest.fn().mockReturnValue(of(sub(false))), set },
       },
     );
     component.toggleSubscription();
@@ -329,19 +326,23 @@ describe('ItemDetailComponent', () => {
     expect(component.effectivelyActive()).toBe(true);
   });
 
-  it('never calls the API when toggling a PFLICHT item', () => {
-    const { component, subscriptionService } = setupWith('PFLICHT', null);
-    component.toggleSubscription();
-    expect(subscriptionService.set).not.toHaveBeenCalled();
-  });
-
-  it('resetting removes the record and reverts to the default', () => {
-    const { component, subscriptionService } = setupWith('OPTIONAL', sub(true));
+  it('resetting removes the record and reverts to active default', () => {
+    const { component, subscriptionService } = setupWith(sub(true));
     expect(component.effectivelyActive()).toBe(true);
     component.resetSubscription();
     expect(subscriptionService.remove).toHaveBeenCalledWith(item.id);
     expect(component.subscription()).toBeNull();
+    // Without a subscription, item is active by default (not OPTED_OUT)
+    expect(component.effectivelyActive()).toBe(true);
+  });
+
+  it('resetting an opted-out record reverts to active default', () => {
+    const { component, subscriptionService } = setupWith(sub(false));
     expect(component.effectivelyActive()).toBe(false);
+    component.resetSubscription();
+    expect(subscriptionService.remove).toHaveBeenCalledWith(item.id);
+    expect(component.subscription()).toBeNull();
+    expect(component.effectivelyActive()).toBe(true);
   });
 
   it('surfaces a subscription write error', () => {
@@ -357,7 +358,6 @@ describe('ItemDetailComponent', () => {
     const { component } = setup(
       {},
       {
-        item: { enforcement: 'OPTIONAL' },
         subscriptionService: { getForItem: jest.fn().mockReturnValue(of(null)), set },
       },
     );

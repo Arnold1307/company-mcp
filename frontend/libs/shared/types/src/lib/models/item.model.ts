@@ -13,15 +13,6 @@ export type ItemType = 'TOOL' | 'PROMPT' | 'RESOURCE';
 /** Scope at which an item is defined. Mirrors backend {@code ScopeType}. */
 export type ScopeType = 'TENANT' | 'PROJECT' | 'USER';
 
-/**
- * How strongly an item is applied to a user's effective set. Mirrors backend
- * {@code Enforcement}:
- *  - `PFLICHT`   — mandatory, always present, cannot be opted out.
- *  - `STANDARD`  — on by default, may be opted out.
- *  - `OPTIONAL`  — off by default, may be opted in.
- */
-export type Enforcement = 'PFLICHT' | 'STANDARD' | 'OPTIONAL';
-
 /** A Tool / Prompt / Resource catalog entry as returned by `/api/v1/items`. */
 export interface TprItem {
   id: string;
@@ -30,7 +21,7 @@ export interface TprItem {
   description: string;
   type: ItemType;
   scopeType: ScopeType;
-  enforcement: Enforcement;
+  scopeId: string;
 }
 
 /** The three item types in display order, handy for building filter controls. */
@@ -38,9 +29,6 @@ export const ITEM_TYPES: readonly ItemType[] = ['TOOL', 'PROMPT', 'RESOURCE'];
 
 /** The three scopes in display order, for building scope selectors. */
 export const SCOPE_TYPES: readonly ScopeType[] = ['TENANT', 'PROJECT', 'USER'];
-
-/** The three enforcement levels in display order, for building selectors. */
-export const ENFORCEMENTS: readonly Enforcement[] = ['PFLICHT', 'STANDARD', 'OPTIONAL'];
 
 /**
  * Request body for `POST /api/v1/items`. Mirrors backend
@@ -57,17 +45,15 @@ export interface CreateItemPayload {
   type: ItemType;
   scopeType: ScopeType;
   scopeId: string;
-  enforcement: Enforcement;
 }
 
 /**
  * Request body for `PUT /api/v1/items/{itemId}`. Mirrors backend
  * {@code de.adesso.ccr.portal.dto.UpdateItemRequest}: only the mutable
- * attributes (display name, description, enforcement) are accepted — name,
- * type and scope are immutable once an item exists.
+ * attributes (display name, description) are accepted — name, type and scope
+ * are immutable once an item exists.
  */
 export interface UpdateItemPayload {
   displayName: string;
   description?: string;
-  enforcement: Enforcement;
 }
