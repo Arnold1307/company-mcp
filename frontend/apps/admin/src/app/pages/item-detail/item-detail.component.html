@@ -39,24 +39,26 @@
   </header>
 
   <!-- Inline delete confirmation -->
-  <div class="confirm" *ngIf="confirmingDelete()" role="alertdialog" aria-label="Confirm delete">
-    <p class="confirm__text">
-      Delete <strong>{{ it.displayName || it.name }}</strong>? This cannot be undone.
-    </p>
-    <div class="confirm__actions">
-      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancelDelete()">
-        Cancel
-      </button>
-      <button
-        type="button"
-        class="tpr-btn tpr-btn--danger"
-        (click)="confirmDelete()"
-        [disabled]="deleting()"
-      >
-        {{ deleting() ? 'Deleting…' : 'Confirm delete' }}
-      </button>
+  @if (canEdit()) {
+    <div class="confirm" *ngIf="confirmingDelete()" role="alertdialog" aria-label="Confirm delete">
+      <p class="confirm__text">
+        Delete <strong>{{ it.displayName || it.name }}</strong>? This cannot be undone.
+      </p>
+      <div class="confirm__actions">
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancelDelete()">
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--danger"
+          (click)="confirmDelete()"
+          [disabled]="deleting()"
+        >
+          {{ deleting() ? 'Deleting…' : 'Confirm delete' }}
+        </button>
+      </div>
     </div>
-  </div>
+  }
 
   <!-- Delete error (403 / 409) -->
   <div class="detail__banner" *ngIf="deleteError()" role="alert">
