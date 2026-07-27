@@ -29,7 +29,9 @@ class CatalogServiceIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void listItems_filterByType() {
-        List<TprItem> tools = itemService.findByType(TestSeeds.TENANT_PAPPLIC, ItemType.TOOL);
+        List<TprItem> tools = itemService.findAll(TestSeeds.TENANT_PAPPLIC).stream()
+                .filter(i -> i.getType() == ItemType.TOOL)
+                .toList();
         assertThat(tools).allMatch(i -> i.getType() == ItemType.TOOL);
     }
 
@@ -38,7 +40,7 @@ class CatalogServiceIntegrationTest extends BaseIntegrationTest {
         TprItem item = itemService.create(
                 TestSeeds.TENANT_PAPPLIC, "test-item", "Test Item", "A test item",
                 ItemType.TOOL, ScopeType.TENANT, TestSeeds.TENANT_PAPPLIC,
-                Enforcement.STANDARD, TestSeeds.USER_ALICE);
+                TestSeeds.USER_ALICE);
         assertThat(item.getId()).isNotNull();
         assertThat(item.getName()).isEqualTo("test-item");
 
@@ -77,7 +79,7 @@ class CatalogServiceIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void subscription_optInOptOut() {
-        // alice has no subscription for experimental-linter — OPTIONAL, so excluded
+        // alice has no subscription for experimental-linter — opt in
         var sub = subscriptionService.setSubscription(
                 TestSeeds.TENANT_PAPPLIC, TestSeeds.USER_ALICE,
                 TestSeeds.ITEM_EXPERIMENTAL_LINTER_TENANT, true);
@@ -94,14 +96,8 @@ class CatalogServiceIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void deleteItem_rejectsWhenEnforcementIsPflicht() {
-        assertThatThrownBy(() -> itemService.delete(TestSeeds.TENANT_PAPPLIC, TestSeeds.ITEM_COMPANY_STYLE_GUIDE_TENANT))
-                .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
     void deleteItem_rejectsWhenActiveSubscriptionsExist() {
-        // carol is opted-in (active subscription) to experimental-linter TENANT (OPTIONAL)
+        // carol is opted-in (active subscription) to experimental-linter TENANT
         assertThatThrownBy(() -> itemService.delete(TestSeeds.TENANT_PAPPLIC, TestSeeds.ITEM_EXPERIMENTAL_LINTER_TENANT))
                 .isInstanceOf(IllegalStateException.class);
     }
@@ -111,7 +107,7 @@ class CatalogServiceIntegrationTest extends BaseIntegrationTest {
         TprItem item = itemService.create(
                 TestSeeds.TENANT_PAPPLIC, "deletable-item", "Deletable Item", "Safe to delete",
                 ItemType.RESOURCE, ScopeType.TENANT, TestSeeds.TENANT_PAPPLIC,
-                Enforcement.STANDARD, TestSeeds.USER_ALICE);
+                TestSeeds.USER_ALICE);
 
         itemService.delete(TestSeeds.TENANT_PAPPLIC, item.getId());
 

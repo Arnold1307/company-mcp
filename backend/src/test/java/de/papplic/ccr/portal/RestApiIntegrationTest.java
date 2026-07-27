@@ -45,8 +45,7 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
                     "description": "Created via REST API test",
                     "type": "TOOL",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_PAPPLIC);
 
@@ -86,7 +85,7 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
-                .jsonPath("$.length()").isEqualTo(4);
+                .jsonPath("$.length()").isEqualTo(5);
     }
 
     @Test

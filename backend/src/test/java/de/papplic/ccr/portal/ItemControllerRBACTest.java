@@ -21,8 +21,7 @@ class ItemControllerRBACTest extends BaseIntegrationTest {
                     "description": "Created by RBAC test",
                     "type": "TOOL",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(name, TestSeeds.TENANT_PAPPLIC);
     }
