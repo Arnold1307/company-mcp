@@ -2,8 +2,8 @@ package de.adesso.ccr.portal;
 
 import de.adesso.ccr.catalog.*;
 import de.adesso.ccr.config.RBACAuthorizer;
-import de.adesso.ccr.iam.ScopeType;
-import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.iam.*;
+import de.adesso.ccr.iam.exception.ForbiddenException;
 import de.adesso.ccr.portal.dto.CreateItemRequest;
 import de.adesso.ccr.portal.dto.UpdateItemRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,10 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 
 @Tag(name = "Items")
 @RestController
@@ -31,15 +28,31 @@ public class ItemController {
     private final ItemService itemService;
     private final Scheduler virtualScheduler;
     private final RBACAuthorizer rbacAuthorizer;
+    private final ProjectRepository projectRepository;
 
     @Operation(summary = "List all items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p,
-                                                 @RequestParam(required = false) String type) {
+                                                 @RequestParam(required = false) String type,
+                                                 @RequestParam(required = false) String scope,
+                                                 @RequestParam(required = false) String projectSlug) {
         return Mono.fromCallable(() -> {
             List<TprItem> items = itemService.findAll(p.tenantId());
             if (type != null) items = items.stream()
                     .filter(i -> i.getType().name().equals(type)).toList();
+            if (scope != null) items = items.stream()
+                    .filter(i -> i.getScopeType().name().equals(scope)).toList();
+            if (projectSlug != null) {
+                UUID projectId = projectRepository
+                        .findByTenantIdAndSlug(p.tenantId(), projectSlug)
+                        .map(Project::getId)
+                        .orElse(null);
+                if (projectId != null) {
+                    UUID finalProjectId = projectId;
+                    items = items.stream()
+                            .filter(i -> finalProjectId.equals(i.getScopeId())).toList();
+                }
+            }
             return items.stream().map(this::toMap).toList();
         }).subscribeOn(virtualScheduler);
     }
@@ -58,14 +71,19 @@ public class ItemController {
     public Mono<Map<String, Object>> create(@Valid @RequestBody CreateItemRequest request,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
-            rbacAuthorizer.requireAdmin(p.tenantId(), p);
+            ScopeType scopeType = ScopeType.valueOf(request.getScopeType());
+            switch (scopeType) {
+                case TENANT  -> rbacAuthorizer.requireAdmin(p.tenantId(), p);
+                case PROJECT -> rbacAuthorizer.requireEditor(UUID.fromString(request.getScopeId()), p);
+                case USER    -> { /* any authenticated user */ }
+            }
             TprItem item = itemService.create(
                     p.tenantId(),
                     request.getName(),
                     request.getDisplayName(),
                     request.getDescription(),
                     ItemType.valueOf(request.getType()),
-                    ScopeType.valueOf(request.getScopeType()),
+                    scopeType,
                     UUID.fromString(request.getScopeId()),
                     p.userId());
             return toMap(item);
@@ -78,12 +96,11 @@ public class ItemController {
                                              @Valid @RequestBody UpdateItemRequest request,
                                              @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
-            rbacAuthorizer.requireAdmin(p.tenantId(), p);
-            TprItem item = itemService.update(
-                    p.tenantId(), itemId,
-                    request.getDisplayName(),
-                    request.getDescription());
-            return toMap(item);
+            TprItem item = itemService.findById(p.tenantId(), itemId);
+            checkWritePermission(item, p);
+            TprItem updated = itemService.update(p.tenantId(), itemId,
+                    request.getDisplayName(), request.getDescription());
+            return toMap(updated);
         }).subscribeOn(virtualScheduler);
     }
 
@@ -93,9 +110,22 @@ public class ItemController {
     public Mono<Void> delete(@PathVariable UUID itemId,
                               @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromRunnable(() -> {
-            rbacAuthorizer.requireAdmin(p.tenantId(), p);
+            TprItem item = itemService.findById(p.tenantId(), itemId);
+            checkWritePermission(item, p);
             itemService.delete(p.tenantId(), itemId);
         }).subscribeOn(virtualScheduler).then();
+    }
+
+    private void checkWritePermission(TprItem item, TprPrincipal p) {
+        switch (item.getScopeType()) {
+            case TENANT  -> rbacAuthorizer.requireAdmin(p.tenantId(), p);
+            case PROJECT -> rbacAuthorizer.requireEditor(item.getScopeId(), p);
+            case USER    -> {
+                if (!item.getScopeId().equals(p.userId())) {
+                    throw new ForbiddenException("You can only edit your own User-scoped MCPs");
+                }
+            }
+        }
     }
 
     private Map<String, Object> toMap(TprItem item) {

@@ -134,4 +134,33 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isUnauthorized();
     }
+
+    @Test
+    void listItems_filteredByScope() {
+        // USER-scope filter returns only USER-scoped items
+        client.get().uri("/api/v1/items?scope=USER")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(2); // carol-snippet + style-guide-bob-user
+
+        // TENANT-scope filter
+        client.get().uri("/api/v1/items?scope=TENANT")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(4); // 4 TENANT items from seed
+    }
+
+    @Test
+    void listItems_filteredByProjectSlug() {
+        client.get().uri("/api/v1/items?scope=PROJECT&projectSlug=demo-shop")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(3); // shop-deploy, code-formatter-project, experimental-linter-project
+    }
 }

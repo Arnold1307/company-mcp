@@ -70,4 +70,79 @@ class ItemControllerRBACTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isForbidden();
     }
+
+    @Test
+    void createUserScopedItem_asViewer_succeeds() {
+        // Carol has no project roles but anyone can create USER-scoped MCPs
+        String body = """
+                {
+                    "name": "carol-user-mcp",
+                    "displayName": "Carol User MCP",
+                    "type": "TOOL",
+                    "scopeType": "USER",
+                    "scopeId": "%s"
+                }
+                """.formatted(TestSeeds.USER_CAROL);
+
+        client.post().uri("/api/v1/items")
+                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.name").isEqualTo("carol-user-mcp")
+                .jsonPath("$.id").value(id -> {
+                    client.delete().uri("/api/v1/items/" + id)
+                            .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                            .exchange()
+                            .expectStatus().isNoContent();
+                });
+    }
+
+    @Test
+    void createTenantScopedItem_asViewer_returns403() {
+        String body = """
+                {
+                    "name": "carol-tenant-attempt",
+                    "displayName": "Carol Tenant Attempt",
+                    "type": "TOOL",
+                    "scopeType": "TENANT",
+                    "scopeId": "%s"
+                }
+                """.formatted(TestSeeds.TENANT_ADESSO);
+
+        client.post().uri("/api/v1/items")
+                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue(body)
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void editOwnUserScopedItem_succeeds() {
+        // carol-snippet (f6f6f6f6-…-000000000007) is scoped to carol
+        client.put().uri("/api/v1/items/" + TestSeeds.ITEM_CAROL_SNIPPET)
+                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue("""
+                        {"displayName": "Carol Snippet Updated", "description": "updated"}
+                        """)
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    @Test
+    void editOthersUserScopedItem_returns403() {
+        // ITEM_CAROL_SNIPPET is scoped to carol; alice trying to edit it should fail
+        client.put().uri("/api/v1/items/" + TestSeeds.ITEM_CAROL_SNIPPET)
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .header("Content-Type", "application/json")
+                .bodyValue("""
+                        {"displayName": "Alice Overwrite", "description": ""}
+                        """)
+                .exchange()
+                .expectStatus().isForbidden();
+    }
 }
