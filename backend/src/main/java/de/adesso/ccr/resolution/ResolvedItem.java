@@ -1,6 +1,5 @@
 package de.adesso.ccr.resolution;
 
-import de.adesso.ccr.catalog.Enforcement;
 import de.adesso.ccr.catalog.ItemType;
 import de.adesso.ccr.iam.ScopeType;
 
@@ -12,10 +11,8 @@ public record ResolvedItem(
         String displayName,
         ItemType type,
         ScopeType scopeType,
-        Enforcement enforcement,
         String content,
         String contentType,
         String versionNumber,
         UUID versionId
-) {
-}
+) {}

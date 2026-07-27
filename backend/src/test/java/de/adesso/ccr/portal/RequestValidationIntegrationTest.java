@@ -32,26 +32,7 @@ class RequestValidationIntegrationTest extends BaseIntegrationTest {
                     "displayName": "Bad Type",
                     "type": "NOT_A_TYPE",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
-                }
-                """.formatted(TestSeeds.TENANT_ADESSO);
-
-        postItems().bodyValue(body)
-                .exchange()
-                .expectStatus().isBadRequest();
-    }
-
-    @Test
-    void createItem_invalidEnforcementEnum_returns400() {
-        String body = """
-                {
-                    "name": "validation-bad-enforcement",
-                    "displayName": "Bad Enforcement",
-                    "type": "TOOL",
-                    "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "MAYBE"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_ADESSO);
 
@@ -67,8 +48,7 @@ class RequestValidationIntegrationTest extends BaseIntegrationTest {
                     "displayName": "No Name",
                     "type": "TOOL",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_ADESSO);
 
@@ -84,8 +64,7 @@ class RequestValidationIntegrationTest extends BaseIntegrationTest {
                     "name": "validation-missing-type",
                     "displayName": "Missing Type",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_ADESSO);
 
@@ -103,8 +82,7 @@ class RequestValidationIntegrationTest extends BaseIntegrationTest {
                     "description": "Created by validation test",
                     "type": "TOOL",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_ADESSO);
 
@@ -118,23 +96,6 @@ class RequestValidationIntegrationTest extends BaseIntegrationTest {
                                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                                 .exchange()
                                 .expectStatus().isNoContent());
-    }
-
-    @Test
-    void updateItem_invalidEnforcementEnum_returns400() {
-        String body = """
-                {
-                    "displayName": "Updated",
-                    "enforcement": "NOPE"
-                }
-                """;
-
-        client.put().uri("/api/v1/items/" + TestSeeds.ITEM_COMPANY_STYLE_GUIDE_TENANT)
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body)
-                .exchange()
-                .expectStatus().isBadRequest();
     }
 
     @Test

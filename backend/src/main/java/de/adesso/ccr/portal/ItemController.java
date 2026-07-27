@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,9 +37,9 @@ public class ItemController {
     public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p,
                                                  @RequestParam(required = false) String type) {
         return Mono.fromCallable(() -> {
-            List<TprItem> items = type != null
-                    ? itemService.findByType(p.tenantId(), ItemType.valueOf(type))
-                    : itemService.findAll(p.tenantId());
+            List<TprItem> items = itemService.findAll(p.tenantId());
+            if (type != null) items = items.stream()
+                    .filter(i -> i.getType().name().equals(type)).toList();
             return items.stream().map(this::toMap).toList();
         }).subscribeOn(virtualScheduler);
     }
@@ -66,7 +67,6 @@ public class ItemController {
                     ItemType.valueOf(request.getType()),
                     ScopeType.valueOf(request.getScopeType()),
                     UUID.fromString(request.getScopeId()),
-                    Enforcement.valueOf(request.getEnforcement()),
                     p.userId());
             return toMap(item);
         }).subscribeOn(virtualScheduler);
@@ -82,8 +82,7 @@ public class ItemController {
             TprItem item = itemService.update(
                     p.tenantId(), itemId,
                     request.getDisplayName(),
-                    request.getDescription(),
-                    Enforcement.valueOf(request.getEnforcement()));
+                    request.getDescription());
             return toMap(item);
         }).subscribeOn(virtualScheduler);
     }
@@ -100,13 +99,14 @@ public class ItemController {
     }
 
     private Map<String, Object> toMap(TprItem item) {
-        return Map.of(
-                "id", item.getId().toString(),
-                "name", item.getName(),
-                "displayName", item.getDisplayName(),
-                "description", item.getDescription() != null ? item.getDescription() : "",
-                "type", item.getType().name(),
-                "scopeType", item.getScopeType().name(),
-                "enforcement", item.getEnforcement().name());
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("id", item.getId().toString());
+        map.put("name", item.getName());
+        map.put("displayName", item.getDisplayName());
+        map.put("description", item.getDescription() != null ? item.getDescription() : "");
+        map.put("type", item.getType().name());
+        map.put("scopeType", item.getScopeType().name());
+        map.put("scopeId", item.getScopeId().toString());
+        return map;
     }
 }

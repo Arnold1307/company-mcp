@@ -65,8 +65,7 @@ class ExceptionHandlingIntegrationTest extends BaseIntegrationTest {
                     "displayName": "Bad Type",
                     "type": "NOT_A_TYPE",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_ADESSO);
 
@@ -91,8 +90,7 @@ class ExceptionHandlingIntegrationTest extends BaseIntegrationTest {
                     "displayName": "Blank Name",
                     "type": "TOOL",
                     "scopeType": "TENANT",
-                    "scopeId": "%s",
-                    "enforcement": "STANDARD"
+                    "scopeId": "%s"
                 }
                 """.formatted(TestSeeds.TENANT_ADESSO);
 
@@ -110,16 +108,17 @@ class ExceptionHandlingIntegrationTest extends BaseIntegrationTest {
     // --- 409 CONFLICT (business rule violation) ------------------------------
 
     @Test
-    void deleteItem_pflicht_returns409WithMessage() {
-        // company-style-guide (TENANT) is PFLICHT — deletion is a business-rule
-        // violation surfaced as IllegalStateException. Alice is ADMIN so passes RBAC.
-        client.delete().uri("/api/v1/items/" + TestSeeds.ITEM_COMPANY_STYLE_GUIDE_TENANT)
+    void deleteItem_withActiveSubscriptions_returns409WithMessage() {
+        // experimental-linter (TENANT) has carol's active opt-in subscription — deletion
+        // is a business-rule violation surfaced as IllegalStateException. Alice is ADMIN
+        // so passes RBAC, but the service rejects the delete.
+        client.delete().uri("/api/v1/items/" + TestSeeds.ITEM_EXPERIMENTAL_LINTER_TENANT)
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                 .exchange()
                 .expectStatus().isEqualTo(409)
                 .expectBody()
                 .jsonPath("$.error").isEqualTo("CONFLICT")
-                .jsonPath("$.message").isEqualTo("Cannot delete PFLICHT items");
+                .jsonPath("$.message").isEqualTo("Cannot delete item with active subscriptions");
     }
 
     // --- 400 BAD REQUEST (malformed path variable) ---------------------------

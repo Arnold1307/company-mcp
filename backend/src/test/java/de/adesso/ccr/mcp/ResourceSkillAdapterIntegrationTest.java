@@ -3,7 +3,6 @@ package de.adesso.ccr.mcp;
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
 import de.adesso.ccr.catalog.ContentType;
-import de.adesso.ccr.catalog.Enforcement;
 import de.adesso.ccr.catalog.ItemService;
 import de.adesso.ccr.catalog.ItemType;
 import de.adesso.ccr.catalog.SubscriptionService;
@@ -35,10 +34,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * authenticated principal rather than the full Streamable-HTTP protocol path.
  *
  * <p>The class is {@code @Transactional} so that the few scenarios which need catalog shapes
- * absent from the seed matrix (a PFLICHT RESOURCE, an OPTIONAL RESOURCE) can create them at
- * runtime and have them rolled back — the seed migration is left untouched, keeping the exact
- * item/effective-set counts asserted by {@code TprResolverIntegrationTest} and
- * {@code CatalogServiceIntegrationTest} valid.
+ * absent from the seed matrix can create them at runtime and have them rolled back — the seed
+ * migration is left untouched, keeping the exact item/effective-set counts asserted by
+ * {@code TprResolverIntegrationTest} and {@code CatalogServiceIntegrationTest} valid.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Transactional
@@ -124,21 +122,18 @@ class ResourceSkillAdapterIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void resourcesList_respectsPflicht() {
+    void resourcesList_includesUserScopedResource() {
         var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
 
-        // The seed matrix has no PFLICHT RESOURCE — create one (rolled back with the test).
-        TprItem mandatory = publishedResource(
-                "mandatory-runbook", "Mandatory Runbook", Enforcement.PFLICHT,
-                ScopeType.USER, TestSeeds.USER_ALICE, "Incident runbook — mandatory reading.");
+        // Create a USER-scoped RESOURCE for alice (rolled back with the test).
+        TprItem userResource = publishedResource(
+                "my-runbook", "My Runbook",
+                ScopeType.USER, TestSeeds.USER_ALICE, "Personal runbook — always included.");
 
-        // Even an explicit opt-out cannot remove a PFLICHT item from the effective set.
-        subscriptionService.setSubscription(
-                TestSeeds.TENANT_ADESSO, TestSeeds.USER_ALICE, mandatory.getId(), false);
-
+        // All items in scope are unconditionally included — no opt-in required.
         assertThat(resourceAdapter.listResources(
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP))
-                .extracting(McpSchema.Resource::name).contains("mandatory-runbook");
+                .extracting(McpSchema.Resource::name).contains("my-runbook");
     }
 
     @Test
@@ -202,44 +197,31 @@ class ResourceSkillAdapterIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void resourcesList_optInOptOut_honored() {
+    void resourcesList_includesItemsUnconditionally() {
         var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
 
-        // --- OPTIONAL: excluded until opted in -------------------------------------------
-        TprItem optional = publishedResource(
-                "optional-cheatsheet", "Optional Cheatsheet", Enforcement.OPTIONAL,
-                ScopeType.USER, TestSeeds.USER_ALICE, "Cheatsheet — opt-in only.");
+        // Create a USER-scoped RESOURCE for alice (rolled back with the test).
+        publishedResource(
+                "unconditional-resource", "Unconditional Resource",
+                ScopeType.USER, TestSeeds.USER_ALICE, "Always included, no opt-in needed.");
 
+        // Item is included unconditionally — subscriptions no longer gate inclusion.
         assertThat(resourceAdapter.listResources(
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP))
-                .extracting(McpSchema.Resource::name).doesNotContain("optional-cheatsheet");
+                .extracting(McpSchema.Resource::name).contains("unconditional-resource");
 
-        subscriptionService.setSubscription(
-                TestSeeds.TENANT_ADESSO, TestSeeds.USER_ALICE, optional.getId(), true);
-
+        // code-formatter is always included even when a subscription exists
         assertThat(resourceAdapter.listResources(
                 principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP))
-                .extracting(McpSchema.Resource::name).contains("optional-cheatsheet");
-
-        // --- STANDARD: included until opted out -----------------------------------------
-        subscriptionService.setSubscription(TestSeeds.TENANT_ADESSO, TestSeeds.USER_ALICE,
-                TestSeeds.ITEM_CODE_FORMATTER_PROJECT, false);
-
-        assertThat(resourceAdapter.listResources(
-                principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP))
-                .extracting(McpSchema.Resource::name).doesNotContain("code-formatter");
-
-        // An opted-out resource is also unreadable.
-        assertThat(resourceAdapter.readResource(principal, TestSeeds.TENANT_ADESSO,
-                TestSeeds.PROJECT_DEMO_SHOP, "tpr://resources/code-formatter").contents()).isEmpty();
+                .extracting(McpSchema.Resource::name).contains("code-formatter");
     }
 
     /** Creates a RESOURCE item with a single PUBLISHED STABLE version. Rolled back with the test. */
-    private TprItem publishedResource(String name, String displayName, Enforcement enforcement,
+    private TprItem publishedResource(String name, String displayName,
                                       ScopeType scopeType, UUID scopeId, String content) {
         TprItem item = itemService.create(
                 TestSeeds.TENANT_ADESSO, name, displayName, displayName,
-                ItemType.RESOURCE, scopeType, scopeId, enforcement, TestSeeds.USER_ALICE);
+                ItemType.RESOURCE, scopeType, scopeId, TestSeeds.USER_ALICE);
         var version = versionService.create(
                 TestSeeds.TENANT_ADESSO, item.getId(), "1.0.0", ContentType.RESOURCE_TEXT, content);
         versionService.publish(TestSeeds.TENANT_ADESSO, version.getId());
