@@ -1,10 +1,13 @@
 package de.adesso.ccr.portal;
 
 import de.adesso.ccr.catalog.ContentType;
+import de.adesso.ccr.catalog.ItemService;
+import de.adesso.ccr.catalog.TprItem;
 import de.adesso.ccr.catalog.TprItemVersion;
 import de.adesso.ccr.catalog.VersionService;
 import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.iam.exception.ForbiddenException;
 import de.adesso.ccr.portal.dto.CreateVersionRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -28,6 +31,7 @@ import java.util.UUID;
 public class VersionController {
 
     private final VersionService versionService;
+    private final ItemService itemService;
     private final Scheduler virtualScheduler;
     private final RBACAuthorizer rbacAuthorizer;
 
@@ -70,7 +74,7 @@ public class VersionController {
                                               @PathVariable UUID versionId,
                                               @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
-            rbacAuthorizer.requireEditor(null, p);
+            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             return toMap(versionService.publish(p.tenantId(), versionId));
         }).subscribeOn(virtualScheduler);
     }
@@ -81,7 +85,7 @@ public class VersionController {
                                                 @PathVariable UUID versionId,
                                                 @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
-            rbacAuthorizer.requireEditor(null, p);
+            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             return toMap(versionService.deprecate(p.tenantId(), versionId));
         }).subscribeOn(virtualScheduler);
     }
@@ -92,9 +96,21 @@ public class VersionController {
                                               @PathVariable UUID versionId,
                                               @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
-            rbacAuthorizer.requireEditor(null, p);
+            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             return toMap(versionService.archive(p.tenantId(), versionId));
         }).subscribeOn(virtualScheduler);
+    }
+
+    private void checkWritePermission(TprItem item, TprPrincipal p) {
+        switch (item.getScopeType()) {
+            case TENANT  -> rbacAuthorizer.requireAdmin(p.tenantId(), p);
+            case PROJECT -> rbacAuthorizer.requireEditor(item.getScopeId(), p);
+            case USER    -> {
+                if (!item.getScopeId().equals(p.userId())) {
+                    throw new ForbiddenException("You can only manage versions of your own User-scoped MCPs");
+                }
+            }
+        }
     }
 
     private Map<String, Object> toMap(TprItemVersion v) {

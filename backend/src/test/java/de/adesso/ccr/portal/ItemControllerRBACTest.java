@@ -190,7 +190,7 @@ class ItemControllerRBACTest extends BaseIntegrationTest {
 
     @Test
     void createProjectScopedItem_asEditorOnCorrectProject_returns201() {
-        // Bob is EDITOR on demo-shop — must be allowed
+        // Bob is EDITOR on demo-shop — must be allowed. Clean up afterwards to keep item count stable.
         String body = """
                 {
                     "name": "bob-correct-project-%d",
@@ -201,11 +201,20 @@ class ItemControllerRBACTest extends BaseIntegrationTest {
                 }
                 """.formatted(System.nanoTime(), TestSeeds.PROJECT_DEMO_SHOP);
 
-        client.post().uri("/api/v1/items")
+        byte[] response = client.post().uri("/api/v1/items")
                 .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
                 .header("Content-Type", "application/json")
                 .bodyValue(body)
                 .exchange()
-                .expectStatus().isCreated();
+                .expectStatus().isCreated()
+                .expectBody()
+                .returnResult()
+                .getResponseBody();
+
+        String id = new String(response).replaceAll(".*\"id\"\\s*:\\s*\"([0-9a-fA-F-]+)\".*", "$1");
+        client.delete().uri("/api/v1/items/" + id)
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isNoContent();
     }
 }
