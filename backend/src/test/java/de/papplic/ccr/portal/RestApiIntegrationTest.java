@@ -169,6 +169,22 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void listItems_unknownProjectSlug_returns404() {
+        client.get().uri("/api/v1/items?projectSlug=nonexistent-project")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void listItems_invalidScope_returns400() {
+        client.get().uri("/api/v1/items?scope=INVALID")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
     void authMe_returnsProjectsForBob() {
         client.get().uri("/api/v1/auth/me")
                 .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)

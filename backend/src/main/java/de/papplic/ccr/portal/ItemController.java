@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Scheduler;
@@ -29,6 +30,8 @@ public class ItemController {
     private final Scheduler virtualScheduler;
     private final RBACAuthorizer rbacAuthorizer;
     private final ProjectRepository projectRepository;
+    private final TenantContext tenantContext;
+    private final TransactionTemplate transactionTemplate;
 
     @Operation(summary = "List all items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
@@ -40,18 +43,26 @@ public class ItemController {
             List<TprItem> items = itemService.findAll(p.tenantId());
             if (type != null) items = items.stream()
                     .filter(i -> i.getType().name().equals(type)).toList();
-            if (scope != null) items = items.stream()
-                    .filter(i -> i.getScopeType().name().equals(scope)).toList();
-            if (projectSlug != null) {
-                UUID projectId = projectRepository
-                        .findByTenantIdAndSlug(p.tenantId(), projectSlug)
-                        .map(Project::getId)
-                        .orElse(null);
-                if (projectId != null) {
-                    UUID finalProjectId = projectId;
+            if (scope != null) {
+                try {
+                    ScopeType scopeType = ScopeType.valueOf(scope);
                     items = items.stream()
-                            .filter(i -> finalProjectId.equals(i.getScopeId())).toList();
+                            .filter(i -> i.getScopeType() == scopeType).toList();
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(
+                            "Invalid scope value: " + scope + ". Valid values: TENANT, PROJECT, USER");
                 }
+            }
+            if (projectSlug != null) {
+                UUID projectId = transactionTemplate.execute(status -> {
+                    tenantContext.activate(p.tenantId());
+                    return projectRepository.findByTenantIdAndSlug(p.tenantId(), projectSlug)
+                            .map(Project::getId)
+                            .orElseThrow(() -> new NoSuchElementException("Project not found: " + projectSlug));
+                });
+                UUID finalProjectId = projectId;
+                items = items.stream()
+                        .filter(i -> finalProjectId.equals(i.getScopeId())).toList();
             }
             return items.stream().map(this::toMap).toList();
         }).subscribeOn(virtualScheduler);
