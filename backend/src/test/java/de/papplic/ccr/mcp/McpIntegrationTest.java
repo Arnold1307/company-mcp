@@ -8,6 +8,7 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.time.Duration;
@@ -87,6 +88,7 @@ class McpIntegrationTest extends BaseIntegrationTest {
                 .uri("/mcp/t/papplic/p/demo-shop")
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                 .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream")
                 .bodyValue(mcpPayload)
                 .exchange()
                 .expectStatus().isOk()
@@ -111,6 +113,7 @@ class McpIntegrationTest extends BaseIntegrationTest {
                 .uri("/mcp/t/papplic/p/demo-shop")
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                 .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream")
                 .bodyValue(mcpPayload)
                 .exchange()
                 .expectStatus().isOk()
@@ -184,6 +187,7 @@ class McpIntegrationTest extends BaseIntegrationTest {
         webTestClient.post()
                 .uri("/mcp/t/papplic/p/demo-shop")
                 .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream")
                 .bodyValue(mcpPayload)
                 .exchange()
                 .expectStatus().isUnauthorized();
