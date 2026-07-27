@@ -25,6 +25,8 @@
           class="sidebar__link sidebar__link--filter"
           [class.sidebar__link--active]="activeType() === null"
           [routerLink]="browsePath"
+          [queryParams]="{ type: null }"
+          queryParamsHandling="merge"
           (click)="onNavigate()"
         >
           <span class="sidebar__dot sidebar__dot--all" aria-hidden="true"></span>
@@ -37,6 +39,7 @@
           [class.sidebar__link--active]="activeType() === filter.type"
           [routerLink]="browsePath"
           [queryParams]="{ type: filter.type }"
+          queryParamsHandling="merge"
           (click)="onNavigate()"
         >
           <span
