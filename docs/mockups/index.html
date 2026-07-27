@@ -358,44 +358,58 @@ input.error,select.error,textarea.error{border-color:var(--red)}
     <!-- ── Dashboard ── -->
     <div class="page active" id="page-dashboard">
       <div class="page-header">
-        <div><h1>Dashboard</h1><div class="page-subtitle">papplic · Overview</div></div>
+        <div><h1>Dashboard</h1><div class="page-subtitle">papplic · Your MCPs</div></div>
       </div>
 
-      <div class="stats-grid">
-        <div class="stat-tile"><div class="stat-icon">📦</div><div class="stat-value">9</div><div class="stat-label">Total Items</div></div>
-        <div class="stat-tile"><div class="stat-icon">✅</div><div class="stat-value">6</div><div class="stat-label">Published Versions</div></div>
-        <div class="stat-tile"><div class="stat-icon">👤</div><div class="stat-value">3</div><div class="stat-label">Active Users</div></div>
-        <div class="stat-tile"><div class="stat-icon">⚡</div><div class="stat-value">42</div><div class="stat-label">Events Today</div></div>
-        <div class="stat-tile"><div class="stat-icon">🔔</div><div class="stat-value">5</div><div class="stat-label">Subscriptions</div></div>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px">
-        <div class="card">
-          <div class="card-title">Top Items (this month)</div>
-          <div class="bar-row"><div class="bar-label">code-review-prompt</div><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><div class="bar-count">38</div></div>
-          <div class="bar-row"><div class="bar-label">security-scanner</div><div class="bar-track"><div class="bar-fill" style="width:72%"></div></div><div class="bar-count">27</div></div>
-          <div class="bar-row"><div class="bar-label">api-linter</div><div class="bar-track"><div class="bar-fill" style="width:55%"></div></div><div class="bar-count">21</div></div>
-          <div class="bar-row"><div class="bar-label">test-runner</div><div class="bar-track"><div class="bar-fill" style="width:40%"></div></div><div class="bar-count">15</div></div>
-          <div class="bar-row"><div class="bar-label">docs-generator</div><div class="bar-track"><div class="bar-fill" style="width:21%"></div></div><div class="bar-count">8</div></div>
+      <!-- MCP Overview -->
+      <h3 style="margin-bottom:16px">MCP Overview</h3>
+      <div class="stats-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:32px">
+        <div class="stat-tile" style="cursor:pointer" onclick="filterByScopeAndShow('TENANT')">
+          <div class="stat-icon">🏢</div>
+          <div class="stat-value">4</div>
+          <div class="stat-label">Company MCPs</div>
+          <div style="font-size:11px;color:var(--accent);margin-top:8px">→ View all</div>
         </div>
-        <div class="card">
-          <div class="card-title">Daily Activity (last 14 days)</div>
-          <div class="sparkline-wrap">
-            <svg viewBox="0 0 280 70" width="280" height="70" xmlns="http://www.w3.org/2000/svg">
-              <g id="sparkline-bars"></g>
-            </svg>
-          </div>
-          <div style="font-size:11px;color:var(--text3);margin-top:6px">Events per day</div>
+        <div class="stat-tile" style="cursor:pointer" onclick="filterByScopeAndShow('PROJECT')">
+          <div class="stat-icon">👥</div>
+          <div class="stat-value">3</div>
+          <div class="stat-label">Group MCPs</div>
+          <div style="font-size:11px;color:var(--accent);margin-top:8px">→ View all</div>
+        </div>
+        <div class="stat-tile" style="cursor:pointer" onclick="filterByScopeAndShow('USER')">
+          <div class="stat-icon">👤</div>
+          <div class="stat-value">1</div>
+          <div class="stat-label">My MCPs</div>
+          <div style="font-size:11px;color:var(--accent);margin-top:8px">→ View all</div>
         </div>
       </div>
 
+      <!-- My Groups -->
+      <h3 style="margin-bottom:16px">My Groups</h3>
+      <div class="card" style="margin-bottom:32px;padding:16px">
+        <div style="display:flex;flex-wrap:wrap;gap:8px" id="my-groups-chips">
+          <div class="chip" style="cursor:pointer" onclick="filterByProjectAndShow('demo-shop')">demo-shop<span style="margin-left:6px;font-weight:700">EDITOR</span></div>
+          <div class="chip" style="cursor:pointer" onclick="filterByProjectAndShow('backend-api')">backend-api<span style="margin-left:6px;font-weight:700">VIEWER</span></div>
+        </div>
+      </div>
+
+      <!-- My Recent Activity -->
+      <h3 style="margin-bottom:16px">My Recent Activity</h3>
       <div class="card">
-        <div class="card-title">Recent Events</div>
-        <div style="display:flex;flex-direction:column;gap:8px">
-          <div style="display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)"><span>🔍</span><span style="color:var(--text)">alice</span><span style="color:var(--text3)">searched</span><span style="color:var(--accent)">code-review-prompt</span><span style="margin-left:auto;color:var(--text3);font-size:11px">2 min ago</span></div>
-          <div style="display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)"><span>📥</span><span style="color:var(--text)">bob</span><span style="color:var(--text3)">loaded</span><span style="color:var(--accent)">security-scanner</span><span style="margin-left:auto;color:var(--text3);font-size:11px">8 min ago</span></div>
-          <div style="display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 0;border-bottom:1px solid var(--border)"><span>🔍</span><span style="color:var(--text)">carol</span><span style="color:var(--text3)">searched</span><span style="color:var(--accent)">api-linter</span><span style="margin-left:auto;color:var(--text3);font-size:11px">15 min ago</span></div>
-          <div style="display:flex;align-items:center;gap:10px;font-size:13px;padding:6px 0"><span>📥</span><span style="color:var(--text)">alice</span><span style="color:var(--text3)">loaded</span><span style="color:var(--accent)">test-runner</span><span style="margin-left:auto;color:var(--text3);font-size:11px">31 min ago</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Item</th><th>Event Count</th></tr></thead>
+            <tbody id="activity-tbody">
+              <tr><td class="primary">code-review-prompt</td><td>22</td></tr>
+              <tr><td class="primary">security-scanner</td><td>18</td></tr>
+              <tr><td class="primary">api-linter</td><td>14</td></tr>
+              <tr><td class="primary">test-runner</td><td>9</td></tr>
+              <tr><td class="primary">docs-generator</td><td>7</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="activity-empty" style="display:none;text-align:center;padding:24px;color:var(--text3)">
+          No activity yet. Create or use an MCP to get started.
         </div>
       </div>
     </div>
@@ -409,27 +423,41 @@ input.error,select.error,textarea.error{border-color:var(--red)}
 
       <div class="filter-bar">
         <input type="text" placeholder="Search items…" oninput="filterItems(this.value)">
-        <div class="filter-chips">
-          <div class="chip active" onclick="setTypeFilter('ALL',this)">ALL</div>
-          <div class="chip" onclick="setTypeFilter('TOOL',this)">TOOL</div>
-          <div class="chip" onclick="setTypeFilter('PROMPT',this)">PROMPT</div>
-          <div class="chip" onclick="setTypeFilter('RESOURCE',this)">RESOURCE</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;width:100%">
+          <div style="flex:1;min-width:300px">
+            <div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">Type</div>
+            <div class="filter-chips">
+              <div class="chip active" onclick="setTypeFilter('ALL',this)">ALL</div>
+              <div class="chip" onclick="setTypeFilter('TOOL',this)">TOOL</div>
+              <div class="chip" onclick="setTypeFilter('PROMPT',this)">PROMPT</div>
+              <div class="chip" onclick="setTypeFilter('RESOURCE',this)">RESOURCE</div>
+            </div>
+          </div>
+          <div style="flex:1;min-width:300px">
+            <div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em">Scope</div>
+            <div class="filter-chips">
+              <div class="chip active" onclick="setScopeFilter('ALL',this)">ALL SCOPES</div>
+              <div class="chip" onclick="setScopeFilter('TENANT',this)">COMPANY</div>
+              <div class="chip" onclick="setScopeFilter('PROJECT',this)">GROUPS</div>
+              <div class="chip" onclick="setScopeFilter('USER',this)">USER</div>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Name</th><th>Type</th><th>Enforcement</th><th>Scope</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Name</th><th>Type</th><th>Scope</th><th>Actions</th></tr></thead>
           <tbody id="items-tbody">
-            <tr onclick="showItemDetail('code-review-prompt')"><td class="primary">code-review-prompt</td><td><span class="badge badge-prompt">PROMPT</span></td><td><span class="badge badge-optional">OPTIONAL</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();showPage('items-edit')">Edit</button></td></tr>
-            <tr onclick="showItemDetail('security-scanner')"><td class="primary">security-scanner</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-pflicht">PFLICHT</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();showToast('Editing security-scanner…')">Edit</button></td></tr>
-            <tr onclick="showItemDetail('api-linter')"><td class="primary">api-linter</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-standard">STANDARD</span></td><td>PROJECT · demo-shop</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
-            <tr onclick="showItemDetail('experimental-linter')"><td class="primary">experimental-linter</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-optional">OPTIONAL</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
-            <tr onclick="showItemDetail('docs-generator')"><td class="primary">docs-generator</td><td><span class="badge badge-resource">RESOURCE</span></td><td><span class="badge badge-standard">STANDARD</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
-            <tr onclick="showItemDetail('test-runner')"><td class="primary">test-runner</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-standard">STANDARD</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
-            <tr onclick="showItemDetail('dependency-checker')"><td class="primary">dependency-checker</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-standard">STANDARD</span></td><td>PROJECT · backend-api</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
-            <tr onclick="showItemDetail('performance-profiler')"><td class="primary">performance-profiler</td><td><span class="badge badge-resource">RESOURCE</span></td><td><span class="badge badge-optional">OPTIONAL</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
-            <tr onclick="showItemDetail('changelog-writer')"><td class="primary">changelog-writer</td><td><span class="badge badge-prompt">PROMPT</span></td><td><span class="badge badge-standard">STANDARD</span></td><td>TENANT</td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">Edit</button></td></tr>
+            <tr onclick="showItemDetail('code-review-prompt')" data-scope="TENANT"><td class="primary">code-review-prompt</td><td><span class="badge badge-prompt">PROMPT</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();showPage('items-edit')">View</button></td></tr>
+            <tr onclick="showItemDetail('security-scanner')" data-scope="TENANT"><td class="primary">security-scanner</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation();showToast('Viewing security-scanner…')">View</button></td></tr>
+            <tr onclick="showItemDetail('api-linter')" data-scope="PROJECT"><td class="primary">api-linter</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-project">GROUP · demo-shop</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
+            <tr onclick="showItemDetail('experimental-linter')" data-scope="TENANT"><td class="primary">experimental-linter</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
+            <tr onclick="showItemDetail('docs-generator')" data-scope="TENANT"><td class="primary">docs-generator</td><td><span class="badge badge-resource">RESOURCE</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
+            <tr onclick="showItemDetail('test-runner')" data-scope="TENANT"><td class="primary">test-runner</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
+            <tr onclick="showItemDetail('dependency-checker')" data-scope="PROJECT"><td class="primary">dependency-checker</td><td><span class="badge badge-tool">TOOL</span></td><td><span class="badge badge-project">GROUP · backend-api</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
+            <tr onclick="showItemDetail('performance-profiler')" data-scope="TENANT"><td class="primary">performance-profiler</td><td><span class="badge badge-resource">RESOURCE</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
+            <tr onclick="showItemDetail('changelog-writer')" data-scope="TENANT"><td class="primary">changelog-writer</td><td><span class="badge badge-prompt">PROMPT</span></td><td><span class="badge badge-tenant">COMPANY</span></td><td><button class="btn btn-secondary btn-sm" onclick="event.stopPropagation()">View</button></td></tr>
           </tbody>
         </table>
       </div>
@@ -454,7 +482,7 @@ input.error,select.error,textarea.error{border-color:var(--red)}
       <div class="detail-grid">
         <div>
           <div class="card" style="margin-bottom:16px">
-            <div class="card-title">Metadata</div>
+            <div class="card-title">Info</div>
             <div id="detail-meta"></div>
           </div>
 
@@ -505,14 +533,13 @@ Please review the following code for bugs and security issues.</div></td></tr>
           <div class="sub-panel">
             <div class="card-title">Your Subscription</div>
             <div class="sub-status on" id="sub-status-display">✅ Opted In</div>
-            <p style="font-size:12px;color:var(--text3);margin-bottom:12px">OPTIONAL — not active by default. You have opted in.</p>
+            <p style="font-size:12px;color:var(--text3);margin-bottom:12px" id="sub-hint">You can toggle this item.</p>
             <button class="btn btn-secondary" style="width:100%;justify-content:center" id="sub-toggle-btn" onclick="toggleSubscription()">Opt Out</button>
           </div>
 
           <div class="card" style="margin-top:12px">
             <div class="card-title">Scope</div>
-            <div class="meta-row"><div class="meta-label">Scope type</div><div class="meta-value">TENANT</div></div>
-            <div class="meta-row"><div class="meta-label">Tenant</div><div class="meta-value">papplic</div></div>
+            <div class="meta-row"><div class="meta-label">Scope type</div><div class="meta-value" id="sub-scope-type">COMPANY</div></div>
           </div>
         </div>
       </div>
@@ -539,15 +566,6 @@ Please review the following code for bugs and security issues.</div></td></tr>
         <div class="form-group">
           <label>Description</label>
           <textarea rows="3">AI-powered structured code review prompt with security, performance, and correctness checks.</textarea>
-        </div>
-
-        <div class="form-group">
-          <label>Enforcement *</label>
-          <div class="radio-group">
-            <div class="radio-opt" onclick="selectRadio('enforcement','PFLICHT',this)">PFLICHT<br><small>Always active</small></div>
-            <div class="radio-opt" onclick="selectRadio('enforcement','STANDARD',this)">STANDARD<br><small>Default on</small></div>
-            <div class="radio-opt selected" onclick="selectRadio('enforcement','OPTIONAL',this)">OPTIONAL<br><small>Default off</small></div>
-          </div>
         </div>
 
         <div class="form-actions">
@@ -766,17 +784,8 @@ Please review the following code for bugs and security issues.</div></td></tr>
         <div class="radio-opt" onclick="selectRadio('new-type','RESOURCE',this)">📄 RESOURCE</div>
       </div>
     </div>
-    <div class="form-group">
-      <label>Enforcement *</label>
-      <div class="radio-group">
-        <div class="radio-opt" onclick="selectRadio('new-enf','PFLICHT',this)">🔒 PFLICHT</div>
-        <div class="radio-opt selected" onclick="selectRadio('new-enf','STANDARD',this)">⚡ STANDARD</div>
-        <div class="radio-opt" onclick="selectRadio('new-enf','OPTIONAL',this)">✦ OPTIONAL</div>
-      </div>
-    </div>
-    <div class="form-group">
-      <label>Scope Type *</label>
-      <select><option>TENANT</option><option>PROJECT</option><option>USER</option></select>
+    <div class="alert alert-info" style="margin-bottom:14px">
+      <span>ℹ️</span> <span>This MCP will be created in your personal <strong>User</strong> scope.</span>
     </div>
     <div class="form-actions">
       <button class="btn btn-primary" onclick="createItem()">Create Item</button>
@@ -835,15 +844,15 @@ let subOptedIn = true;
 let currentItem = null;
 
 const ITEMS = [
-  {name:'code-review-prompt',type:'PROMPT',enforcement:'OPTIONAL',scope:'TENANT'},
-  {name:'security-scanner',type:'TOOL',enforcement:'PFLICHT',scope:'TENANT'},
-  {name:'api-linter',type:'TOOL',enforcement:'STANDARD',scope:'PROJECT · demo-shop'},
-  {name:'experimental-linter',type:'TOOL',enforcement:'OPTIONAL',scope:'TENANT'},
-  {name:'docs-generator',type:'RESOURCE',enforcement:'STANDARD',scope:'TENANT'},
-  {name:'test-runner',type:'TOOL',enforcement:'STANDARD',scope:'TENANT'},
-  {name:'dependency-checker',type:'TOOL',enforcement:'STANDARD',scope:'PROJECT · backend-api'},
-  {name:'performance-profiler',type:'RESOURCE',enforcement:'OPTIONAL',scope:'TENANT'},
-  {name:'changelog-writer',type:'PROMPT',enforcement:'STANDARD',scope:'TENANT'},
+  {name:'code-review-prompt',type:'PROMPT',scopeType:'TENANT',scope:'COMPANY'},
+  {name:'security-scanner',type:'TOOL',scopeType:'TENANT',scope:'COMPANY'},
+  {name:'api-linter',type:'TOOL',scopeType:'PROJECT',scope:'GROUP · demo-shop'},
+  {name:'experimental-linter',type:'TOOL',scopeType:'TENANT',scope:'COMPANY'},
+  {name:'docs-generator',type:'RESOURCE',scopeType:'TENANT',scope:'COMPANY'},
+  {name:'test-runner',type:'TOOL',scopeType:'TENANT',scope:'COMPANY'},
+  {name:'dependency-checker',type:'TOOL',scopeType:'PROJECT',scope:'GROUP · backend-api'},
+  {name:'performance-profiler',type:'RESOURCE',scopeType:'TENANT',scope:'COMPANY'},
+  {name:'changelog-writer',type:'PROMPT',scopeType:'TENANT',scope:'COMPANY'},
 ];
 
 // ── Navigation ──
@@ -891,28 +900,19 @@ function showItemDetail(name) {
 
   const badges = document.getElementById('detail-badges');
   badges.innerHTML = `<span class="badge badge-${currentItem.type.toLowerCase()}">${currentItem.type}</span>
-    <span class="badge badge-${currentItem.enforcement.toLowerCase()}">${currentItem.enforcement}</span>`;
+    <span class="badge badge-${currentItem.scopeType.toLowerCase()}">${currentItem.scopeType}</span>`;
 
   const meta = document.getElementById('detail-meta');
   meta.innerHTML = `
     <div class="meta-row"><div class="meta-label">Name</div><div class="meta-value">${currentItem.name}</div></div>
     <div class="meta-row"><div class="meta-label">Type</div><div class="meta-value">${currentItem.type}</div></div>
-    <div class="meta-row"><div class="meta-label">Enforcement</div><div class="meta-value">${currentItem.enforcement}</div></div>
     <div class="meta-row"><div class="meta-label">Scope</div><div class="meta-value">${currentItem.scope}</div></div>
   `;
 
-  // Subscription panel
-  const isPflicht = currentItem.enforcement === 'PFLICHT';
-  const statusEl = document.getElementById('sub-status-display');
-  const toggleBtn = document.getElementById('sub-toggle-btn');
-  if (isPflicht) {
-    statusEl.className = 'sub-status locked';
-    statusEl.textContent = '🔒 Mandatory — always active';
-    toggleBtn.style.display = 'none';
-  } else {
-    updateSubDisplay();
-    toggleBtn.style.display = '';
-  }
+  // Update subscription panel
+  updateSubDisplay();
+  document.getElementById('sub-toggle-btn').style.display = '';
+  document.getElementById('sub-scope-type').textContent = currentItem.scope;
 
   showPage('item-detail');
 }
@@ -920,14 +920,17 @@ function showItemDetail(name) {
 function updateSubDisplay() {
   const statusEl = document.getElementById('sub-status-display');
   const toggleBtn = document.getElementById('sub-toggle-btn');
+  const hintEl = document.getElementById('sub-hint');
   if (subOptedIn) {
     statusEl.className = 'sub-status on';
     statusEl.textContent = '✅ Opted In';
     toggleBtn.textContent = 'Opt Out';
+    hintEl.textContent = 'You have opted in to this MCP.';
   } else {
     statusEl.className = 'sub-status off';
     statusEl.textContent = '○ Opted Out';
     toggleBtn.textContent = 'Opt In';
+    hintEl.textContent = 'You have opted out of this MCP.';
   }
 }
 
@@ -959,20 +962,65 @@ function deleteItem() {
 function filterItems(q) {
   const rows = document.querySelectorAll('#items-tbody tr');
   rows.forEach(r => {
-    r.style.display = r.textContent.toLowerCase().includes(q.toLowerCase()) ? '' : 'none';
+    const matchesSearch = r.textContent.toLowerCase().includes(q.toLowerCase());
+    let typeMatch = true;
+    let scopeMatch = true;
+    if (activeTypeFilter !== 'ALL') { typeMatch = r.textContent.includes(activeTypeFilter); }
+    if (activeScopeFilter !== 'ALL') { scopeMatch = r.getAttribute('data-scope') === activeScopeFilter; }
+    r.style.display = (matchesSearch && typeMatch && scopeMatch) ? '' : 'none';
   });
 }
 
 let activeTypeFilter = 'ALL';
+let activeScopeFilter = 'ALL';
+
 function setTypeFilter(type, chip) {
   activeTypeFilter = type;
-  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  const chips = chip.parentElement.querySelectorAll('.chip');
+  chips.forEach(c => c.classList.remove('active'));
   chip.classList.add('active');
+  applyFilters();
+}
+
+function setScopeFilter(scope, chip) {
+  activeScopeFilter = scope;
+  const chips = chip.parentElement.querySelectorAll('.chip');
+  chips.forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  applyFilters();
+}
+
+function applyFilters() {
   const rows = document.querySelectorAll('#items-tbody tr');
   rows.forEach(r => {
-    if (type === 'ALL') { r.style.display = ''; return; }
-    r.style.display = r.textContent.includes(type) ? '' : 'none';
+    let typeMatch = true;
+    let scopeMatch = true;
+    if (activeTypeFilter !== 'ALL') { typeMatch = r.textContent.includes(activeTypeFilter); }
+    if (activeScopeFilter !== 'ALL') { scopeMatch = r.getAttribute('data-scope') === activeScopeFilter; }
+    r.style.display = (typeMatch && scopeMatch) ? '' : 'none';
   });
+}
+
+function filterByScopeAndShow(scopeType) {
+  showPage('items');
+  activeScopeFilter = scopeType;
+  const scopeChips = document.querySelectorAll('.filter-chips')[1]?.querySelectorAll('.chip');
+  if (scopeChips) {
+    scopeChips.forEach(c => {
+      c.classList.remove('active');
+      if ((scopeType === 'TENANT' && c.textContent.includes('COMPANY')) ||
+          (scopeType === 'PROJECT' && c.textContent.includes('GROUPS')) ||
+          (scopeType === 'USER' && c.textContent.includes('USER'))) {
+        c.classList.add('active');
+      }
+    });
+  }
+  applyFilters();
+}
+
+function filterByProjectAndShow(projectSlug) {
+  showPage('items');
+  showToast('Filtering for project: ' + projectSlug);
 }
 
 // ── Tabs ──
