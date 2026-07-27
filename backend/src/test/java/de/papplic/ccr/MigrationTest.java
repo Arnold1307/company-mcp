@@ -3,6 +3,7 @@ package de.papplic.ccr;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -15,6 +16,18 @@ class MigrationTest extends BaseIntegrationTest {
 
     @Autowired
     DataSource dataSource;
+
+    @Autowired
+    JdbcTemplate jdbcTemplate;
+
+    @Test
+    void v9RemovesEnforcementColumn() {
+        // The column must not exist after migration
+        var result = jdbcTemplate.queryForList(
+            "SELECT column_name FROM information_schema.columns " +
+            "WHERE table_name = 'tpr_item' AND column_name = 'enforcement'");
+        assertThat(result).isEmpty();
+    }
 
     @Test
     void migrationsShouldRunAndSeedDataShouldExist() throws Exception {
