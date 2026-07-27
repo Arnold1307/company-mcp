@@ -42,6 +42,8 @@ public class RBACAuthorizer {
      * create items scoped to project B.
      */
     public void requireEditor(UUID projectId, TprPrincipal principal) {
+        // Tenant-level ADMIN has authority over all project items
+        if (hasAnyRole(principal, "ROLE_ADMIN")) return;
         Role role = principal.projectRoles().get(projectId);
         if (role == null || (role != Role.EDITOR && role != Role.ADMIN)) {
             throw new ForbiddenException(

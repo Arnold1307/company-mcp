@@ -33,8 +33,9 @@ public final class TestSeeds {
     public static final UUID ITEM_EXPERIMENTAL_LINTER_PROJECT = UUID.fromString("f6f6f6f6-0000-4000-8000-000000000009");
 
     // Versions
-    public static final UUID VERSION_COMPANY_STYLE_GUIDE = UUID.fromString("17171717-0000-4000-8000-000000000001");
-    public static final UUID VERSION_SECURITY_SCANNER    = UUID.fromString("17171717-0000-4000-8000-000000000002");
+    public static final UUID VERSION_COMPANY_STYLE_GUIDE      = UUID.fromString("17171717-0000-4000-8000-000000000001");
+    public static final UUID VERSION_SECURITY_SCANNER         = UUID.fromString("17171717-0000-4000-8000-000000000002");
+    public static final UUID VERSION_CODE_FORMATTER_PROJECT   = UUID.fromString("17171717-0000-4000-8000-000000000006");
 
     private TestSeeds() {}
 }
