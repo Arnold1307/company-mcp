@@ -1,7 +1,8 @@
 # Frontend: build the Nx/Angular admin app, serve the static bundle with nginx.
 
 # Stage 1: Build
-FROM node:20.17.0-alpine AS builder
+# Angular 22 requires Node ^22.22.3 || ^24.15.0 || >=26. Node 24 is the current LTS line.
+FROM node:24-alpine AS builder
 WORKDIR /build
 
 # Install dependencies first so this layer is cached across source-only changes.
