@@ -4,7 +4,7 @@
     "rootDir": ".",
     "sourceMap": true,
     "declaration": false,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
     "importHelpers": true,
@@ -13,12 +13,11 @@
     "lib": ["es2020", "dom"],
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
-    "baseUrl": ".",
     "paths": {
-      "@tpr/shared/api": ["libs/shared/api/src/index.ts"],
-      "@tpr/shared/auth": ["libs/shared/auth/src/index.ts"],
-      "@tpr/shared/types": ["libs/shared/types/src/index.ts"],
-      "@tpr/shared/ui": ["libs/shared/ui/src/index.ts"]
+      "@tpr/shared/api": ["./libs/shared/api/src/index.ts"],
+      "@tpr/shared/auth": ["./libs/shared/auth/src/index.ts"],
+      "@tpr/shared/types": ["./libs/shared/types/src/index.ts"],
+      "@tpr/shared/ui": ["./libs/shared/ui/src/index.ts"]
     }
   },
   "exclude": ["node_modules", "tmp"]
