@@ -85,7 +85,7 @@ public class ResourceSkillAdapter {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error in resources/read for '" + name + "': " + e.getMessage(), e);
+            throw McpErrors.internal("resources/read", e);
         }
     }
 

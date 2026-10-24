@@ -70,12 +70,14 @@ public class VersionService {
         if (version.getLifecycle() != Lifecycle.DRAFT) {
             throw new IllegalStateException("Only DRAFT versions can be published");
         }
-        // Auto-deprecate the previous PUBLISHED version in the same channel
+        // Auto-deprecate the previous PUBLISHED version in the same channel. Flush it before the
+        // new version becomes PUBLISHED: the V10 partial unique index rejects two PUBLISHED rows,
+        // and Hibernate does not guarantee the order of the two UPDATEs otherwise.
         versionRepo.findFirstByItemIdAndChannelAndLifecycleOrderByCreatedAtDesc(
                 version.getItemId(), version.getChannel(), Lifecycle.PUBLISHED)
                 .ifPresent(prev -> {
                     prev.setLifecycle(Lifecycle.DEPRECATED);
-                    versionRepo.save(prev);
+                    versionRepo.saveAndFlush(prev);
                 });
         version.setLifecycle(Lifecycle.PUBLISHED);
         TprItemVersion saved = versionRepo.save(version);
