@@ -1,15 +1,18 @@
 package de.papplic.ccr;
 
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+// Boot 4 no longer creates a WebTestClient bean implicitly; this opts every integration test in.
+@AutoConfigureWebTestClient
 @ActiveProfiles("test")
 public abstract class BaseIntegrationTest {
 
@@ -17,8 +20,8 @@ public abstract class BaseIntegrationTest {
     // extension pre-installed, so V7 can CREATE EXTENSION vector and the
     // semantic-search tests exercise the real vector code path instead of
     // silently falling back to full-text search.
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("pgvector/pgvector:pg16")
+    static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer(DockerImageName.parse("pgvector/pgvector:pg16")
                     .asCompatibleSubstituteFor("postgres"))
                     .withDatabaseName("tpr")
                     .withUsername("tpr")
