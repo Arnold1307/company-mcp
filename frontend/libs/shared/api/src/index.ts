@@ -4,3 +4,6 @@ export * from './lib/api-error';
 export * from './lib/services/item.service';
 export * from './lib/services/version.service';
 export * from './lib/services/subscription.service';
+export * from './lib/services/token.service';
+export * from './lib/services/project.service';
+export * from './lib/services/search.service';

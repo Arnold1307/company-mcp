@@ -1,17 +1,18 @@
 package de.papplic.ccr.catalog;
 
+import de.papplic.ccr.iam.ScopeType;
 import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.resolution.ResolutionCache;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 /**
  * Unit tests for the tenant-ownership (IDOR) checks in {@link ItemService}.
@@ -55,5 +56,28 @@ class ItemServiceTest {
         assertThatThrownBy(() -> service.findById(callerTenant, itemId))
                 .isInstanceOf(ForbiddenException.class)
                 .hasMessageContaining(itemId.toString());
+    }
+
+    @Test
+    void findByFilters_delegatesToRepository() {
+        UUID tenantId = UUID.randomUUID();
+        TprItem item = new TprItem();
+        when(itemRepo.findByFilters(tenantId, ItemType.TOOL, ScopeType.TENANT, tenantId))
+                .thenReturn(List.of(item));
+
+        List<TprItem> result = service.findByFilters(tenantId, ItemType.TOOL, ScopeType.TENANT, tenantId);
+
+        assertThat(result).containsExactly(item);
+        verify(tenantContext).activate(tenantId);
+    }
+
+    @Test
+    void update_rejectsBlankDisplayName() {
+        UUID tenantId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> service.update(tenantId, itemId, "  ", "desc"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("displayName");
     }
 }

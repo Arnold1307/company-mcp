@@ -60,12 +60,15 @@ public class VersionController {
     public Mono<Map<String, Object>> create(@PathVariable UUID itemId,
                                              @Valid @RequestBody CreateVersionRequest request,
                                              @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> toMap(versionService.create(
-                p.tenantId(), itemId,
-                request.getVersionNumber(),
-                ContentType.valueOf(request.getContentType()),
-                request.getContent()
-        ))).subscribeOn(virtualScheduler);
+        return Mono.fromCallable(() -> {
+            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+            return toMap(versionService.create(
+                    p.tenantId(), itemId,
+                    request.getVersionNumber(),
+                    ContentType.valueOf(request.getContentType()),
+                    request.getContent()
+            ));
+        }).subscribeOn(virtualScheduler);
     }
 
     @Operation(summary = "Publish a version (DRAFT → PUBLISHED)", responses = @ApiResponse(responseCode = "200"))

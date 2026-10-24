@@ -1,0 +1,187 @@
+<header class="tokens-page__head">
+  <div>
+    <h1 class="tokens-page__title">Personal Access Tokens</h1>
+    <p class="tokens-page__sub">
+      Personal access tokens grant MCP clients (Claude Desktop, Cursor, CLI) access to the TPR catalog on your behalf.
+    </p>
+  </div>
+  @if (!showCreateForm()) {
+    <button
+      type="button"
+      class="tpr-btn tpr-btn--primary"
+      (click)="openCreateForm()"
+    >
+      Generate New Token
+    </button>
+  }
+</header>
+
+<!-- Newly created token banner (shown only once) -->
+@if (newlyCreatedToken(); as created) {
+  <section class="token-alert" role="alert" aria-label="Newly generated token">
+    <div class="token-alert__header">
+      <h2 class="token-alert__title">Token Generated Successfully</h2>
+      <button
+        type="button"
+        class="tpr-btn tpr-btn--ghost token-alert__dismiss"
+        (click)="dismissNewToken()"
+      >
+        Dismiss
+      </button>
+    </div>
+    <p class="token-alert__warning">
+      Make sure to copy your Personal Access Token now. You will not be able to see it again!
+    </p>
+    <div class="token-alert__box">
+      <code class="token-alert__secret" data-testid="new-token-value">{{ created.token }}</code>
+      <button
+        type="button"
+        class="tpr-btn tpr-btn--primary"
+        (click)="copyToken(created.token)"
+        data-testid="copy-token-btn"
+      >
+        {{ copied() ? 'Copied!' : 'Copy Token' }}
+      </button>
+    </div>
+  </section>
+}
+
+<!-- Inline Create Form -->
+@if (showCreateForm()) {
+  <section class="token-create-card" aria-label="Generate token form">
+    <h2 class="token-create-card__title">Generate New Token</h2>
+    <form (ngSubmit)="submitCreate()">
+      <div class="form-group">
+        <label for="tokenName" class="form-label">Token Name</label>
+        <input
+          id="tokenName"
+          name="tokenName"
+          type="text"
+          class="form-control"
+          placeholder="e.g. Work Laptop Claude"
+          [value]="tokenName()"
+          (input)="tokenName.set($any($event.target).value)"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="expirationDays" class="form-label">Expiration</label>
+        <select
+          id="expirationDays"
+          name="expirationDays"
+          class="form-control"
+          [value]="expirationDays()"
+          (change)="expirationDays.set($any($event.target).value === 'null' ? null : +$any($event.target).value)"
+        >
+          <option [value]="30">30 days</option>
+          <option [value]="90">90 days</option>
+          <option [value]="365">1 year</option>
+          <option [value]="'null'">No expiration</option>
+        </select>
+      </div>
+
+      @if (createError()) {
+        <p class="form-error" role="alert">{{ createError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button
+          type="submit"
+          class="tpr-btn tpr-btn--primary"
+          [disabled]="creating() || !tokenName().trim()"
+          data-testid="submit-token-btn"
+        >
+          {{ creating() ? 'Generating…' : 'Generate Token' }}
+        </button>
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--ghost"
+          (click)="cancelCreate()"
+          [disabled]="creating()"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  </section>
+}
+
+<!-- Loading State -->
+@if (loading()) {
+  <div class="tpr-state" aria-busy="true">
+    <span class="tpr-spinner" aria-hidden="true"></span>
+    <p>Loading tokens…</p>
+  </div>
+}
+
+<!-- Error State -->
+@if (!loading() && error()) {
+  <div class="tpr-state tpr-state--error" role="alert">
+    <p>{{ error() }}</p>
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="loadTokens()">
+      Try again
+    </button>
+  </div>
+}
+
+<!-- Populated Tokens Table -->
+@if (!loading() && !error()) {
+  @if (tokens().length === 0) {
+    <div class="tokens-page__empty" data-testid="tokens-empty">
+      <p class="tokens-page__empty-title">No personal access tokens yet</p>
+      <p class="tokens-page__empty-text">
+        Generate a token to connect local MCP clients (Claude Desktop, Cursor) to this registry.
+      </p>
+    </div>
+  } @else {
+    <div class="table-container">
+      <table class="tokens-table" aria-label="Personal access tokens list">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Prefix</th>
+            <th>Created</th>
+            <th>Expires</th>
+            <th>Last Used</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (tok of tokens(); track tok.id) {
+            <tr>
+              <td class="font-medium">{{ tok.name }}</td>
+              <td><code>{{ tok.tokenPrefix }}…</code></td>
+              <td>{{ tok.createdAt | date: 'mediumDate' }}</td>
+              <td>
+                @if (tok.expiresAt) {
+                  {{ tok.expiresAt | date: 'mediumDate' }}
+                } @else {
+                  <span class="text-muted">Never</span>
+                }
+              </td>
+              <td>
+                @if (tok.lastUsedAt) {
+                  {{ tok.lastUsedAt | date: 'mediumDate' }}
+                } @else {
+                  <span class="text-muted">Never</span>
+                }
+              </td>
+              <td class="text-right">
+                <button
+                  type="button"
+                  class="tpr-btn tpr-btn--danger-ghost btn-sm"
+                  (click)="revoke(tok)"
+                  [disabled]="revokingId() === tok.id"
+                  [attr.aria-label]="'Revoke token ' + tok.name"
+                >
+                  {{ revokingId() === tok.id ? 'Revoking…' : 'Revoke' }}
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+}
