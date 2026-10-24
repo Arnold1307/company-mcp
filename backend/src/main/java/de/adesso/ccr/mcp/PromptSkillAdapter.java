@@ -74,7 +74,7 @@ public class PromptSkillAdapter {
         } catch (java.util.NoSuchElementException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error in load_prompt MCP prompt: " + e.getMessage(), e);
+            throw McpErrors.internal("load_prompt", e);
         }
     }
 

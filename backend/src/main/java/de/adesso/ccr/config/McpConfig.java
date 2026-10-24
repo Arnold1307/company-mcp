@@ -42,10 +42,10 @@ public class McpConfig {
                 .disallowDelete(properties.isDisallowDelete())
                 .contextExtractor(serverRequest -> {
                     Map<String, Object> ctx = new HashMap<>();
+                    // Leave the key out when there is no header. McpTransportContext rejects null
+                    // values (NPE on the request path), and readers use ctx.get(), which yields null.
                     String authHeader = serverRequest.headers().firstHeader("Authorization");
-                    if (authHeader == null || authHeader.isEmpty()) {
-                        ctx.put("authorization", null);
-                    } else {
+                    if (authHeader != null && !authHeader.isEmpty()) {
                         ctx.put("authorization", authHeader);
                     }
 

@@ -20,12 +20,16 @@ import java.util.UUID;
  * The embedding provider is fully configuration driven:
  *
  * <pre>
- * search.embedding.url         (default https://api.anthropic.com/v1/embeddings)
+ * search.embedding.url         (default empty -- set it to your provider's embeddings endpoint)
  * search.embedding.model       (default voyage-3-lite)
  * search.embedding.dimensions  (default 1536 -- must match the vector(N) column in V7)
  * search.embedding.auth-style  (default x-api-key; alternative: bearer)
- * anthropic.api-key            (default empty)
+ * search.embedding.api-key     (default empty -- embeddings are off without it)
  * </pre>
+ *
+ * <p>The Anthropic API key ({@code anthropic.api-key}) is deliberately <em>not</em> used here.
+ * Embeddings need their own credential for their own provider, so a key for one service is
+ * never sent to another.
  *
  * <p><b>Known limitation:</b> the default URL is the one named in the task brief,
  * but Anthropic does not currently expose a {@code /v1/embeddings} endpoint --
@@ -58,8 +62,8 @@ public class EmbeddingService {
 
     public EmbeddingService(EntityManager entityManager,
                             VectorSupport vectorSupport,
-                            @Value("${anthropic.api-key:}") String apiKey,
-                            @Value("${search.embedding.url:https://api.anthropic.com/v1/embeddings}") String url,
+                            @Value("${search.embedding.api-key:}") String apiKey,
+                            @Value("${search.embedding.url:}") String url,
                             @Value("${search.embedding.model:voyage-3-lite}") String model,
                             @Value("${search.embedding.dimensions:1536}") int dimensions,
                             @Value("${search.embedding.auth-style:x-api-key}") String authStyle) {
@@ -76,9 +80,12 @@ public class EmbeddingService {
         this.restClient = RestClient.create();
     }
 
-    /** @return {@code true} when an API key is configured; embedding calls are skipped otherwise. */
+    /**
+     * @return {@code true} when both an API key and an endpoint URL are configured. Otherwise
+     *         embedding calls are skipped and search uses full-text only.
+     */
     public boolean isConfigured() {
-        return !apiKey.isEmpty();
+        return !apiKey.isEmpty() && url != null && !url.isBlank();
     }
 
     public int dimensions() {
