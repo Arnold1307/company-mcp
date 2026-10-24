@@ -70,15 +70,18 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'tokens',
+        loadComponent: () =>
+          import('./pages/tokens/tokens.component').then(
+            (m) => m.TokensComponent,
+          ),
+      },
+      {
         path: 'projects',
         loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
+          import('./pages/projects/projects.component').then(
+            (m) => m.ProjectsComponent,
           ),
-        data: {
-          title: 'Projects',
-          message: 'Project administration arrives in a later Stage 2 task.',
-        },
       },
       {
         path: 'settings',

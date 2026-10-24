@@ -1,0 +1,130 @@
+<header class="projects-page__head">
+  <div>
+    <h1 class="projects-page__title">Projects</h1>
+    <p class="projects-page__sub">
+      Workspaces and team projects registered under this tenant. Items scoped to a project are resolved dynamically for participating members.
+    </p>
+  </div>
+  <button
+    type="button"
+    class="tpr-btn tpr-btn--ghost"
+    (click)="loadProjects()"
+    [disabled]="loading()"
+  >
+    Refresh
+  </button>
+</header>
+
+<!-- MCP Config Modal/Drawer -->
+@if (selectedProjectForSnippet(); as selectedProj) {
+  <div
+    class="modal-backdrop"
+    tabindex="0"
+    role="button"
+    aria-label="Close dialog overlay"
+    (click)="closeMcpSnippet()"
+    (keydown.escape)="closeMcpSnippet()"
+  >
+    <div
+      class="modal-dialog"
+      tabindex="-1"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      (click)="$event.stopPropagation()"
+      (keydown)="$event.stopPropagation()"
+    >
+      <div class="modal-header">
+        <h2 id="modal-title" class="modal-title">MCP Client Configuration: {{ selectedProj.name }}</h2>
+        <button type="button" class="tpr-btn tpr-btn--ghost btn-close" (click)="closeMcpSnippet()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Add this block to your <code>claude_desktop_config.json</code> or Cursor MCP settings to connect your assistant directly to this project's scoped tools.
+        </p>
+        <pre class="snippet-code"><code>{{ getSnippet(selectedProj) }}</code></pre>
+      </div>
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--primary"
+          (click)="copySnippet(selectedProj)"
+          data-testid="copy-snippet-btn"
+        >
+          {{ snippetCopied() ? 'Copied!' : 'Copy Configuration' }}
+        </button>
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="closeMcpSnippet()">
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Loading State -->
+@if (loading()) {
+  <div class="tpr-state" aria-busy="true">
+    <span class="tpr-spinner" aria-hidden="true"></span>
+    <p>Loading projects…</p>
+  </div>
+}
+
+<!-- Error State -->
+@if (!loading() && error()) {
+  <div class="tpr-state tpr-state--error" role="alert">
+    <p>{{ error() }}</p>
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="loadProjects()">
+      Try again
+    </button>
+  </div>
+}
+
+<!-- Populated Projects Grid -->
+@if (!loading() && !error()) {
+  @if (projects().length === 0) {
+    <div class="projects-page__empty" data-testid="projects-empty">
+      <p class="projects-page__empty-title">No projects found</p>
+      <p class="projects-page__empty-text">
+        Your user account has no assigned projects in this tenant.
+      </p>
+    </div>
+  } @else {
+    <div class="projects-grid">
+      @for (proj of projects(); track proj.id) {
+        <article class="project-card">
+          <div class="project-card__head">
+            <div>
+              <h2 class="project-card__title">{{ proj.name }}</h2>
+              <code class="project-card__slug">{{ proj.slug }}</code>
+            </div>
+            @if (getUserRoleForProject(proj.id); as role) {
+              <span class="role-badge" [attr.data-role]="role">{{ role }}</span>
+            }
+          </div>
+
+          <p class="project-card__desc">
+            Project-scoped tools and skills can be authored and discovered by project team members.
+          </p>
+
+          <div class="project-card__actions">
+            <a
+              class="tpr-btn tpr-btn--ghost btn-sm"
+              [routerLink]="['/admin/items']"
+              [queryParams]="{ scope: 'PROJECT', projectSlug: proj.slug }"
+            >
+              Browse Items
+            </a>
+            <button
+              type="button"
+              class="tpr-btn tpr-btn--primary-ghost btn-sm"
+              (click)="openMcpSnippet(proj)"
+              data-testid="mcp-config-btn"
+            >
+              MCP Config
+            </button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+}

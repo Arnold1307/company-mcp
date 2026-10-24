@@ -51,18 +51,35 @@ public class TprResolver {
         Map<String, List<TprItem>> byName = candidates.stream()
                 .collect(Collectors.groupingBy(TprItem::getName));
 
-        List<ResolvedItem> result = new ArrayList<>();
+        List<TprItem> winners = new ArrayList<>();
         for (var entry : byName.entrySet()) {
             TprItem winner = entry.getValue().stream()
                     .max(Comparator.comparingInt(i -> scopePrecedence(i.getScopeType())))
                     .orElse(null);
-            if (winner == null) continue;
+            if (winner != null) {
+                winners.add(winner);
+            }
+        }
 
-            var version = versionRepo.findFirstByItemIdAndChannelAndLifecycleOrderByCreatedAtDesc(
-                    winner.getId(), Channel.STABLE, Lifecycle.PUBLISHED);
-            if (version.isEmpty()) continue;
+        if (winners.isEmpty()) {
+            return List.of();
+        }
 
-            TprItemVersion v = version.get();
+        List<UUID> winnerItemIds = winners.stream().map(TprItem::getId).toList();
+        List<TprItemVersion> versions = versionRepo.findByItemIdInAndChannelAndLifecycle(
+                winnerItemIds, Channel.STABLE, Lifecycle.PUBLISHED);
+
+        Map<UUID, TprItemVersion> versionByItemId = versions.stream()
+                .collect(Collectors.toMap(
+                        TprItemVersion::getItemId,
+                        v -> v,
+                        (v1, v2) -> v1.getCreatedAt().isAfter(v2.getCreatedAt()) ? v1 : v2));
+
+        List<ResolvedItem> result = new ArrayList<>();
+        for (TprItem winner : winners) {
+            TprItemVersion v = versionByItemId.get(winner.getId());
+            if (v == null) continue;
+
             result.add(new ResolvedItem(
                     winner.getId(), winner.getName(), winner.getDisplayName(),
                     winner.getType(), winner.getScopeType(),

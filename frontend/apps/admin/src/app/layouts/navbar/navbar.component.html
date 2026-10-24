@@ -28,6 +28,28 @@
       (input)="onSearch($any($event.target).value)"
       autocomplete="off"
     />
+
+    @if (searchHits().length > 0) {
+      <div class="navbar__search-results" role="listbox">
+        @for (hit of searchHits(); track hit.itemId) {
+          <button
+            type="button"
+            class="navbar__search-item"
+            role="option"
+            [attr.aria-selected]="false"
+            (click)="selectHit(hit)"
+          >
+            <div class="navbar__search-title-row">
+              <span class="navbar__search-name">{{ hit.itemName }}</span>
+              <span class="navbar__search-badge">Skill</span>
+            </div>
+            @if (hit.snippet) {
+              <span class="navbar__search-snippet">{{ hit.snippet }}</span>
+            }
+          </button>
+        }
+      </div>
+    }
   </div>
 
   <div class="navbar__right">

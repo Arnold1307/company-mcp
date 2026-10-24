@@ -2,6 +2,8 @@ import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '@tpr/shared/auth';
+import { SearchService } from '@tpr/shared/api';
+import { SearchHit } from '@tpr/shared/types';
 import { ThemeService } from '../../services/theme.service';
 
 /**
@@ -11,8 +13,7 @@ import { ThemeService } from '../../services/theme.service';
  *  - **Branding** — the "TPR Platform" wordmark / logo.
  *  - **Sidebar toggle** — a hamburger button (visible on mobile) that asks the
  *    parent layout to open/close the off-canvas sidebar via {@link toggleSidebar}.
- *  - **Search** — a placeholder search box. The real search experience is wired
- *    up in Task 8; for now it emits its query so a future host can consume it.
+ *  - **Hybrid Search** — queries `/api/v1/search` and renders instant suggestions.
  *  - **Dark-mode toggle** — flips {@link ThemeService} between light and dark.
  *  - **User menu** — a small dropdown with the current session and a sign-out
  *    action that clears the token and returns to `/login`.
@@ -28,6 +29,7 @@ export class NavbarComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly theme = inject(ThemeService);
+  private readonly searchService = inject(SearchService, { optional: true });
 
   /** Emitted when the hamburger button is pressed (mobile sidebar toggle). */
   @Output() readonly toggleSidebar = new EventEmitter<void>();
@@ -36,6 +38,9 @@ export class NavbarComponent {
 
   readonly query = signal('');
   readonly userMenuOpen = signal(false);
+
+  readonly searchHits = signal<SearchHit[]>([]);
+  readonly searching = signal(false);
 
   /** Effective dark state, used to render the correct toggle icon/label. */
   get isDark(): boolean {
@@ -48,7 +53,35 @@ export class NavbarComponent {
 
   onSearch(value: string): void {
     this.query.set(value);
-    this.searchChange.emit(value.trim());
+    const trimmed = value.trim();
+    this.searchChange.emit(trimmed);
+
+    if (trimmed.length < 2 || !this.searchService) {
+      this.searchHits.set([]);
+      return;
+    }
+
+    this.searching.set(true);
+    this.searchService.search(trimmed, undefined, 5).subscribe({
+      next: (hits) => {
+        this.searchHits.set(hits);
+        this.searching.set(false);
+      },
+      error: () => {
+        this.searchHits.set([]);
+        this.searching.set(false);
+      },
+    });
+  }
+
+  selectHit(hit: SearchHit): void {
+    this.query.set('');
+    this.searchHits.set([]);
+    this.router.navigate(['/admin/items', hit.itemId]);
+  }
+
+  closeSearchResults(): void {
+    this.searchHits.set([]);
   }
 
   toggleTheme(): void {

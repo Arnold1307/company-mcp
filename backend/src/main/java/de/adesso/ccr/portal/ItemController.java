@@ -40,30 +40,37 @@ public class ItemController {
                                                  @RequestParam(required = false) String scope,
                                                  @RequestParam(required = false) String projectSlug) {
         return Mono.fromCallable(() -> {
-            List<TprItem> items = itemService.findAll(p.tenantId());
-            if (type != null) items = items.stream()
-                    .filter(i -> i.getType().name().equals(type)).toList();
-            if (scope != null) {
+            ItemType itemType = null;
+            if (type != null && !type.isBlank()) {
                 try {
-                    ScopeType scopeType = ScopeType.valueOf(scope);
-                    items = items.stream()
-                            .filter(i -> i.getScopeType() == scopeType).toList();
+                    itemType = ItemType.valueOf(type);
+                } catch (IllegalArgumentException e) {
+                    throw new IllegalArgumentException(
+                            "Invalid type value: " + type + ". Valid values: TOOL, PROMPT, RESOURCE");
+                }
+            }
+
+            ScopeType scopeType = null;
+            if (scope != null && !scope.isBlank()) {
+                try {
+                    scopeType = ScopeType.valueOf(scope);
                 } catch (IllegalArgumentException e) {
                     throw new IllegalArgumentException(
                             "Invalid scope value: " + scope + ". Valid values: TENANT, PROJECT, USER");
                 }
             }
-            if (projectSlug != null) {
-                UUID projectId = transactionTemplate.execute(status -> {
+
+            UUID scopeId = null;
+            if (projectSlug != null && !projectSlug.isBlank()) {
+                scopeId = transactionTemplate.execute(status -> {
                     tenantContext.activate(p.tenantId());
                     return projectRepository.findByTenantIdAndSlug(p.tenantId(), projectSlug)
                             .map(Project::getId)
                             .orElseThrow(() -> new NoSuchElementException("Project not found: " + projectSlug));
                 });
-                UUID finalProjectId = projectId;
-                items = items.stream()
-                        .filter(i -> finalProjectId.equals(i.getScopeId())).toList();
             }
+
+            List<TprItem> items = itemService.findByFilters(p.tenantId(), itemType, scopeType, scopeId);
             return items.stream().map(this::toMap).toList();
         }).subscribeOn(virtualScheduler);
     }

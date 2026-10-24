@@ -28,6 +28,12 @@ public class ItemService {
     }
 
     @Transactional(readOnly = true)
+    public List<TprItem> findByFilters(UUID tenantId, ItemType type, ScopeType scopeType, UUID scopeId) {
+        tenantContext.activate(tenantId);
+        return itemRepo.findByFilters(tenantId, type, scopeType, scopeId);
+    }
+
+    @Transactional(readOnly = true)
     public TprItem findById(UUID tenantId, UUID itemId) {
         tenantContext.activate(tenantId);
         return requireItemInTenant(tenantId, itemId);
@@ -62,6 +68,9 @@ public class ItemService {
 
     @Transactional
     public TprItem update(UUID tenantId, UUID itemId, String displayName, String description) {
+        if (displayName == null || displayName.isBlank()) {
+            throw new IllegalArgumentException("displayName cannot be blank");
+        }
         tenantContext.activate(tenantId);
         TprItem item = requireItemInTenant(tenantId, itemId);
         item.setDisplayName(displayName);

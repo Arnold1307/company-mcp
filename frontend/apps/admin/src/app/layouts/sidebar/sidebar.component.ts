@@ -27,7 +27,7 @@ const SCOPE_LABELS: Record<ScopeType, string> = {
  * Collapsible left navigation for the dashboard layout.
  *
  * Contains three groups:
- *  - **Primary navigation** — Dashboard, MCP, Subscriptions, Projects, Settings.
+ *  - **Primary navigation** — Dashboard, MCP, Subscriptions, Tokens, Projects, Settings.
  *  - **Type filters** — Tools / Prompts / Resources.
  *  - **Scope filters** — Company / Groups / User.
  *
@@ -52,6 +52,7 @@ export class SidebarComponent {
     { label: 'Dashboard', path: '/admin/dashboard', icon: '▤', exact: false },
     { label: 'MCP', path: '/admin/items', icon: '◆' },
     { label: 'Subscriptions', path: '/admin/subscriptions', icon: '★' },
+    { label: 'Tokens', path: '/admin/tokens', icon: '🔑' },
     { label: 'Projects', path: '/admin/projects', icon: '▦' },
     { label: 'Settings', path: '/admin/settings', icon: '⚙' },
   ];
