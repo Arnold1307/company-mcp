@@ -1,10 +1,10 @@
-# TPR-Plattform Stage 1 — Claude Code Configuration
+# TPR-Plattform — Claude Code Configuration
 
 **Project:** Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant/project/user scopes.
 
-**Tech Stack:** Java 21 • Spring Boot 3.4.1 • Spring AI 2.0.0 MCP Server • PostgreSQL 16 • Flyway • Spring Security (PAT auth) • Spring Data JPA • Testcontainers
+**Tech Stack:** Java 21 • Spring Boot 4.1.2 • Spring AI 2.0.2 MCP Server • PostgreSQL 16 • Flyway 12 • Spring Security 7 (PAT + OAuth2) • Spring Data JPA (Hibernate 7) • Testcontainers 2 • Angular 22 • Nx 24 • TypeScript 6 • Node 24
 
-**Status:** Stage 1 implementation complete (7 tasks, 6 approved, 1 pending fixes). See `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md` and `docs/superpowers/plans/2026-07-23-tpr-platform-stage1.md`.
+**Status:** Stage 1 complete. Stage 2 in progress. Upgrade and hardening round of 2026-10-24: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`. Stage 1 design: `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md`.
 
 ---
 
@@ -103,12 +103,12 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 1. **Request** → Spring Security extracts PAT token
 2. **Auth** → `PatAuthenticationManager` validates token hash, loads user/roles, activates RLS tenant context
 3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant
-4. **Resolver** → Computes effective item set based on precedence (USER > PROJECT > TENANT) and enforcement (PFLICHT/STANDARD/OPTIONAL)
+4. **Resolver** → Computes effective item set based on scope precedence (USER > PROJECT > TENANT)
 5. **Response** → REST API or MCP tools return resolved items with content
 
 ### Key Constraints
-- **Scope precedence:** USER > PROJECT > TENANT (except PFLICHT always wins)
-- **Enforcement levels:** PFLICHT (mandatory), STANDARD (default on, opt-out), OPTIONAL (default off, opt-in)
+- **Scope precedence:** USER > PROJECT > TENANT. Enforcement levels were removed in V9.
+- **Single published version:** at most one PUBLISHED version per item and channel (DB partial unique index, V10).
 - **Immutable versions:** DRAFT → PUBLISHED → DEPRECATED → ARCHIVED (only one PUBLISHED per channel)
 - **Subscription opt-in carry-over:** User opt-in to a name applies across scopes (e.g., carol's opt-in to "experimental-linter" TENANT applies to PROJECT version too)
 - **5-minute cache TTL** on resolved sets per (userId, projectId)
@@ -167,7 +167,10 @@ cd frontend && npx nx run-many --target=test --all
 - **V2__seed_testdata.sql:** Seed matrix (tenant adesso, users alice/bob/carol, 9 items, 2 subscriptions)
 - **V3__fix_rls_empty_tenant_context.sql:** NULLIF wrapper for `current_setting()` reset bug
 - **V4__pat_owner_bypass_for_app_role.sql:** Transfer `personal_access_token` ownership to `tpr_app` for RLS bypass
-- **V5__mcp_context_activation.sql:** (placeholder for future context management fixes)
+- **V5__provision_app_role.sql:** Non-superuser login role `tpr_app` (DML grants only)
+- **V8__analytics_usage_indexes.sql:** Indexes for usage analytics queries
+- **V9__remove_enforcement.sql:** Drops `tpr_item.enforcement`
+- **V10__partial_unique_published_version.sql:** Unique index on `(item_id, channel)` WHERE `lifecycle = 'PUBLISHED'`
 - **V6__add_app_role_and_oauth2_id.sql:** `app_user.app_role` + `oauth2_id` for OIDC provisioning
 - **V7__add_pgvector_search.sql:** Hybrid search — optional pgvector `embedding vector(1536)` + IVFFlat index (skipped when the extension is unavailable), plus an always-on `content_fts` generated tsvector column + GIN index
 
@@ -226,9 +229,9 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 ### Items
 - `GET /items` — List all items (filter by ?type=TOOL|PROMPT|RESOURCE)
 - `GET /items/{itemId}` — Get single item
-- `POST /items` — Create item (body: name, displayName, description, type, scopeType, scopeId, enforcement)
-- `PUT /items/{itemId}` — Update item (body: displayName, description, enforcement)
-- `DELETE /items/{itemId}` — Delete item (rejected if PFLICHT or active subscriptions)
+- `POST /items` — Create item (body: name, displayName, description, type, scopeType, scopeId)
+- `PUT /items/{itemId}` — Update item (body: displayName, description)
+- `DELETE /items/{itemId}` — Delete item (rejected if active subscriptions exist)
 
 ### Versions
 - `GET /items/{itemId}/versions` — List versions for item
@@ -250,8 +253,8 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 
 ### Tokens
 - `GET /tokens` — List user's PATs (prefix + name + expiry)
-- `POST /tokens` — Create PAT (body: name, expiresAt optional) — returns full token once
-- `DELETE /tokens/{tokenId}` — Revoke PAT
+- `POST /tokens` — Create PAT (body: name required, max 255; expiresAt optional ISO-8601). Returns full token once. Invalid input → 400.
+- `DELETE /tokens/{tokenId}` — Revoke one of your own PATs. Another user's token returns 404, the same as an unknown id (no existence oracle).
 
 ### Analytics (Dashboard)
 - `GET /analytics/top-items?limit=10&from=2026-01-01&to=2026-12-31` — most-used items, ranked by event count (`from`/`to` optional, inclusive, default last 30 days)
@@ -267,7 +270,7 @@ All analytics queries are aggregate SQL executed under an active RLS tenant cont
 ### Search (Hybrid: pgvector + Full-Text)
 - `GET /search?q={query}&projectSlug={slug}&limit={n}` — Hybrid search over PUBLISHED versions of the caller's tenant. Returns `[{itemId, versionId, itemName, score, snippet}]`.
 - Vector leg (cosine similarity) runs only when pgvector is installed **and** an embedding provider is configured; otherwise results come from PostgreSQL full-text search alone.
-- Embedding provider config: `anthropic.api-key`, `search.embedding.{url,model,dimensions,auth-style}`. Defaults point at the endpoint named in the Stage 2 brief, which does not exist — see `EmbeddingService` javadoc.
+- Embedding provider config: `search.embedding.{api-key,url,model,dimensions,auth-style}` (env: `SEARCH_EMBEDDING_API_KEY`, `SEARCH_EMBEDDING_URL`, …). The Anthropic key (`anthropic.api-key`) is **not** used for embeddings. Embeddings are active only when both `api-key` and `url` are set; the URL has no default. See the `EmbeddingService` javadoc.
 - `SearchIndexScheduler` backfills missing embeddings hourly (`search.indexing.enabled`, disabled in the `test` profile).
 
 ---
@@ -360,7 +363,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 │   ├── mvnw / mvnw.cmd / .mvn/
 │   ├── Dockerfile                 # Maven build → JRE runtime
 │   └── .dockerignore
-├── frontend/                      # Nx + Angular 18 — admin portal
+├── frontend/                      # Nx 24 + Angular 22 — admin portal
 │   ├── apps/admin/                # Admin application
 │   │   └── src/environments/      # environment.ts | .docker.ts | .prod.ts
 │   ├── libs/shared/               # auth / api / types / ui
@@ -418,7 +421,7 @@ same-origin + demo login) or `production` (no seed tokens).
 - **Implementation Plan:** `docs/superpowers/plans/2026-07-23-tpr-platform-stage1.md`
 - **SDD Progress:** `.superpowers/sdd/progress.md`
 - **Spring AI MCP Server:** https://github.com/spring-projects/spring-ai
-- **Spring Boot 3.4.1:** https://spring.io/projects/spring-boot
+- **Spring Boot 4.1.2:** https://spring.io/projects/spring-boot
 - **PostgreSQL Row-Level Security:** https://www.postgresql.org/docs/current/ddl-rowsecurity.html
 - **Java 21 Virtual Threads:** https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html
 
@@ -426,4 +429,4 @@ same-origin + demo login) or `production` (no seed tokens).
 
 **Last Updated:** 2026-07-23  
 **Author:** Claude Code (Subagent-Driven Development)  
-**Status:** Stage 1 implementation (6 tasks approved, 1 task pending fixes)
+**Status:** Stage 1 complete; Stage 2 in progress; upgrade and hardening round 2026-10-24 (see the improvement plan)

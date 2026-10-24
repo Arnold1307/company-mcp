@@ -2,9 +2,9 @@
 
 **Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant / project / user scopes.**
 
-- **Backend** — Spring Boot 3.4.1 · Spring AI 2.0.0 MCP · PostgreSQL 16 · Flyway · PAT + OAuth2 auth
-- **Frontend** — Angular 18 · Nx monorepo · Docker (nginx reverse-proxy)
-- **Status** — Stage 2 active (`feat/tpr-platform-stage-2`)
+- **Backend** — Spring Boot 4.1.2 · Spring AI 2.0.2 MCP · PostgreSQL 16 · Flyway 12 · PAT + OAuth2 auth · Java 21
+- **Frontend** — Angular 22 · Nx 24 · TypeScript 6 · Node 24 (Build) · Docker (nginx reverse-proxy)
+- **Status** — Stage 2 active. Upgrade and hardening round: see `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`
 
 ---
 
@@ -144,8 +144,8 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/api/v1/tokens` | List current user's PATs |
-| `POST` | `/api/v1/tokens` | Create PAT (returns full token once) |
-| `DELETE` | `/api/v1/tokens/{tokenId}` | Revoke PAT |
+| `POST` | `/api/v1/tokens` | Create PAT (returns full token once). Body: `name` (required, max 255), `expiresAt` (optional ISO-8601 instant). Invalid input → 400. |
+| `DELETE` | `/api/v1/tokens/{tokenId}` | Revoke one of the caller's own PATs. Tokens of other users return **404** (same as unknown ids). |
 
 ### Tenants & Projects
 
@@ -206,6 +206,9 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | V5 | `V5__provision_app_role.sql` | Non-superuser tpr_app role |
 | V6 | `V6__add_app_role_oauth2_id.sql` | app_role + oauth2_id for OIDC |
 | V7 | `V7__add_pgvector_search.sql` | pgvector extension + embedding + FTS |
+| V8 | `V8__analytics_usage_indexes.sql` | Indexes for usage analytics queries |
+| V9 | `V9__remove_enforcement.sql` | Drops `tpr_item.enforcement` (enforcement concept removed) |
+| V10 | `V10__partial_unique_published_version.sql` | At most one PUBLISHED version per item and channel (partial unique index) |
 
 ### Row-Level Security
 
@@ -224,7 +227,7 @@ The app connects as non-superuser `tpr_app` — RLS is always enforced. Startup 
 
 ```
 frontend/
-├── apps/admin/         Admin portal (Angular 18, standalone components)
+├── apps/admin/         Admin portal (Angular 22, standalone components, OnPush, built-in control flow)
 │   └── src/app/
 │       ├── pages/      login, dashboard
 │       ├── items/      item browser, detail, CRUD forms
@@ -250,17 +253,11 @@ frontend/
 
 ---
 
-## Scope Precedence & Enforcement
+## Scope Precedence
 
-**Precedence:** `USER > PROJECT > TENANT` (except PFLICHT always wins)
+**Precedence:** `USER > PROJECT > TENANT`. Within one name, the most specific scope wins.
 
-**Enforcement levels:**
-
-| Level | Behaviour |
-|---|---|
-| `PFLICHT` | Mandatory — always in effective set, no opt-out |
-| `STANDARD` | Default on — in effective set unless user opts out |
-| `OPTIONAL` | Default off — only in effective set if user opts in |
+The enforcement levels (PFLICHT / STANDARD / OPTIONAL) and subscription gating from Stage 1 were removed in V9. Every item in scope is part of the effective set.
 
 ---
 
