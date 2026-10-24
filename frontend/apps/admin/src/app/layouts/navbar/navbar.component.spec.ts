@@ -46,9 +46,9 @@ describe('NavbarComponent', () => {
 
   it('emits the trimmed query when searching', () => {
     const spy = jest.fn();
-    component.search.subscribe(spy);
+    component.searchChange.subscribe(spy);
     component.onSearch('  hello  ');
-    expect(component.query).toBe('  hello  ');
+    expect(component.query()).toBe('  hello  ');
     expect(spy).toHaveBeenCalledWith('hello');
   });
 
@@ -63,18 +63,18 @@ describe('NavbarComponent', () => {
   });
 
   it('opens and closes the user menu', () => {
-    expect(component.userMenuOpen).toBe(false);
+    expect(component.userMenuOpen()).toBe(false);
     component.toggleUserMenu();
-    expect(component.userMenuOpen).toBe(true);
+    expect(component.userMenuOpen()).toBe(true);
     component.closeUserMenu();
-    expect(component.userMenuOpen).toBe(false);
+    expect(component.userMenuOpen()).toBe(false);
   });
 
   it('logout signs out via AuthService and navigates to /login', () => {
     component.logout();
     expect(auth.logout).toHaveBeenCalled();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
-    expect(component.userMenuOpen).toBe(false);
+    expect(component.userMenuOpen()).toBe(false);
   });
 
   it('renders the Sign out action only when the menu is open', () => {

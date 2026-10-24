@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -17,7 +17,7 @@ describe('authInterceptor', () => {
     TestBed.configureTestingModule({
       providers: [
         AuthService,
-        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClient(withXhr(), withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: AUTH_CONFIG, useValue: DEFAULT_AUTH_CONFIG },
       ],
@@ -46,6 +46,22 @@ describe('authInterceptor', () => {
     expect(req.request.headers.has('Authorization')).toBe(false);
     expect(req.request.withCredentials).toBe(true);
     req.flush([]);
+  });
+
+  it('still sends the Authorization header for API paths that merely contain an auth-flow segment', () => {
+    TestBed.inject(AuthService).setToken('ccr_secret');
+    http.get('/api/v1/items/oauth2/export').subscribe();
+    const req = httpMock.expectOne('/api/v1/items/oauth2/export');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer ccr_secret');
+    req.flush([]);
+  });
+
+  it('skips the Authorization header for absolute OAuth2 login-flow URLs', () => {
+    TestBed.inject(AuthService).setToken('ccr_secret');
+    http.get('http://localhost:8080/oauth2/authorization/entra-id').subscribe();
+    const req = httpMock.expectOne('http://localhost:8080/oauth2/authorization/entra-id');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush({});
   });
 
   it('skips the Authorization header for OAuth2 login-flow endpoints', () => {

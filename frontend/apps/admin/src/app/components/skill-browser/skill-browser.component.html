@@ -1,86 +1,88 @@
 <section class="browser">
   <!-- Type chips -->
   <div class="browser__toolbar" role="group" aria-label="Filter by type">
-    <a
-      *ngFor="let chip of typeChips"
-      class="browser__chip"
-      [class.browser__chip--active]="activeType() === chip.type"
-      [routerLink]="[]"
-      [queryParams]="queryParamsFor(chip.type)"
-      queryParamsHandling="merge"
-    >
-      {{ chip.label }}
-    </a>
+    @for (chip of typeChips; track chip.label) {
+      <a
+        class="browser__chip"
+        [class.browser__chip--active]="activeType() === chip.type"
+        [routerLink]="[]"
+        [queryParams]="queryParamsFor(chip.type)"
+        queryParamsHandling="merge"
+      >
+        {{ chip.label }}
+      </a>
+    }
   </div>
 
   <!-- Scope chips -->
   <div class="browser__toolbar" role="group" aria-label="Filter by scope">
-    <a
-      *ngFor="let chip of scopeChips"
-      class="browser__chip"
-      [class.browser__chip--active]="activeScope() === chip.scope"
-      [routerLink]="[]"
-      [queryParams]="scopeQueryParamsFor(chip.scope)"
-      queryParamsHandling="merge"
-    >
-      {{ chip.label }}
-    </a>
+    @for (chip of scopeChips; track chip.label) {
+      <a
+        class="browser__chip"
+        [class.browser__chip--active]="activeScope() === chip.scope"
+        [routerLink]="[]"
+        [queryParams]="scopeQueryParamsFor(chip.scope)"
+        queryParamsHandling="merge"
+      >
+        {{ chip.label }}
+      </a>
+    }
   </div>
 
   <!-- Loading -->
-  <div class="browser__state" *ngIf="loading()" aria-busy="true">
-    <span class="browser__spinner" aria-hidden="true"></span>
-    <p>Loading MCPs…</p>
-  </div>
+  @if (loading()) {
+    <div class="browser__state" aria-busy="true">
+      <span class="browser__spinner" aria-hidden="true"></span>
+      <p>Loading MCPs…</p>
+    </div>
+  }
 
   <!-- Error -->
-  <div
-    class="browser__state browser__state--error"
-    *ngIf="!loading() && error()"
-    role="alert"
-  >
-    <p>{{ error() }}</p>
-    <button type="button" class="browser__retry" (click)="retry()">Retry</button>
-  </div>
+  @if (!loading() && error()) {
+    <div class="browser__state browser__state--error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="browser__retry" (click)="retry()">Retry</button>
+    </div>
+  }
 
   <!-- Empty -->
-  <div
-    class="browser__state"
-    *ngIf="!loading() && !error() && items().length === 0"
-  >
-    <p class="browser__empty-title">No MCPs found</p>
-    <p class="browser__empty-hint">
-      Nothing matches the current filter for your effective set.
-    </p>
-  </div>
+  @if (!loading() && !error() && items().length === 0) {
+    <div class="browser__state">
+      <p class="browser__empty-title">No MCPs found</p>
+      <p class="browser__empty-hint">
+        Nothing matches the current filter for your effective set.
+      </p>
+    </div>
+  }
 
   <!-- Populated -->
-  <ul
-    class="browser__list"
-    *ngIf="!loading() && !error() && items().length > 0"
-  >
-    <li *ngFor="let item of items()">
-      <a class="browser__row" [routerLink]="['/admin/items', item.id]">
-        <span
-          class="browser__badge"
-          [attr.data-type]="item.type"
-          aria-hidden="true"
-        >
-          {{ item.type }}
-        </span>
-        <span class="browser__main">
-          <span class="browser__name">{{ item.displayName || item.name }}</span>
-          <span class="browser__desc">{{ item.description }}</span>
-        </span>
-        <span class="browser__scope">{{ item.scopeType }}</span>
-      </a>
-      @if (isEditable(item)) {
-        <a
-          class="browser__edit"
-          [routerLink]="['/admin/items', item.id, 'edit']"
-          [attr.aria-label]="'Edit ' + (item.displayName || item.name)"
-        >Edit</a>
+  @if (!loading() && !error() && items().length > 0) {
+    <ul class="browser__list">
+      @for (item of items(); track item.id) {
+        <li>
+          <a class="browser__row" [routerLink]="['/admin/items', item.id]">
+            <span
+              class="browser__badge"
+              [attr.data-type]="item.type"
+              aria-hidden="true"
+            >
+              {{ item.type }}
+            </span>
+            <span class="browser__main">
+              <span class="browser__name">{{ item.displayName || item.name }}</span>
+              <span class="browser__desc">{{ item.description }}</span>
+            </span>
+            <span class="browser__scope">{{ item.scopeType }}</span>
+          </a>
+          @if (isEditable(item)) {
+            <a
+              class="browser__edit"
+              [routerLink]="['/admin/items', item.id, 'edit']"
+              [attr.aria-label]="'Edit ' + (item.displayName || item.name)"
+            >Edit</a>
+          }
+        </li>
       }
-    </li>
-  </ul>
+    </ul>
+  }
 </section>

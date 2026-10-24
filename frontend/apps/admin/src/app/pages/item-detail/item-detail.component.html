@@ -5,186 +5,210 @@
 </nav>
 
 <!-- Loading -->
-<div class="tpr-state" *ngIf="loading()" aria-busy="true">
-  <span class="tpr-spinner" aria-hidden="true"></span>
-  <p>Loading MCP…</p>
-</div>
+@if (loading()) {
+  <div class="tpr-state" aria-busy="true">
+    <span class="tpr-spinner" aria-hidden="true"></span>
+    <p>Loading MCP…</p>
+  </div>
+}
 
 <!-- Load error -->
-<div class="tpr-state tpr-state--error" *ngIf="!loading() && loadError()" role="alert">
-  <p>{{ loadError() }}</p>
-  <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/items">Back to MCPs</a>
-</div>
+@if (!loading() && loadError()) {
+  <div class="tpr-state tpr-state--error" role="alert">
+    <p>{{ loadError() }}</p>
+    <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/items">Back to MCPs</a>
+  </div>
+}
 
 <!-- Populated -->
-<article class="detail" *ngIf="!loading() && !loadError() && item() as it">
-  <header class="detail__head">
-    <div class="detail__title-wrap">
-      <span class="detail__badge" [attr.data-type]="it.type">{{ it.type }}</span>
-      <h1 class="detail__title">{{ it.displayName || it.name }}</h1>
-    </div>
-    <div class="detail__actions">
-      @if (canEdit()) {
-        <button type="button" class="tpr-btn tpr-btn--primary" (click)="edit()">Edit</button>
-        <button
-          type="button"
-          class="tpr-btn tpr-btn--danger"
-          (click)="askDelete()"
-          *ngIf="!confirmingDelete()"
-        >
-          Delete
-        </button>
+@if (!loading() && !loadError()) {
+  @if (item(); as it) {
+    <article class="detail">
+      <header class="detail__head">
+        <div class="detail__title-wrap">
+          <span class="detail__badge" [attr.data-type]="it.type">{{ it.type }}</span>
+          <h1 class="detail__title">{{ it.displayName || it.name }}</h1>
+        </div>
+        <div class="detail__actions">
+          @if (canEdit()) {
+            <button type="button" class="tpr-btn tpr-btn--primary" (click)="edit()">Edit</button>
+            @if (!confirmingDelete()) {
+              <button type="button" class="tpr-btn tpr-btn--danger" (click)="askDelete()">
+                Delete
+              </button>
+            }
+          }
+        </div>
+      </header>
+
+      <!-- Inline delete confirmation -->
+      @if (canEdit() && confirmingDelete()) {
+        <div class="confirm" role="alertdialog" aria-label="Confirm delete">
+          <p class="confirm__text">
+            Delete <strong>{{ it.displayName || it.name }}</strong>? This cannot be undone.
+          </p>
+          <div class="confirm__actions">
+            <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancelDelete()">
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="tpr-btn tpr-btn--danger"
+              (click)="confirmDelete()"
+              [disabled]="deleting()"
+            >
+              {{ deleting() ? 'Deleting…' : 'Confirm delete' }}
+            </button>
+          </div>
+        </div>
       }
-    </div>
-  </header>
 
-  <!-- Inline delete confirmation -->
-  @if (canEdit()) {
-    <div class="confirm" *ngIf="confirmingDelete()" role="alertdialog" aria-label="Confirm delete">
-      <p class="confirm__text">
-        Delete <strong>{{ it.displayName || it.name }}</strong>? This cannot be undone.
-      </p>
-      <div class="confirm__actions">
-        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancelDelete()">
-          Cancel
-        </button>
-        <button
-          type="button"
-          class="tpr-btn tpr-btn--danger"
-          (click)="confirmDelete()"
-          [disabled]="deleting()"
-        >
-          {{ deleting() ? 'Deleting…' : 'Confirm delete' }}
-        </button>
-      </div>
-    </div>
+      <!-- Delete error (403 / 409) -->
+      @if (deleteError()) {
+        <div class="detail__banner" role="alert">
+          {{ deleteError() }}
+        </div>
+      }
+
+      <dl class="detail__grid">
+        <div class="detail__row">
+          <dt>Name</dt>
+          <dd><code>{{ it.name }}</code></dd>
+        </div>
+        <div class="detail__row">
+          <dt>Display name</dt>
+          <dd>{{ it.displayName }}</dd>
+        </div>
+        <div class="detail__row">
+          <dt>Description</dt>
+          <dd>{{ it.description || '—' }}</dd>
+        </div>
+        <div class="detail__row">
+          <dt>Type</dt>
+          <dd>{{ it.type }}</dd>
+        </div>
+        <div class="detail__row">
+          <dt>Scope</dt>
+          <dd>{{ it.scopeType }}</dd>
+        </div>
+        <div class="detail__row">
+          <dt>Scope ID</dt>
+          <dd><code>{{ it.scopeId }}</code></dd>
+        </div>
+        <div class="detail__row">
+          <dt>ID</dt>
+          <dd><code>{{ it.id }}</code></dd>
+        </div>
+      </dl>
+
+      <!-- ── Subscription panel ─────────────────────────────────────────────── -->
+      <section class="tpr-subs" aria-labelledby="subs-heading">
+        <div class="tpr-subs__head">
+          <h2 class="tpr-subs__heading" id="subs-heading">Subscription</h2>
+          <span
+            class="tpr-subs__status"
+            [attr.data-active]="effectivelyActive()"
+            data-testid="subscription-status"
+          >
+            {{ effectivelyActive() ? 'Active' : 'Inactive' }}
+          </span>
+        </div>
+
+        <!-- Toggle: opt in / opt out -->
+        @if (canToggleSubscription()) {
+          <div class="tpr-subs__body">
+            <p class="tpr-subs__hint" data-testid="subscription-state">
+              @switch (subscriptionState()) {
+                @case ('OPTED_IN') { You opted in to this MCP. }
+                @case ('OPTED_OUT') { You opted out of this MCP. }
+                @default { No explicit choice — active by default. }
+              }
+            </p>
+            <div class="tpr-subs__actions">
+              <button
+                type="button"
+                class="tpr-btn"
+                [class.tpr-btn--primary]="!effectivelyActive()"
+                [class.tpr-btn--ghost]="effectivelyActive()"
+                [disabled]="subscriptionSaving() || subscriptionLoading()"
+                (click)="toggleSubscription()"
+                data-testid="subscription-toggle"
+              >
+                {{ subscriptionSaving() ? 'Saving…' : toggleLabel() }}
+              </button>
+              @if (subscriptionState() !== 'NONE') {
+                <button
+                  type="button"
+                  class="tpr-btn tpr-btn--ghost"
+                  [disabled]="subscriptionSaving()"
+                  (click)="resetSubscription()"
+                  data-testid="subscription-reset"
+                >
+                  Reset to default
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (subscriptionError()) {
+          <div class="detail__banner" role="alert">
+            {{ subscriptionError() }}
+          </div>
+        }
+      </section>
+
+      <!-- ── Versions ───────────────────────────────────────────────────────── -->
+      <section class="tpr-versions" aria-labelledby="versions-heading">
+        <h2 class="tpr-subs__heading" id="versions-heading">Versions</h2>
+
+        @if (versionsLoading()) {
+          <p class="tpr-versions__empty">Loading versions…</p>
+        }
+
+        @if (versionsError()) {
+          <div class="detail__banner" role="alert">
+            {{ versionsError() }}
+          </div>
+        }
+
+        @if (!versionsLoading() && !versionsError()) {
+          @if (versions().length === 0) {
+            <p class="tpr-versions__empty" data-testid="versions-empty">
+              This MCP has no versions yet.
+            </p>
+          }
+
+          <!-- Published version, with content -->
+          @if (publishedVersion(); as pub) {
+            <article class="tpr-version tpr-version--published">
+              <header class="tpr-version__head">
+                <span class="tpr-version__number">v{{ pub.versionNumber }}</span>
+                <span class="tpr-version__badge" [attr.data-lifecycle]="pub.lifecycle">
+                  {{ pub.lifecycle }}
+                </span>
+                <span class="tpr-version__meta">{{ pub.channel }} · {{ pub.contentType }}</span>
+              </header>
+              <pre class="tpr-version__content" data-testid="published-content">{{ pub.content }}</pre>
+            </article>
+          }
+
+          <!-- History -->
+          @if (versionHistory().length > 0) {
+            <ul class="tpr-versions__list">
+              @for (v of versionHistory(); track v.id) {
+                <li class="tpr-version tpr-version--compact">
+                  <span class="tpr-version__number">v{{ v.versionNumber }}</span>
+                  <span class="tpr-version__badge" [attr.data-lifecycle]="v.lifecycle">
+                    {{ v.lifecycle }}
+                  </span>
+                  <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
+    </article>
   }
-
-  <!-- Delete error (403 / 409) -->
-  <div class="detail__banner" *ngIf="deleteError()" role="alert">
-    {{ deleteError() }}
-  </div>
-
-  <dl class="detail__grid">
-    <div class="detail__row">
-      <dt>Name</dt>
-      <dd><code>{{ it.name }}</code></dd>
-    </div>
-    <div class="detail__row">
-      <dt>Display name</dt>
-      <dd>{{ it.displayName }}</dd>
-    </div>
-    <div class="detail__row">
-      <dt>Description</dt>
-      <dd>{{ it.description || '—' }}</dd>
-    </div>
-    <div class="detail__row">
-      <dt>Type</dt>
-      <dd>{{ it.type }}</dd>
-    </div>
-    <div class="detail__row">
-      <dt>Scope</dt>
-      <dd>{{ it.scopeType }}</dd>
-    </div>
-    <div class="detail__row">
-      <dt>Scope ID</dt>
-      <dd><code>{{ it.scopeId }}</code></dd>
-    </div>
-    <div class="detail__row">
-      <dt>ID</dt>
-      <dd><code>{{ it.id }}</code></dd>
-    </div>
-  </dl>
-
-  <!-- ── Subscription panel ─────────────────────────────────────────────── -->
-  <section class="tpr-subs" aria-labelledby="subs-heading">
-    <div class="tpr-subs__head">
-      <h2 class="tpr-subs__heading" id="subs-heading">Subscription</h2>
-      <span
-        class="tpr-subs__status"
-        [attr.data-active]="effectivelyActive()"
-        data-testid="subscription-status"
-      >
-        {{ effectivelyActive() ? 'Active' : 'Inactive' }}
-      </span>
-    </div>
-
-    <!-- Toggle: opt in / opt out -->
-    <div class="tpr-subs__body" *ngIf="canToggleSubscription()">
-      <p class="tpr-subs__hint" data-testid="subscription-state">
-        <ng-container [ngSwitch]="subscriptionState()">
-          <ng-container *ngSwitchCase="'OPTED_IN'">You opted in to this MCP.</ng-container>
-          <ng-container *ngSwitchCase="'OPTED_OUT'">You opted out of this MCP.</ng-container>
-          <ng-container *ngSwitchDefault>No explicit choice — active by default.</ng-container>
-        </ng-container>
-      </p>
-      <div class="tpr-subs__actions">
-        <button
-          type="button"
-          class="tpr-btn"
-          [class.tpr-btn--primary]="!effectivelyActive()"
-          [class.tpr-btn--ghost]="effectivelyActive()"
-          [disabled]="subscriptionSaving() || subscriptionLoading()"
-          (click)="toggleSubscription()"
-          data-testid="subscription-toggle"
-        >
-          {{ subscriptionSaving() ? 'Saving…' : toggleLabel() }}
-        </button>
-        <button
-          type="button"
-          class="tpr-btn tpr-btn--ghost"
-          *ngIf="subscriptionState() !== 'NONE'"
-          [disabled]="subscriptionSaving()"
-          (click)="resetSubscription()"
-          data-testid="subscription-reset"
-        >
-          Reset to default
-        </button>
-      </div>
-    </div>
-
-    <div class="detail__banner" *ngIf="subscriptionError()" role="alert">
-      {{ subscriptionError() }}
-    </div>
-  </section>
-
-  <!-- ── Versions ───────────────────────────────────────────────────────── -->
-  <section class="tpr-versions" aria-labelledby="versions-heading">
-    <h2 class="tpr-subs__heading" id="versions-heading">Versions</h2>
-
-    <p class="tpr-versions__empty" *ngIf="versionsLoading()">Loading versions…</p>
-
-    <div class="detail__banner" *ngIf="versionsError()" role="alert">
-      {{ versionsError() }}
-    </div>
-
-    <ng-container *ngIf="!versionsLoading() && !versionsError()">
-      <p class="tpr-versions__empty" *ngIf="versions().length === 0" data-testid="versions-empty">
-        This MCP has no versions yet.
-      </p>
-
-      <!-- Published version, with content -->
-      <article class="tpr-version tpr-version--published" *ngIf="publishedVersion() as pub">
-        <header class="tpr-version__head">
-          <span class="tpr-version__number">v{{ pub.versionNumber }}</span>
-          <span class="tpr-version__badge" [attr.data-lifecycle]="pub.lifecycle">
-            {{ pub.lifecycle }}
-          </span>
-          <span class="tpr-version__meta">{{ pub.channel }} · {{ pub.contentType }}</span>
-        </header>
-        <pre class="tpr-version__content" data-testid="published-content">{{ pub.content }}</pre>
-      </article>
-
-      <!-- History -->
-      <ul class="tpr-versions__list" *ngIf="versionHistory().length > 0">
-        <li class="tpr-version tpr-version--compact" *ngFor="let v of versionHistory()">
-          <span class="tpr-version__number">v{{ v.versionNumber }}</span>
-          <span class="tpr-version__badge" [attr.data-lifecycle]="v.lifecycle">
-            {{ v.lifecycle }}
-          </span>
-          <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
-        </li>
-      </ul>
-    </ng-container>
-  </section>
-</article>
+}

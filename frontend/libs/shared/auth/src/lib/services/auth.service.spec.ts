@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import {
   HttpTestingController,
   provideHttpClientTesting,
@@ -17,7 +17,7 @@ describe('AuthService', () => {
     TestBed.configureTestingModule({
       providers: [
         AuthService,
-        provideHttpClient(),
+        provideHttpClient(withXhr()),
         provideHttpClientTesting(),
         { provide: AUTH_CONFIG, useValue: cfg },
       ],
@@ -93,26 +93,12 @@ describe('AuthService', () => {
   });
 
   it('loginWithOAuth2 redirects the browser to the backend authorize endpoint', () => {
-    const hrefSpy = jest.fn();
-    const originalLocation = window.location;
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: {
-        get href() {
-          return '';
-        },
-        set href(value: string) {
-          hrefSpy(value);
-        },
-      },
-    });
+    const redirect = jest
+      .spyOn(service as unknown as { redirectTo: (url: string) => void }, 'redirectTo')
+      .mockImplementation(() => undefined);
 
     service.loginWithOAuth2();
 
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: originalLocation,
-    });
-    expect(hrefSpy).toHaveBeenCalledWith(cfg.backendUrl + cfg.authorizeUrl);
+    expect(redirect).toHaveBeenCalledWith(cfg.backendUrl + cfg.authorizeUrl);
   });
 });

@@ -22,9 +22,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
       <p class="placeholder__badge">Coming soon</p>
       <h1 class="placeholder__title">{{ title() }}</h1>
       <p class="placeholder__body">{{ message() }}</p>
-      <p class="placeholder__id" *ngIf="itemId()">
-        Selected item: <code>{{ itemId() }}</code>
-      </p>
+      @if (itemId()) {
+        <p class="placeholder__id">
+          Selected item: <code>{{ itemId() }}</code>
+        </p>
+      }
       <a class="placeholder__back" routerLink="/admin/dashboard">
         ← Back to dashboard
       </a>

@@ -6,35 +6,34 @@
     </header>
 
     <!-- Demo accounts (dev builds only) -->
-    <section
-      *ngIf="demoModeEnabled && demoAccounts.length"
-      class="login__demo"
-      aria-labelledby="demo-title"
-    >
-      <h2 id="demo-title" class="login__demo-title">Demo accounts</h2>
-      <p class="login__demo-hint">One-click sign-in for testing — no OAuth2 required.</p>
-      <div class="login__demo-buttons">
-        <button
-          *ngFor="let account of demoAccounts"
-          type="button"
-          class="login__btn login__btn--demo"
-          [disabled]="loading"
-          (click)="loginAsDemo(account)"
-        >
-          Login as {{ account.name }}
-        </button>
-      </div>
-    </section>
+    @if (demoModeEnabled && demoAccounts.length) {
+      <section class="login__demo" aria-labelledby="demo-title">
+        <h2 id="demo-title" class="login__demo-title">Demo accounts</h2>
+        <p class="login__demo-hint">One-click sign-in for testing — no OAuth2 required.</p>
+        <div class="login__demo-buttons">
+          @for (account of demoAccounts; track account.name) {
+            <button
+              type="button"
+              class="login__btn login__btn--demo"
+              [disabled]="loading()"
+              (click)="loginAsDemo(account)"
+            >
+              Login as {{ account.name }}
+            </button>
+          }
+        </div>
+      </section>
+    }
 
     <fieldset class="login__methods">
       <legend class="login__legend">Choose a sign-in method</legend>
 
-      <label class="login__method" [class.login__method--active]="method === 'oauth2'">
+      <label class="login__method" [class.login__method--active]="method() === 'oauth2'">
         <input
           type="radio"
           name="authMethod"
           value="oauth2"
-          [checked]="method === 'oauth2'"
+          [checked]="method() === 'oauth2'"
           (change)="selectMethod('oauth2')"
         />
         <span class="login__method-label">
@@ -43,12 +42,12 @@
         </span>
       </label>
 
-      <label class="login__method" [class.login__method--active]="method === 'pat'">
+      <label class="login__method" [class.login__method--active]="method() === 'pat'">
         <input
           type="radio"
           name="authMethod"
           value="pat"
-          [checked]="method === 'pat'"
+          [checked]="method() === 'pat'"
           (change)="selectMethod('pat')"
         />
         <span class="login__method-label">
@@ -59,45 +58,51 @@
     </fieldset>
 
     <!-- OAuth2 / Entra ID -->
-    <div *ngIf="method === 'oauth2'" class="login__panel">
-      <button
-        type="button"
-        class="login__btn login__btn--primary"
-        [disabled]="loading"
-        (click)="loginWithMicrosoft()"
-      >
-        {{ loading ? 'Redirecting…' : 'Sign in with Microsoft' }}
-      </button>
-    </div>
+    @if (method() === 'oauth2') {
+      <div class="login__panel">
+        <button
+          type="button"
+          class="login__btn login__btn--primary"
+          [disabled]="loading()"
+          (click)="loginWithMicrosoft()"
+        >
+          {{ loading() ? 'Redirecting…' : 'Sign in with Microsoft' }}
+        </button>
+      </div>
+    }
 
     <!-- Personal Access Token -->
-    <form *ngIf="method === 'pat'" class="login__panel" (ngSubmit)="submitPat()">
-      <label class="login__field">
-        <span class="login__field-label" for="patToken">Personal Access Token</span>
-        <input
-          id="patToken"
-          name="patToken"
-          type="password"
-          autocomplete="off"
-          class="login__input"
-          placeholder="ccr_…"
-          [(ngModel)]="patToken"
-          [disabled]="loading"
-        />
-      </label>
-      <p class="login__warning" role="note">
-        Tokens are stored in your browser's local storage and are readable by scripts
-        running on this page. Prefer Microsoft sign-in on shared devices.
-      </p>
-      <button
-        type="submit"
-        class="login__btn login__btn--primary"
-        [disabled]="loading"
-      >
-        {{ loading ? 'Signing in…' : 'Sign in with token' }}
-      </button>
-    </form>
+    @if (method() === 'pat') {
+      <form class="login__panel" (ngSubmit)="submitPat()">
+        <label class="login__field">
+          <span class="login__field-label" for="patToken">Personal Access Token</span>
+          <input
+            id="patToken"
+            name="patToken"
+            type="password"
+            autocomplete="off"
+            class="login__input"
+            placeholder="ccr_…"
+            [(ngModel)]="patToken"
+            [disabled]="loading()"
+          />
+        </label>
+        <p class="login__warning" role="note">
+          Tokens are stored in your browser's local storage and are readable by scripts
+          running on this page. Prefer Microsoft sign-in on shared devices.
+        </p>
+        <button
+          type="submit"
+          class="login__btn login__btn--primary"
+          [disabled]="loading()"
+        >
+          {{ loading() ? 'Signing in…' : 'Sign in with token' }}
+        </button>
+      </form>
+    }
 
-    <p *ngIf="error" class="login__error" role="alert">{{ error }}</p>
+    @if (error()) {
+      <p class="login__error" role="alert">{{ error() }}</p>
+    }
   </section>
 </main>
