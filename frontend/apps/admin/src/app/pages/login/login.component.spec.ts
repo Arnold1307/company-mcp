@@ -58,26 +58,26 @@ describe('LoginComponent', () => {
 
   it('creates and defaults to the OAuth2 method', () => {
     expect(component).toBeTruthy();
-    expect(component.method).toBe('oauth2');
+    expect(component.method()).toBe('oauth2');
   });
 
   it('selectMethod switches method and clears errors', () => {
-    component.error = 'boom';
+    component.error.set('boom');
     component.selectMethod('pat');
-    expect(component.method).toBe('pat');
-    expect(component.error).toBeNull();
+    expect(component.method()).toBe('pat');
+    expect(component.error()).toBeNull();
   });
 
   it('loginWithMicrosoft triggers the OAuth2 redirect', () => {
     component.loginWithMicrosoft();
     expect(auth.loginWithOAuth2).toHaveBeenCalled();
-    expect(component.loading).toBe(true);
+    expect(component.loading()).toBe(true);
   });
 
   it('submitPat shows an error for an empty token and does not call the backend', () => {
     component.patToken = '   ';
     component.submitPat();
-    expect(component.error).toContain('Personal Access Token');
+    expect(component.error()).toContain('Personal Access Token');
     expect(auth.setToken).not.toHaveBeenCalled();
   });
 
@@ -87,7 +87,7 @@ describe('LoginComponent', () => {
     component.submitPat();
     expect(auth.setToken).toHaveBeenCalledWith('ccr_valid');
     expect(router.navigateByUrl).toHaveBeenCalledWith('/admin/items');
-    expect(component.loading).toBe(false);
+    expect(component.loading()).toBe(false);
   });
 
   it('submitPat defaults navigation to /admin when no returnUrl is present', () => {
@@ -102,7 +102,7 @@ describe('LoginComponent', () => {
     component.submitPat();
     expect(auth.logout).toHaveBeenCalled();
     expect(router.navigateByUrl).not.toHaveBeenCalled();
-    expect(component.error).toContain('Invalid or expired token');
+    expect(component.error()).toContain('Invalid or expired token');
   });
 
   describe('demo mode', () => {
@@ -123,10 +123,18 @@ describe('LoginComponent', () => {
     });
 
     it('hides the demo section when demo mode is disabled', () => {
-      (component as unknown as { demoModeEnabled: boolean }).demoModeEnabled = false;
-      fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.login__demo')).toBeNull();
-      expect(fixture.nativeElement.querySelectorAll('.login__btn--demo').length).toBe(0);
+      // The component is OnPush, so flipping a field on a live instance would not re-render.
+      // Set the flag before a new instance reads it.
+      const original = environment.demoModeEnabled;
+      environment.demoModeEnabled = false;
+      try {
+        const disabledFixture = TestBed.createComponent(LoginComponent);
+        disabledFixture.detectChanges();
+        expect(disabledFixture.nativeElement.querySelector('.login__demo')).toBeNull();
+        expect(disabledFixture.nativeElement.querySelectorAll('.login__btn--demo').length).toBe(0);
+      } finally {
+        environment.demoModeEnabled = original;
+      }
     });
 
     it('loginAsDemo sets the account token and navigates into the portal', () => {
@@ -156,9 +164,9 @@ describe('LoginComponent', () => {
     });
 
     it('falls back to the PAT panel and shows a friendly message', () => {
-      expect(component.method).toBe('pat');
-      expect(component.error).toContain('Microsoft login unavailable');
-      expect(component.error).toContain('test account');
+      expect(component.method()).toBe('pat');
+      expect(component.error()).toContain('Microsoft login unavailable');
+      expect(component.error()).toContain('test account');
     });
 
     it('still allows entering a PAT after an OAuth error', () => {

@@ -122,7 +122,8 @@ describe('SubscriptionsComponent', () => {
   it('opts out of a subscription and updates the row in place', () => {
     const { component, subscriptionService } = setup();
     const row = component.rows().find((r) => r.subscription.optedIn);
-    component.optOut(row!);
+    if (!row) throw new Error('fixture has no opted-in row');
+    component.optOut(row);
     expect(subscriptionService.optOut).toHaveBeenCalledWith(tenantItem.id);
     const updated = component
       .rows()

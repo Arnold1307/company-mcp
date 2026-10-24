@@ -10,12 +10,13 @@
       <app-sidebar (navigate)="closeSidebar()"></app-sidebar>
     </aside>
 
-    <div
-      class="layout__scrim"
-      *ngIf="sidebarOpen()"
-      (click)="closeSidebar()"
-      aria-hidden="true"
-    ></div>
+    @if (sidebarOpen()) {
+      <div
+        class="layout__scrim"
+        (click)="closeSidebar()"
+        aria-hidden="true"
+      ></div>
+    }
 
     <main class="layout__content" id="main-content">
       <router-outlet></router-outlet>

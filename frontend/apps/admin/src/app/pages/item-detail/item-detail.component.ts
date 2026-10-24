@@ -132,7 +132,7 @@ export class ItemDetailComponent {
     this.loadError.set(null);
     this.confirmingDelete.set(false);
     this.deleteError.set(null);
-    this.itemService.getById(id).subscribe({
+    this.itemService.get(id).subscribe({
       next: (item) => {
         this.item.set(item);
         this.loading.set(false);

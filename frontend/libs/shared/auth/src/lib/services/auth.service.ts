@@ -59,7 +59,15 @@ export class AuthService {
 
   /** Redirects the browser into the backend-driven OAuth2 / OIDC login flow. */
   loginWithOAuth2(): void {
-    window.location.href = this.config.backendUrl + this.config.authorizeUrl;
+    this.redirectTo(this.config.backendUrl + this.config.authorizeUrl);
+  }
+
+  /**
+   * Performs the browser navigation. Kept in one place so tests can intercept it;
+   * jsdom does not allow replacing `window.location`.
+   */
+  protected redirectTo(url: string): void {
+    window.location.href = url;
   }
 
   /**
