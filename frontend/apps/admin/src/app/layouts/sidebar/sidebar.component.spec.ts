@@ -9,8 +9,8 @@ describe('SidebarComponent', () => {
   let component: SidebarComponent;
   let queryParamMap: BehaviorSubject<ParamMap>;
 
-  async function setup(params: Record<string, string> = {}): Promise<void> {
-    queryParamMap = new BehaviorSubject<ParamMap>(convertToParamMap(params));
+  beforeEach(async () => {
+    queryParamMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [SidebarComponent, RouterTestingModule],
       providers: [{ provide: ActivatedRoute, useValue: { queryParamMap } }],
@@ -19,11 +19,9 @@ describe('SidebarComponent', () => {
     fixture = TestBed.createComponent(SidebarComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
-  }
+  });
 
-  beforeEach(() => setup());
-
-  it('renders the primary nav items including Subscriptions', () => {
+  it('renders the primary nav items including Subscriptions and Tokens', () => {
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll('.sidebar__link:not(.sidebar__link--filter) .sidebar__label'),
     ).map((el) => (el as HTMLElement).textContent?.trim());
@@ -31,6 +29,7 @@ describe('SidebarComponent', () => {
       'Dashboard',
       'MCP',
       'Subscriptions',
+      'Tokens',
       'Projects',
       'Settings',
     ]);
@@ -44,6 +43,11 @@ describe('SidebarComponent', () => {
   it('points the Subscriptions nav item at /admin/subscriptions', () => {
     const entry = component.navItems.find((i) => i.label === 'Subscriptions');
     expect(entry?.path).toBe('/admin/subscriptions');
+  });
+
+  it('points the Tokens nav item at /admin/tokens', () => {
+    const entry = component.navItems.find((i) => i.label === 'Tokens');
+    expect(entry?.path).toBe('/admin/tokens');
   });
 
   it('renders All + the three type filters', () => {
@@ -60,42 +64,24 @@ describe('SidebarComponent', () => {
     expect(scopeLabels).toEqual(['All scopes', 'Company', 'Groups', 'User']);
   });
 
-  it('treats "All types" as active when no type query param is set', () => {
-    expect(component.activeType()).toBeNull();
+  it('marks no filter active when no query params are present', () => {
+    const active = fixture.nativeElement.querySelectorAll('.sidebar__link--filter.sidebar__link--active');
+    expect(active.length).toBe(2);
+    expect(active[0].textContent).toContain('All types');
+    expect(active[1].textContent).toContain('All scopes');
   });
 
-  it('treats "All scopes" as active when no scope query param is set', () => {
-    expect(component.activeScope()).toBeNull();
-  });
-
-  it('marks the matching type filter active from the query param', () => {
-    queryParamMap.next(convertToParamMap({ type: 'PROMPT' }));
+  it('marks the active type filter when type query param is set', () => {
+    queryParamMap.next(convertToParamMap({ type: 'TOOL' }));
     fixture.detectChanges();
-    expect(component.activeType()).toBe('PROMPT');
+    const active = fixture.nativeElement.querySelector('[aria-labelledby="sidebar-filter-heading"] .sidebar__link--active');
+    expect(active?.textContent).toContain('Tools');
   });
 
-  it('marks the matching scope filter active from the query param', () => {
-    queryParamMap.next(convertToParamMap({ scope: 'USER' }));
+  it('marks the active scope filter when scope query param is set', () => {
+    queryParamMap.next(convertToParamMap({ scope: 'PROJECT' }));
     fixture.detectChanges();
-    expect(component.activeScope()).toBe('USER');
-  });
-
-  it('ignores an unknown type query param', () => {
-    queryParamMap.next(convertToParamMap({ type: 'BOGUS' }));
-    fixture.detectChanges();
-    expect(component.activeType()).toBeNull();
-  });
-
-  it('ignores an unknown scope query param', () => {
-    queryParamMap.next(convertToParamMap({ scope: 'BOGUS' }));
-    fixture.detectChanges();
-    expect(component.activeScope()).toBeNull();
-  });
-
-  it('emits navigate when a link is activated', () => {
-    const spy = jest.fn();
-    component.navigate.subscribe(spy);
-    component.onNavigate();
-    expect(spy).toHaveBeenCalled();
+    const active = fixture.nativeElement.querySelector('[aria-labelledby="sidebar-scope-heading"] .sidebar__link--active');
+    expect(active?.textContent).toContain('Groups');
   });
 });

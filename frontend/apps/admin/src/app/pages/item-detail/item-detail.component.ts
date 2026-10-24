@@ -14,6 +14,7 @@ import {
   SubscriptionState,
   TprItem,
   TprItemVersion,
+  canUserEditItem,
   findPublished,
   isEffectivelyActive,
   isSubscriptionToggleable,
@@ -108,12 +109,10 @@ export class ItemDetailComponent {
 
   /**
    * Whether the current user may edit or delete this item.
-   * Only USER-scoped items owned by the authenticated user are editable.
+   * Applies RBAC: Tenant Admin, Project Editor/Admin, or User-scope Owner.
    */
   readonly canEdit = computed(() => {
-    const item = this.item();
-    const userId = this.authService.currentUser()?.userId;
-    return item?.scopeType === 'USER' && item?.scopeId === userId;
+    return canUserEditItem(this.item(), this.authService.currentUser());
   });
 
   constructor() {

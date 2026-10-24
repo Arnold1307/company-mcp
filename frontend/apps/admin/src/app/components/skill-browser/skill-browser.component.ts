@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ItemService } from '@tpr/shared/api';
-import { ITEM_TYPES, ItemType, ScopeType, TprItem } from '@tpr/shared/types';
+import { ITEM_TYPES, ItemType, ScopeType, TprItem, canUserEditItem } from '@tpr/shared/types';
 import { AuthService } from '@tpr/shared/auth';
 
 interface TypeChip {
@@ -24,8 +24,8 @@ interface ScopeChip {
  * `projectSlug`), so the sidebar filters, inline chips, and bookmarked URLs
  * all stay in sync. Every query-param change re-fetches from the backend.
  *
- * Edit links are shown only for items the current user owns (scopeType USER
- * and scopeId matches the authenticated user's id).
+ * Edit links are shown only for items the current user has permission to edit
+ * (matching backend RBAC: Tenant Admin, Project Editor/Admin, or User-scope Owner).
  */
 @Component({
   selector: 'app-skill-browser',
@@ -75,7 +75,7 @@ export class SkillBrowserComponent {
   }
 
   isEditable(item: TprItem): boolean {
-    return item.scopeType === 'USER' && item.scopeId === this.currentUserId;
+    return canUserEditItem(item, this.authService.currentUser());
   }
 
   queryParamsFor(type: ItemType | null): Record<string, string | null> {
