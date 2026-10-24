@@ -44,14 +44,6 @@ export class ItemService {
     return this.http.get<TprItem>(`${this.baseUrl}/${itemId}`);
   }
 
-  /**
-   * Fetches a single catalog item by id (`GET /api/v1/items/{itemId}`). Alias of
-   * {@link get} with the more explicit name used by the detail/edit pages.
-   */
-  getById(itemId: string): Observable<TprItem> {
-    return this.get(itemId);
-  }
-
   /** Creates a new catalog item (`POST /api/v1/items`). */
   create(payload: CreateItemPayload): Observable<TprItem> {
     return this.http.post<TprItem>(this.baseUrl, payload);

@@ -108,9 +108,9 @@ describe('ItemService', () => {
     expect(result).toEqual(sampleItem);
   });
 
-  it('getById fetches a single item by id', () => {
+  it('get fetches a single item by id', () => {
     let result: TprItem | undefined;
-    service.getById(sampleItem.id).subscribe((item) => (result = item));
+    service.get(sampleItem.id).subscribe((item) => (result = item));
 
     const req = httpMock.expectOne(`${backendUrl}/api/v1/items/${sampleItem.id}`);
     expect(req.request.method).toBe('GET');

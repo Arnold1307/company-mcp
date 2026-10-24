@@ -68,7 +68,7 @@ function setup(service: Mocks, options: Options = {}) {
   };
   const resolved: TprItem = { ...item, ...options.item };
   const itemService: Mocks = {
-    getById: jest.fn().mockReturnValue(of(resolved)),
+    get: jest.fn().mockReturnValue(of(resolved)),
     ...service,
   };
   const currentUserSignal = signal<UserProfile | null>(
@@ -125,18 +125,18 @@ function loggedInAs(userId: string): UserProfile {
 
 describe('ItemDetailComponent', () => {
   it('loads the item for the route id', () => {
-    const getById = jest.fn().mockReturnValue(of(item));
-    const { component } = setup({ getById });
-    expect(getById).toHaveBeenCalledWith(item.id);
+    const get = jest.fn().mockReturnValue(of(item));
+    const { component } = setup({ get });
+    expect(get).toHaveBeenCalledWith(item.id);
     expect(component.item()).toEqual(item);
     expect(component.loading()).toBe(false);
   });
 
   it('surfaces a load error', () => {
-    const getById = jest
+    const get = jest
       .fn()
       .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: {} })));
-    const { component } = setup({ getById });
+    const { component } = setup({ get });
     expect(component.item()).toBeNull();
     expect(component.loadError()).toBeTruthy();
   });

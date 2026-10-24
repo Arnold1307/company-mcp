@@ -10,11 +10,14 @@ import { AuthService } from '../services/auth.service';
  */
 const AUTH_FLOW_PREFIXES = ['/oauth2/', '/login/'];
 
+/**
+ * Matches on the URL path only, so both same-origin ("/oauth2/…") and absolute
+ * ("https://host/oauth2/…") URLs work, while API paths that merely contain the
+ * segment (e.g. "/api/v1/items/oauth2/…") still get the bearer header.
+ */
 function isAuthFlowEndpoint(url: string): boolean {
-  return AUTH_FLOW_PREFIXES.some((prefix) => {
-    // Match both same-origin ("/oauth2/…") and absolute ("https://host/oauth2/…") URLs.
-    return url.startsWith(prefix) || url.includes(prefix);
-  });
+  const path = new URL(url, 'http://localhost').pathname;
+  return AUTH_FLOW_PREFIXES.some((prefix) => path.startsWith(prefix));
 }
 
 /**

@@ -175,9 +175,4 @@ export class SubscriptionsComponent {
       ),
     );
   }
-
-  /** `trackBy` for the row list. */
-  trackRow(_index: number, row: SubscriptionRow): string {
-    return row.subscription.id;
-  }
 }

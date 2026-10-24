@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ItemService } from '@tpr/shared/api';
-import { ITEM_TYPES, ItemType, SCOPE_TYPES, ScopeType, TprItem } from '@tpr/shared/types';
+import { ITEM_TYPES, ItemType, ScopeType, TprItem } from '@tpr/shared/types';
 import { AuthService } from '@tpr/shared/auth';
 
 interface TypeChip {

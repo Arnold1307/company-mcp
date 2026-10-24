@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, inject } from '@angular/core';
+import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '@tpr/shared/auth';
@@ -32,10 +32,10 @@ export class NavbarComponent {
   /** Emitted when the hamburger button is pressed (mobile sidebar toggle). */
   @Output() readonly toggleSidebar = new EventEmitter<void>();
   /** Emitted with the current query whenever the search box changes. */
-  @Output() readonly search = new EventEmitter<string>();
+  @Output() readonly searchChange = new EventEmitter<string>();
 
-  query = '';
-  userMenuOpen = false;
+  readonly query = signal('');
+  readonly userMenuOpen = signal(false);
 
   /** Effective dark state, used to render the correct toggle icon/label. */
   get isDark(): boolean {
@@ -47,8 +47,8 @@ export class NavbarComponent {
   }
 
   onSearch(value: string): void {
-    this.query = value;
-    this.search.emit(value.trim());
+    this.query.set(value);
+    this.searchChange.emit(value.trim());
   }
 
   toggleTheme(): void {
@@ -56,11 +56,11 @@ export class NavbarComponent {
   }
 
   toggleUserMenu(): void {
-    this.userMenuOpen = !this.userMenuOpen;
+    this.userMenuOpen.update((open) => !open);
   }
 
   closeUserMenu(): void {
-    this.userMenuOpen = false;
+    this.userMenuOpen.set(false);
   }
 
   logout(): void {

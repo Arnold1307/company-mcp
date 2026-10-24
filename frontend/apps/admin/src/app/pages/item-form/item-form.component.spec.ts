@@ -184,17 +184,17 @@ describe('ItemFormComponent — create mode', () => {
 
 describe('ItemFormComponent — edit mode', () => {
   it('loads the item and pre-fills the mutable fields', () => {
-    const getById = jest.fn().mockReturnValue(of(existingItem));
-    const { component } = setupEdit({ getById });
+    const get = jest.fn().mockReturnValue(of(existingItem));
+    const { component } = setupEdit({ get });
 
-    expect(getById).toHaveBeenCalledWith(existingItem.id);
+    expect(get).toHaveBeenCalledWith(existingItem.id);
     expect(component.isEdit()).toBe(true);
     expect(component.form.controls.displayName.value).toBe('Code Review');
   });
 
   it('disables the immutable name and type fields', () => {
-    const getById = jest.fn().mockReturnValue(of(existingItem));
-    const { component } = setupEdit({ getById });
+    const get = jest.fn().mockReturnValue(of(existingItem));
+    const { component } = setupEdit({ get });
 
     expect(component.form.controls.name.disabled).toBe(true);
     expect(component.form.controls.type.disabled).toBe(true);
@@ -202,9 +202,9 @@ describe('ItemFormComponent — edit mode', () => {
   });
 
   it('submits only the mutable attributes via update', () => {
-    const getById = jest.fn().mockReturnValue(of(existingItem));
+    const get = jest.fn().mockReturnValue(of(existingItem));
     const update = jest.fn().mockReturnValue(of(existingItem));
-    const { component, router } = setupEdit({ getById, update });
+    const { component, router } = setupEdit({ get, update });
 
     component.form.patchValue({
       displayName: 'Code Review v2',
@@ -220,10 +220,10 @@ describe('ItemFormComponent — edit mode', () => {
   });
 
   it('surfaces a fatal load error', () => {
-    const getById = jest
+    const get = jest
       .fn()
       .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 404, error: {} })));
-    const { component } = setupEdit({ getById });
+    const { component } = setupEdit({ get });
     expect(component.loadError()).toBeTruthy();
   });
 });

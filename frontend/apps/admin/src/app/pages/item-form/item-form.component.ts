@@ -118,7 +118,7 @@ export class ItemFormComponent {
   private loadItem(id: string): void {
     this.loading.set(true);
     this.loadError.set(null);
-    this.itemService.getById(id).subscribe({
+    this.itemService.get(id).subscribe({
       next: (item) => {
         this.item.set(item);
         this.form.patchValue({

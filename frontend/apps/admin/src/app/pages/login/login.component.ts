@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -37,10 +37,10 @@ export class LoginComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
-  method: AuthMethod = 'oauth2';
+  readonly method = signal<AuthMethod>('oauth2');
   patToken = '';
-  loading = false;
-  error: string | null = null;
+  readonly loading = signal(false);
+  readonly error = signal<string | null>(null);
 
   /** Whether the demo-account shortcuts should be rendered (dev builds only). */
   readonly demoModeEnabled = environment.demoModeEnabled;
@@ -55,21 +55,21 @@ export class LoginComponent implements OnInit {
     // Spring Security redirects back to /login?error=… when the OAuth2 flow is
     // aborted or fails. Fall back to the PAT panel and explain the options.
     if (this.route.snapshot.queryParamMap.has('error')) {
-      this.method = 'pat';
-      this.error =
-        'Microsoft login unavailable. You can use a test account or enter a PAT token below.';
+      this.method.set('pat');
+      this.error.set(
+        'Microsoft login unavailable. You can use a test account or enter a PAT token below.');
     }
   }
 
   selectMethod(method: AuthMethod): void {
-    this.method = method;
-    this.error = null;
+    this.method.set(method);
+    this.error.set(null);
   }
 
   /** Kicks off the Microsoft / Entra ID OAuth2 redirect. */
   loginWithMicrosoft(): void {
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
     this.auth.loginWithOAuth2();
   }
 
@@ -78,7 +78,7 @@ export class LoginComponent implements OnInit {
    * navigates straight into the portal. Only reachable when demo mode is on.
    */
   loginAsDemo(account: DemoAccount): void {
-    this.error = null;
+    this.error.set(null);
     this.patToken = account.token;
     this.submitPat();
   }
@@ -87,22 +87,22 @@ export class LoginComponent implements OnInit {
   submitPat(): void {
     const token = this.patToken.trim();
     if (!token) {
-      this.error = 'Please enter a Personal Access Token.';
+      this.error.set('Please enter a Personal Access Token.');
       return;
     }
 
-    this.loading = true;
-    this.error = null;
+    this.loading.set(true);
+    this.error.set(null);
     this.auth.setToken(token);
 
     this.auth.checkSession().subscribe((ok) => {
-      this.loading = false;
+      this.loading.set(false);
       if (ok) {
         this.router.navigateByUrl(this.returnUrl);
       } else {
         // Invalid token: roll back so a bad credential is not left behind.
         this.auth.logout().subscribe();
-        this.error = 'Invalid or expired token. Please check it and try again.';
+        this.error.set('Invalid or expired token. Please check it and try again.');
       }
     });
   }
