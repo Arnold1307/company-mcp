@@ -50,7 +50,7 @@ public class McpToolProvider {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error in skill_search MCP tool: " + e.getMessage(), e);
+            throw McpErrors.internal("skill_search", e);
         }
     }
 
@@ -106,7 +106,7 @@ public class McpToolProvider {
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Error in load_skill MCP tool: " + e.getMessage(), e);
+            throw McpErrors.internal("load_skill", e);
         }
     }
 
