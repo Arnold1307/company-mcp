@@ -104,6 +104,12 @@ body {
   align-items: center;
   justify-content: center;
 
+  &--sm {
+    padding: 0.35rem 0.65rem;
+    font-size: 0.8rem;
+    border-radius: 7px;
+  }
+
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
@@ -170,7 +176,7 @@ body {
   }
 }
 
-/* ── Subscription panel ──────────────────────────────────────────────────
+/* ── Subscription panel ───────────────────────────────────────────
    Shared between the item detail page and (future) resolve preview. Lives in
    the global sheet rather than a component sheet so the per-component style
    budget stays comfortably under 4 kB.                                     */
@@ -240,12 +246,20 @@ body {
   }
 }
 
-/* ── Version history ─────────────────────────────────────────────────── */
+/* ── Version history & inspection ───────────────────────────────── */
 
 .tpr-versions {
   margin-top: 1.75rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--tpr-border);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
 
   &__empty {
     margin: 0.5rem 0 0;
@@ -264,7 +278,8 @@ body {
 }
 
 .tpr-version {
-  &--published {
+  &--published,
+  &--active {
     margin-top: 0.75rem;
     padding: 0.9rem;
     border: 1px solid var(--tpr-border);
@@ -281,12 +296,37 @@ body {
     border-radius: 8px;
   }
 
+  &--clickable {
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+
+    &:hover {
+      background: var(--tpr-surface);
+      border-color: var(--tpr-accent);
+    }
+  }
+
+  &__inspect-hint {
+    margin-left: auto;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--tpr-accent);
+  }
+
   &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.6rem;
+  }
+
+  &__title-group {
     display: flex;
     align-items: center;
     gap: 0.6rem;
     flex-wrap: wrap;
-    margin-bottom: 0.6rem;
   }
 
   &__number {
@@ -309,6 +349,7 @@ body {
     background: var(--tpr-muted);
 
     &[data-lifecycle='PUBLISHED'] { background: var(--tpr-success); }
+    &[data-lifecycle='DRAFT'] { background: #6366f1; }
     &[data-lifecycle='DEPRECATED'] { background: var(--tpr-warn); }
     &[data-lifecycle='ARCHIVED'] { background: #475569; }
   }
@@ -322,6 +363,113 @@ body {
     background: var(--tpr-surface);
     border: 1px solid var(--tpr-border);
     font-size: 0.82rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+}
+
+.tpr-history-wrap {
+  margin-top: 1rem;
+}
+
+.tpr-history-heading {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--tpr-muted);
+}
+
+/* ── Diff inspection tool ───────────────────────────────────────── */
+
+.tpr-diff-panel {
+  margin-top: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid var(--tpr-border);
+  border-radius: 10px;
+  background: var(--tpr-surface-2);
+
+  &__selectors {
+    display: flex;
+    gap: 1.25rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+
+    label {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-weight: 600;
+      color: var(--tpr-muted);
+
+      select {
+        padding: 0.25rem 0.5rem;
+        border: 1px solid var(--tpr-border);
+        border-radius: 6px;
+        background: var(--tpr-surface);
+        color: var(--tpr-fg);
+        font: inherit;
+        font-size: 0.82rem;
+      }
+    }
+  }
+}
+
+.tpr-diff-view {
+  max-height: 24rem;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  background: var(--tpr-surface);
+  border: 1px solid var(--tpr-border);
+  border-radius: 8px;
+  padding: 0.35rem 0;
+
+  &__empty {
+    margin: 0;
+    padding: 0.75rem;
+    color: var(--tpr-muted);
+    font-style: italic;
+  }
+}
+
+.tpr-diff-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.1rem 0.5rem;
+  line-height: 1.45;
+
+  &[data-type='added'] {
+    background: rgba(34, 197, 94, 0.15);
+    color: #15803d;
+  }
+  &[data-type='removed'] {
+    background: rgba(239, 68, 68, 0.15);
+    color: #b91c1c;
+  }
+  &[data-type='unchanged'] {
+    color: var(--tpr-fg);
+  }
+
+  &__num {
+    width: 2rem;
+    text-align: right;
+    color: var(--tpr-muted);
+    font-size: 0.75rem;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  &__prefix {
+    width: 0.75rem;
+    font-weight: 700;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  &__text {
+    flex: 1;
     white-space: pre-wrap;
     word-break: break-word;
   }

@@ -32,7 +32,7 @@ const publishedVersion: TprItemVersion = {
   channel: 'STABLE',
   lifecycle: 'PUBLISHED',
   contentType: 'MARKDOWN',
-  content: '# Code Review',
+  content: '# Code Review\nLine 1\nLine 2',
 };
 
 const draftVersion: TprItemVersion = {
@@ -41,7 +41,7 @@ const draftVersion: TprItemVersion = {
   channel: 'STABLE',
   lifecycle: 'DRAFT',
   contentType: 'MARKDOWN',
-  content: '# Draft',
+  content: '# Code Review\nLine 1\nLine 2 modified',
 };
 
 type Mocks = Partial<Record<keyof ItemService, jest.Mock>>;
@@ -201,7 +201,6 @@ describe('ItemDetailComponent', () => {
 
   it('canEdit is false for TENANT-scoped items', () => {
     const { component } = setup({}, { currentUser: loggedInAs(USER_ID) });
-    // item fixture has scopeType TENANT
     expect(component.canEdit()).toBe(false);
   });
 
@@ -251,7 +250,6 @@ describe('ItemDetailComponent', () => {
   });
 
   it('hides Edit and Delete buttons when canEdit is false', () => {
-    // Default item has scopeType TENANT, so canEdit = false
     const { fixture } = setup({}, { currentUser: loggedInAs(USER_ID) });
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('.tpr-btn'),
@@ -309,6 +307,75 @@ describe('ItemDetailComponent', () => {
       fixture.nativeElement.querySelectorAll('.tpr-version__badge'),
     ).map((el) => (el as HTMLElement).textContent?.trim());
     expect(badges).toEqual(['PUBLISHED', 'DRAFT']);
+  });
+
+  it('allows inspecting a non-published version and switching back', () => {
+    const { fixture, component } = setup(
+      {},
+      {
+        versionService: {
+          list: jest.fn().mockReturnValue(of([draftVersion, publishedVersion])),
+        },
+      },
+    );
+
+    // Click to inspect draft version
+    component.inspectVersion(draftVersion.id);
+    fixture.detectChanges();
+
+    expect(component.displayedVersion()).toEqual(draftVersion);
+    const content = fixture.nativeElement.querySelector(
+      '[data-testid="published-content"]',
+    );
+    expect(content.textContent).toContain('Line 2 modified');
+
+    // Switch back to published
+    component.inspectVersion(null);
+    fixture.detectChanges();
+    expect(component.displayedVersion()).toEqual(publishedVersion);
+  });
+
+  it('toggles compare mode and computes diff lines', () => {
+    const { fixture, component } = setup(
+      {},
+      {
+        versionService: {
+          list: jest.fn().mockReturnValue(of([publishedVersion, draftVersion])),
+        },
+      },
+    );
+
+    expect(component.compareMode()).toBe(false);
+    component.toggleCompareMode();
+    fixture.detectChanges();
+
+    expect(component.compareMode()).toBe(true);
+    expect(fixture.nativeElement.querySelector('[data-testid="diff-panel"]')).toBeTruthy();
+
+    const diff = component.diffLines();
+    expect(diff.length).toBeGreaterThan(0);
+    expect(diff.some((l) => l.type === 'removed')).toBe(true);
+    expect(diff.some((l) => l.type === 'added')).toBe(true);
+  });
+
+  it('triggers export bundle download', () => {
+    const { component } = setup({});
+    const origCreate = window.URL.createObjectURL;
+    const origRevoke = window.URL.revokeObjectURL;
+
+    const mockCreate = jest.fn().mockReturnValue('blob:test');
+    const mockRevoke = jest.fn().mockImplementation((val) => val);
+    window.URL.createObjectURL = mockCreate;
+    window.URL.revokeObjectURL = mockRevoke;
+
+    try {
+      component.exportBundle();
+      expect(mockCreate).toHaveBeenCalled();
+      expect(mockRevoke).toHaveBeenCalledWith('blob:test');
+    } finally {
+      window.URL.createObjectURL = origCreate;
+      window.URL.revokeObjectURL = origRevoke;
+    }
   });
 
   it('shows an empty state when the item has no versions', () => {

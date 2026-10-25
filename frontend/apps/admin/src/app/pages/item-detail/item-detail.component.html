@@ -30,6 +30,15 @@
           <h1 class="detail__title">{{ it.displayName || it.name }}</h1>
         </div>
         <div class="detail__actions">
+          <button
+            type="button"
+            class="tpr-btn tpr-btn--ghost"
+            (click)="exportBundle()"
+            data-testid="export-bundle-btn"
+            title="Download complete JSON export with item metadata and all versions"
+          >
+            Export Bundle
+          </button>
           @if (canEdit()) {
             <button type="button" class="tpr-btn tpr-btn--primary" (click)="edit()">Edit</button>
             @if (!confirmingDelete()) {
@@ -63,86 +72,83 @@
         </div>
       }
 
-      <!-- Delete error (403 / 409) -->
       @if (deleteError()) {
         <div class="detail__banner" role="alert">
           {{ deleteError() }}
         </div>
       }
 
+      <!-- Metadata definition list -->
       <dl class="detail__grid">
         <div class="detail__row">
-          <dt>Name</dt>
+          <dt>Technical Name</dt>
           <dd><code>{{ it.name }}</code></dd>
         </div>
-        <div class="detail__row">
-          <dt>Display name</dt>
-          <dd>{{ it.displayName }}</dd>
-        </div>
-        <div class="detail__row">
-          <dt>Description</dt>
-          <dd>{{ it.description || '—' }}</dd>
-        </div>
-        <div class="detail__row">
-          <dt>Type</dt>
-          <dd>{{ it.type }}</dd>
-        </div>
+
         <div class="detail__row">
           <dt>Scope</dt>
-          <dd>{{ it.scopeType }}</dd>
+          <dd>
+            <span class="detail__scope">
+              {{ it.scopeType }}
+              @if (it.scopeId) {
+                <code class="detail__scope-id">{{ it.scopeId }}</code>
+              }
+            </span>
+          </dd>
         </div>
-        <div class="detail__row">
-          <dt>Scope ID</dt>
-          <dd><code>{{ it.scopeId }}</code></dd>
-        </div>
-        <div class="detail__row">
-          <dt>ID</dt>
-          <dd><code>{{ it.id }}</code></dd>
-        </div>
+
+        @if (it.description) {
+          <div class="detail__row">
+            <dt>Description</dt>
+            <dd>{{ it.description }}</dd>
+          </div>
+        }
       </dl>
 
-      <!-- ── Subscription panel ─────────────────────────────────────────────── -->
-      <section class="tpr-subs" aria-labelledby="subs-heading">
-        <div class="tpr-subs__head">
-          <h2 class="tpr-subs__heading" id="subs-heading">Subscription</h2>
-          <span
-            class="tpr-subs__status"
-            [attr.data-active]="effectivelyActive()"
-            data-testid="subscription-status"
-          >
-            {{ effectivelyActive() ? 'Active' : 'Inactive' }}
-          </span>
-        </div>
+      <!-- ── Subscription ──────────────────────────────────────── -->
+      <section class="tpr-subs" aria-labelledby="sub-heading">
+        <h2 class="tpr-subs__heading" id="sub-heading">Subscription</h2>
 
-        <!-- Toggle: opt in / opt out -->
-        @if (canToggleSubscription()) {
+        @if (subscriptionLoading()) {
+          <p class="tpr-subs__state">Loading subscription status…</p>
+        } @else {
           <div class="tpr-subs__body">
-            <p class="tpr-subs__hint" data-testid="subscription-state">
-              @switch (subscriptionState()) {
-                @case ('OPTED_IN') { You opted in to this MCP. }
-                @case ('OPTED_OUT') { You opted out of this MCP. }
-                @default { No explicit choice — active by default. }
-              }
-            </p>
-            <div class="tpr-subs__actions">
-              <button
-                type="button"
-                class="tpr-btn"
-                [class.tpr-btn--primary]="!effectivelyActive()"
-                [class.tpr-btn--ghost]="effectivelyActive()"
-                [disabled]="subscriptionSaving() || subscriptionLoading()"
-                (click)="toggleSubscription()"
-                data-testid="subscription-toggle"
+            <div class="tpr-subs__status">
+              <span
+                class="tpr-subs__badge"
+                [attr.data-active]="effectivelyActive()"
+                data-testid="sub-badge"
               >
-                {{ subscriptionSaving() ? 'Saving…' : toggleLabel() }}
-              </button>
-              @if (subscriptionState() !== 'NONE') {
+                {{ effectivelyActive() ? 'Active in your MCP config' : 'Inactive' }}
+              </span>
+              <span class="tpr-subs__detail">
+                Explicit choice: <strong>{{ subscriptionState() }}</strong>
+              </span>
+            </div>
+
+            <div class="tpr-subs__actions">
+              @if (canToggleSubscription()) {
+                <button
+                  type="button"
+                  class="tpr-btn"
+                  [class.tpr-btn--primary]="!effectivelyActive()"
+                  [class.tpr-btn--ghost]="effectivelyActive()"
+                  (click)="toggleSubscription()"
+                  [disabled]="subscriptionSaving()"
+                  data-testid="subscription-toggle"
+                >
+                  {{ subscriptionSaving() ? 'Saving…' : toggleLabel() }}
+                </button>
+              }
+
+              @if (subscription() !== null && canToggleSubscription()) {
                 <button
                   type="button"
                   class="tpr-btn tpr-btn--ghost"
-                  [disabled]="subscriptionSaving()"
                   (click)="resetSubscription()"
-                  data-testid="subscription-reset"
+                  [disabled]="subscriptionSaving()"
+                  data-testid="sub-reset-btn"
+                  title="Remove your explicit choice and revert to the item's enforcement default"
                 >
                   Reset to default
                 </button>
@@ -158,9 +164,21 @@
         }
       </section>
 
-      <!-- ── Versions ───────────────────────────────────────────────────────── -->
+      <!-- ── Versions ──────────────────────────────────────────── -->
       <section class="tpr-versions" aria-labelledby="versions-heading">
-        <h2 class="tpr-subs__heading" id="versions-heading">Versions</h2>
+        <div class="tpr-versions__header">
+          <h2 class="tpr-subs__heading" id="versions-heading">Versions</h2>
+          @if (versions().length > 1) {
+            <button
+              type="button"
+              class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+              (click)="toggleCompareMode()"
+              data-testid="toggle-diff-btn"
+            >
+              {{ compareMode() ? 'Exit Diff View' : 'Compare Versions' }}
+            </button>
+          }
+        </div>
 
         @if (versionsLoading()) {
           <p class="tpr-versions__empty">Loading versions…</p>
@@ -179,33 +197,109 @@
             </p>
           }
 
-          <!-- Published version, with content -->
-          @if (publishedVersion(); as pub) {
-            <article class="tpr-version tpr-version--published">
-              <header class="tpr-version__head">
-                <span class="tpr-version__number">v{{ pub.versionNumber }}</span>
-                <span class="tpr-version__badge" [attr.data-lifecycle]="pub.lifecycle">
-                  {{ pub.lifecycle }}
-                </span>
-                <span class="tpr-version__meta">{{ pub.channel }} · {{ pub.contentType }}</span>
-              </header>
-              <pre class="tpr-version__content" data-testid="published-content">{{ pub.content }}</pre>
-            </article>
-          }
+          <!-- Diff comparison view -->
+          @if (compareMode()) {
+            <div class="tpr-diff-panel" data-testid="diff-panel">
+              <div class="tpr-diff-panel__selectors">
+                <label>
+                  <span>Base:</span>
+                  <select
+                    [value]="diffBaseVersion()?.id"
+                    (change)="setDiffBase($any($event.target).value)"
+                    data-testid="diff-base-select"
+                  >
+                    @for (v of versions(); track v.id) {
+                      <option [value]="v.id">
+                        v{{ v.versionNumber }} ({{ v.lifecycle }})
+                      </option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  <span>Compare with:</span>
+                  <select
+                    [value]="diffTargetVersion()?.id"
+                    (change)="setDiffTarget($any($event.target).value)"
+                    data-testid="diff-target-select"
+                  >
+                    @for (v of versions(); track v.id) {
+                      <option [value]="v.id">
+                        v{{ v.versionNumber }} ({{ v.lifecycle }})
+                      </option>
+                    }
+                  </select>
+                </label>
+              </div>
 
-          <!-- History -->
-          @if (versionHistory().length > 0) {
-            <ul class="tpr-versions__list">
-              @for (v of versionHistory(); track v.id) {
-                <li class="tpr-version tpr-version--compact">
-                  <span class="tpr-version__number">v{{ v.versionNumber }}</span>
-                  <span class="tpr-version__badge" [attr.data-lifecycle]="v.lifecycle">
-                    {{ v.lifecycle }}
-                  </span>
-                  <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
-                </li>
-              }
-            </ul>
+              <div class="tpr-diff-view" data-testid="diff-content">
+                @for (line of diffLines(); track $index) {
+                  <div class="tpr-diff-line" [attr.data-type]="line.type">
+                    <span class="tpr-diff-line__num">{{ line.lineA ?? '' }}</span>
+                    <span class="tpr-diff-line__num">{{ line.lineB ?? '' }}</span>
+                    <span class="tpr-diff-line__prefix">
+                      {{ line.type === 'added' ? '+' : line.type === 'removed' ? '-' : ' ' }}
+                    </span>
+                    <span class="tpr-diff-line__text">{{ line.text }}</span>
+                  </div>
+                }
+                @if (diffLines().length === 0) {
+                  <p class="tpr-diff-view__empty">No differences between selected versions.</p>
+                }
+              </div>
+            </div>
+          } @else {
+            <!-- Displayed version, with content inspection -->
+            @if (displayedVersion(); as v) {
+              <article class="tpr-version tpr-version--active">
+                <header class="tpr-version__head">
+                  <div class="tpr-version__title-group">
+                    <span class="tpr-version__number">v{{ v.versionNumber }}</span>
+                    <span class="tpr-version__badge" [attr.data-lifecycle]="v.lifecycle">
+                      {{ v.lifecycle }}
+                    </span>
+                    <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
+                  </div>
+                  @if (selectedVersionId() && selectedVersionId() !== publishedVersion()?.id) {
+                    <button
+                      type="button"
+                      class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+                      (click)="inspectVersion(null)"
+                      data-testid="back-to-published-btn"
+                    >
+                      Back to Published
+                    </button>
+                  }
+                </header>
+                <pre class="tpr-version__content" data-testid="published-content">{{ v.content }}</pre>
+              </article>
+            }
+
+            <!-- History list -->
+            @if (versionHistory().length > 0) {
+              <div class="tpr-history-wrap">
+                <h3 class="tpr-history-heading">Version History</h3>
+                <ul class="tpr-versions__list">
+                  @for (v of versionHistory(); track v.id) {
+                    <li
+                      class="tpr-version tpr-version--compact tpr-version--clickable"
+                      (click)="inspectVersion(v.id)"
+                      (keydown.enter)="inspectVersion(v.id)"
+                      tabindex="0"
+                      role="button"
+                      [title]="'Click to inspect v' + v.versionNumber"
+                      data-testid="history-version-item"
+                    >
+                      <span class="tpr-version__number">v{{ v.versionNumber }}</span>
+                      <span class="tpr-version__badge" [attr.data-lifecycle]="v.lifecycle">
+                        {{ v.lifecycle }}
+                      </span>
+                      <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
+                      <span class="tpr-version__inspect-hint">Inspect →</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
           }
         }
       </section>

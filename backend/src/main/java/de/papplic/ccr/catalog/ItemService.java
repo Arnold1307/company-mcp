@@ -5,6 +5,8 @@ import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.resolution.ResolutionCache;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,12 @@ public class ItemService {
     public List<TprItem> findByFilters(UUID tenantId, ItemType type, ScopeType scopeType, UUID scopeId) {
         tenantContext.activate(tenantId);
         return itemRepo.findByFilters(tenantId, type, scopeType, scopeId);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<TprItem> findPageByFilters(UUID tenantId, ItemType type, ScopeType scopeType, UUID scopeId, Pageable pageable) {
+        tenantContext.activate(tenantId);
+        return itemRepo.findPageByFilters(tenantId, type, scopeType, scopeId, pageable);
     }
 
     @Transactional(readOnly = true)
@@ -68,12 +76,12 @@ public class ItemService {
 
     @Transactional
     public TprItem update(UUID tenantId, UUID itemId, String displayName, String description) {
-        if (displayName == null || displayName.isBlank()) {
-            throw new IllegalArgumentException("displayName cannot be blank");
+        if (displayName == null || displayName.trim().isEmpty()) {
+            throw new IllegalArgumentException("displayName must not be blank");
         }
         tenantContext.activate(tenantId);
         TprItem item = requireItemInTenant(tenantId, itemId);
-        item.setDisplayName(displayName);
+        item.setDisplayName(displayName.trim());
         if (description != null) item.setDescription(description);
         TprItem saved = itemRepo.save(item);
         cache.invalidateAll();

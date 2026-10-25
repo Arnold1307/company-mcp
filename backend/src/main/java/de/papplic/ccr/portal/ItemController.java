@@ -11,7 +11,12 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -35,10 +40,13 @@ public class ItemController {
 
     @Operation(summary = "List all items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
-    public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p,
-                                                 @RequestParam(required = false) String type,
-                                                 @RequestParam(required = false) String scope,
-                                                 @RequestParam(required = false) String projectSlug) {
+    public Mono<ResponseEntity<List<Map<String, Object>>>> list(
+            @AuthenticationPrincipal TprPrincipal p,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String scope,
+            @RequestParam(required = false) String projectSlug,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
         return Mono.fromCallable(() -> {
             ItemType itemType = null;
             if (type != null && !type.isBlank()) {
@@ -70,8 +78,37 @@ public class ItemController {
                 });
             }
 
+            // Pagination support (T-7)
+            if (page != null || size != null) {
+                int pageNum = page != null ? page : 0;
+                int pageSize = size != null ? size : 20;
+
+                if (pageNum < 0) {
+                    throw new IllegalArgumentException("page must be non-negative");
+                }
+                if (pageSize < 1 || pageSize > 100) {
+                    throw new IllegalArgumentException("size must be between 1 and 100");
+                }
+
+                Page<TprItem> pageResult = itemService.findPageByFilters(
+                        p.tenantId(), itemType, scopeType, scopeId,
+                        PageRequest.of(pageNum, pageSize, Sort.by("name").ascending()));
+
+                HttpHeaders headers = new HttpHeaders();
+                headers.add("X-Total-Count", String.valueOf(pageResult.getTotalElements()));
+                headers.add("X-Page-Number", String.valueOf(pageResult.getNumber()));
+                headers.add("X-Page-Size", String.valueOf(pageResult.getSize()));
+                headers.add("X-Total-Pages", String.valueOf(pageResult.getTotalPages()));
+
+                List<Map<String, Object>> content = pageResult.getContent().stream()
+                        .map(this::toMap)
+                        .toList();
+
+                return ResponseEntity.ok().headers(headers).body(content);
+            }
+
             List<TprItem> items = itemService.findByFilters(p.tenantId(), itemType, scopeType, scopeId);
-            return items.stream().map(this::toMap).toList();
+            return ResponseEntity.ok(items.stream().map(this::toMap).toList());
         }).subscribeOn(virtualScheduler);
     }
 
@@ -120,8 +157,7 @@ public class ItemController {
         return Mono.fromCallable(() -> {
             TprItem item = itemService.findById(p.tenantId(), itemId);
             checkWritePermission(item, p);
-            TprItem updated = itemService.update(p.tenantId(), itemId,
-                    request.getDisplayName(), request.getDescription());
+            TprItem updated = itemService.update(p.tenantId(), itemId, request.getDisplayName(), request.getDescription());
             return toMap(updated);
         }).subscribeOn(virtualScheduler);
     }
@@ -144,21 +180,24 @@ public class ItemController {
             case PROJECT -> rbacAuthorizer.requireEditor(item.getScopeId(), p);
             case USER    -> {
                 if (!item.getScopeId().equals(p.userId())) {
-                    throw new ForbiddenException("You can only edit your own User-scoped MCPs");
+                    throw new ForbiddenException("You do not own this user-scoped MCP");
                 }
             }
         }
     }
 
     private Map<String, Object> toMap(TprItem item) {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("id", item.getId().toString());
-        map.put("name", item.getName());
-        map.put("displayName", item.getDisplayName());
-        map.put("description", item.getDescription() != null ? item.getDescription() : "");
-        map.put("type", item.getType().name());
-        map.put("scopeType", item.getScopeType().name());
-        map.put("scopeId", item.getScopeId().toString());
-        return map;
+        return Map.of(
+                "id", item.getId().toString(),
+                "name", item.getName(),
+                "displayName", item.getDisplayName() != null ? item.getDisplayName() : item.getName(),
+                "description", item.getDescription() != null ? item.getDescription() : "",
+                "type", item.getType().name(),
+                "scopeType", item.getScopeType().name(),
+                "scopeId", item.getScopeId().toString(),
+                "tenantId", item.getTenantId().toString(),
+                "createdAt", item.getCreatedAt().toString(),
+                "createdBy", item.getCreatedBy() != null ? item.getCreatedBy().toString() : ""
+        );
     }
 }
