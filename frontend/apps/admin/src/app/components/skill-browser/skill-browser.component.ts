@@ -18,7 +18,7 @@ interface ScopeChip {
 
 /**
  * The MCP browser: lists catalog items visible to the current principal and
- * lets the user narrow them by type and scope.
+ * lets the user narrow them by type and scope, with server-side pagination.
  *
  * Active type and scope are driven by query parameters (`type`, `scope`,
  * `projectSlug`), so the sidebar filters, inline chips, and bookmarked URLs
@@ -46,6 +46,11 @@ export class SkillBrowserComponent {
   readonly activeScope = signal<ScopeType | null>(null);
   readonly activeProjectSlug = signal<string | null>(null);
 
+  readonly page = signal(0);
+  readonly size = signal(12);
+  readonly totalCount = signal(0);
+  readonly totalPages = signal(1);
+
   readonly typeChips: readonly TypeChip[] = [
     { type: null, label: 'All' },
     ...ITEM_TYPES.map((type) => ({ type, label: this.labelFor(type) })),
@@ -66,6 +71,7 @@ export class SkillBrowserComponent {
       this.activeType.set(this.isItemType(type) ? type : null);
       this.activeScope.set(this.isScopeType(scope) ? scope : null);
       this.activeProjectSlug.set(projectSlug);
+      this.page.set(0);
       this.load();
     });
   }
@@ -86,6 +92,27 @@ export class SkillBrowserComponent {
     return { scope, projectSlug: null };
   }
 
+  nextPage(): void {
+    if (this.page() < this.totalPages() - 1) {
+      this.page.update((p) => p + 1);
+      this.load();
+    }
+  }
+
+  prevPage(): void {
+    if (this.page() > 0) {
+      this.page.update((p) => p - 1);
+      this.load();
+    }
+  }
+
+  goToPage(newPage: number): void {
+    if (newPage >= 0 && newPage < this.totalPages() && newPage !== this.page()) {
+      this.page.set(newPage);
+      this.load();
+    }
+  }
+
   retry(): void {
     this.load();
   }
@@ -96,17 +123,36 @@ export class SkillBrowserComponent {
     const type = this.activeType() ?? undefined;
     const scope = this.activeScope() ?? undefined;
     const projectSlug = this.activeProjectSlug() ?? undefined;
-    this.itemService.list(type, scope, projectSlug).subscribe({
-      next: (items) => {
-        this.items.set(items);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.items.set([]);
-        this.error.set('Could not load MCPs. Please try again.');
-        this.loading.set(false);
-      },
-    });
+
+    if (typeof this.itemService.listPaged === 'function') {
+      this.itemService.listPaged(type, scope, projectSlug, this.page(), this.size()).subscribe({
+        next: (res) => {
+          this.items.set(res.items);
+          this.totalCount.set(res.totalCount);
+          this.totalPages.set(res.totalPages);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.items.set([]);
+          this.error.set('Could not load MCPs. Please try again.');
+          this.loading.set(false);
+        },
+      });
+    } else {
+      this.itemService.list(type, scope, projectSlug).subscribe({
+        next: (items) => {
+          this.items.set(items);
+          this.totalCount.set(items.length);
+          this.totalPages.set(1);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.items.set([]);
+          this.error.set('Could not load MCPs. Please try again.');
+          this.loading.set(false);
+        },
+      });
+    }
   }
 
   private labelFor(type: ItemType): string {

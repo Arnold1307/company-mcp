@@ -3,7 +3,8 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from '@angular/common/http/testing';
-import { CreateItemPayload, TprItem, UpdateItemPayload } from '@tpr/shared/types';
+import { HttpHeaders } from '@angular/common/http';
+import { CreateItemPayload, PagedResponse, TprItem, UpdateItemPayload } from '@tpr/shared/types';
 import { ItemService } from './item.service';
 import { API_CONFIG } from '../api.config';
 
@@ -97,18 +98,39 @@ describe('ItemService', () => {
     req.flush([]);
   });
 
-  it('fetches a single item by id', () => {
-    let result: TprItem | undefined;
-    service.get(sampleItem.id).subscribe((item) => (result = item));
+  it('listPaged passes page and size and parses headers', () => {
+    let pagedResult: PagedResponse<TprItem> | undefined;
+    service.listPaged('TOOL', 'TENANT', undefined, 1, 10).subscribe((res) => {
+      pagedResult = res;
+    });
 
-    const req = httpMock.expectOne(`${backendUrl}/api/v1/items/${sampleItem.id}`);
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${backendUrl}/api/v1/items` &&
+        r.params.get('page') === '1' &&
+        r.params.get('size') === '10' &&
+        r.params.get('type') === 'TOOL' &&
+        r.params.get('scope') === 'TENANT'
+    );
     expect(req.request.method).toBe('GET');
-    req.flush(sampleItem);
 
-    expect(result).toEqual(sampleItem);
+    const headers = new HttpHeaders({
+      'X-Total-Count': '42',
+      'X-Total-Pages': '5',
+      'X-Page-Number': '1',
+      'X-Page-Size': '10',
+    });
+    req.flush([sampleItem], { headers });
+
+    expect(pagedResult).toBeDefined();
+    expect(pagedResult?.items).toEqual([sampleItem]);
+    expect(pagedResult?.totalCount).toBe(42);
+    expect(pagedResult?.totalPages).toBe(5);
+    expect(pagedResult?.page).toBe(1);
+    expect(pagedResult?.size).toBe(10);
   });
 
-  it('get fetches a single item by id', () => {
+  it('fetches a single item by id', () => {
     let result: TprItem | undefined;
     service.get(sampleItem.id).subscribe((item) => (result = item));
 

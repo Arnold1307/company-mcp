@@ -176,7 +176,7 @@ body {
   }
 }
 
-/* ── Subscription panel ───────────────────────────────────────────
+/* ── Subscription panel ──────────────────────────────────────────────
    Shared between the item detail page and (future) resolve preview. Lives in
    the global sheet rather than a component sheet so the per-component style
    budget stays comfortably under 4 kB.                                     */
@@ -246,7 +246,7 @@ body {
   }
 }
 
-/* ── Version history & inspection ───────────────────────────────── */
+/* ── Version history & inspection ─────────────────────────────────── */
 
 .tpr-versions {
   margin-top: 1.75rem;
@@ -379,7 +379,7 @@ body {
   color: var(--tpr-muted);
 }
 
-/* ── Diff inspection tool ───────────────────────────────────────── */
+/* ── Diff inspection tool ─────────────────────────────────────────── */
 
 .tpr-diff-panel {
   margin-top: 0.75rem;
@@ -472,5 +472,56 @@ body {
     flex: 1;
     white-space: pre-wrap;
     word-break: break-word;
+  }
+}
+
+/* ── Catalog pagination ────────────────────────────────────────── */
+
+.browser__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  margin-top: 0.5rem;
+  background: var(--tpr-surface);
+  border: 1px solid var(--tpr-border);
+  border-radius: var(--tpr-radius);
+  font-size: 0.85rem;
+  flex-wrap: wrap;
+
+  &-info {
+    color: var(--tpr-muted);
+  }
+
+  &-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  &-btn {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid var(--tpr-border);
+    border-radius: 6px;
+    background: var(--tpr-surface-2);
+    color: var(--tpr-fg);
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 500;
+
+    &:hover:not(:disabled) {
+      border-color: var(--tpr-accent);
+      color: var(--tpr-accent);
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+  }
+
+  &-current {
+    font-weight: 600;
   }
 }

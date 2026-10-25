@@ -1,9 +1,11 @@
 package de.papplic.ccr.portal;
 
 import de.papplic.ccr.iam.exception.ForbiddenException;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.stream.Collectors;
@@ -82,6 +85,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "CONFLICT", "message", e.getMessage()));
     }
 
+    @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
+    public ResponseEntity<Map<String, String>> handleOptimisticLock(Exception e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "CONFLICT", "message", "The resource was modified concurrently by another transaction. Please reload and retry."));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException e) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -114,10 +123,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleUnexpected(Exception e) {
         log.error("Unhandled exception processing request", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", "INTERNAL_SERVER_ERROR", "message", "An unexpected error occurred"));
+                .body(Map.of("error", "INTERNAL_SERVER_ERROR",
+                        "message", "An unexpected error occurred"));
     }
 
-    private static Map<String, String> fieldErrors(java.util.List<FieldError> errors) {
+    private static Map<String, String> fieldErrors(List<FieldError> errors) {
         return errors.stream()
                 .collect(Collectors.toMap(
                         FieldError::getField,

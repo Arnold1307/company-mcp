@@ -1,22 +1,22 @@
 # TPR-Plattform — Verbesserungsplan (Ist-Analyse, Maßnahmen, Features)
 
 **Datum:** 2026-10-25
-**Status:** Runde 1, Runde 2 und Runde 3 erfolgreich umgesetzt und verifiziert.
+**Status:** Runde 1, Runde 2, Runde 3 und Runde 4 erfolgreich umgesetzt und verifiziert.
 **Geltungsbereich:** Backend (Spring Boot 4.1.2 / MCP), Frontend (Angular 22 / Nx 24), Dokumentation, Tests
 
 ---
 
 ## 1. Ausgangslage & Fortschritt
 
-| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 |
-|---|---|---|---|---|
-| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests (Boot 4.1.2) | **166 Tests** (alle grün, 0 Fehler) |
-| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests (Angular 22) | **201 Tests** (alle grün, 0 Fehler) |
-| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
-| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 |
-| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 |
-| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
-| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Vollständig synchronisiert mit neuen Features & Diff-Tools |
+| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 |
+|---|---|---|---|---|---|
+| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests (Boot 4.1.2) | 166 Tests (Boot 4.1.2) | **168 Tests** (alle grün, 0 Fehler) |
+| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests (Angular 22) | 201 Tests (Angular 22) | **204 Tests** (alle grün, 0 Fehler) |
+| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
+| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
+| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
+| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
+| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert mit Optimistic Locking & Import |
 
 ---
 
@@ -58,9 +58,9 @@
 | T-3 | `ItemController.list` filtert alle Items in Java. | **ERLEDIGT (Runde 2)** — SQL-Query `findByFilters` in `TprItemRepository`. |
 | T-4 | `TprResolver` N+1 Query auf `tpr_item_version`. | **ERLEDIGT (Runde 2)** — Batch-Query `findByItemIdInAndChannelAndLifecycle`. |
 | T-5 | Prozesslokaler Cache ohne verteilte Invalidierung. | Offen (Cache-Partitionierung / TTL). |
-| T-6 | Lost Updates ohne optimistische Sperre (`@Version`). | Offen (Runde 4). |
-| T-7 | Keine Paginierung bei Listen-Endpunkten. | **ERLEDIGT (Runde 3)** — `Pageable` in `TprItemRepository.findPageByFilters` und `ItemController.list` mit Paginierungs-Headern (`X-Total-Count`, `X-Total-Pages`). |
-| T-8 | Keine Rate-Limits auf `/mcp/**` und `/api/v1/tokens`. | Offen (Runde 4). |
+| T-6 | Lost Updates ohne optimistische Sperre (`@Version`). | **ERLEDIGT (Runde 4)** — V11 Flyway Migration `opt_lock_version` + `@Version` in `TprItem` + 409 Conflict Mapping in `GlobalExceptionHandler`. |
+| T-7 | Keine Paginierung bei Listen-Endpunkten. | **ERLEDIGT (Runde 3 & 4)** — Backend `Pageable` und Response-Header + Frontend `listPaged` und UI Paginierung im `SkillBrowserComponent`. |
+| T-8 | Keine Rate-Limits auf `/mcp/**` und `/api/v1/tokens`. | Offen (Runde 5). |
 | T-9 | Flaky Telemetrie-Assertions in Tests. | **ERLEDIGT** — VirtualScheduler / Awaitility Timing stabilisiert. |
 | T-10| Windows Nx Named Pipe Socket Overflow (108 chars limit). | **ERLEDIGT (Runde 2)** — `NX_SOCKET_DIR=C:/temp/nx` in `.env` + `useDaemonProcess: false`. |
 
@@ -97,3 +97,20 @@
    - "Compare Versions" Modus mit Version-Selectoren (Base vs. Target), Diff-Marker-Highlighting (`+` grün / `-` rot).
 4. **1-Klick Item Export Bundle:**
    - "Export Bundle" Button im Detail-View: Generiert und downloaded portables `mcp-{name}-bundle.json` mit Item-Metadaten, Versionen und Export-Zeitstempel.
+5. **Git Commit:** `commit 7f9a1bc`.
+
+### 3.3 Abgeschlossen (Runde 4)
+1. **T-6 Optimistic Locking (@Version) & Concurrency Control:**
+   - Flyway Migration `V11__add_item_version_column.sql`: Fügt Spalte `opt_lock_version BIGINT NOT NULL DEFAULT 0` zu `tpr_item` hinzu.
+   - `TprItem.java`: `@Version @Column(name = "opt_lock_version", nullable = false) private Long optLockVersion = 0L;`.
+   - `GlobalExceptionHandler.java`: Fängt `OptimisticLockingFailureException` und `OptimisticLockException` ab und gibt HTTP 409 Conflict zurück mit informativer Konflikt-Payload.
+   - Neuer Test `GlobalExceptionHandlerTest.java` verifiziert 409 Mapping.
+2. **Frontend Pagination UI & Shared Types:**
+   - Model `PagedResponse<T>` und `ItemBundle` in `@tpr/shared/types`.
+   - `ItemService.listPaged` in `@tpr/shared/api` extrahiert Paginierungs-Header (`X-Total-Count`, `X-Total-Pages`, etc.).
+   - `SkillBrowserComponent`: Server-side Paginierung mit `page`, `size`, `totalCount`, `totalPages` und Pagination-Bar (`Previous`, `Page X of Y`, `Next`).
+3. **Frontend Item Bundle Importer:**
+   - "↑ Import Bundle" Button in `ItemsComponent` neben "+ New MCP".
+   - Client-seitige JSON-Validierung des `ItemBundle`-Formats.
+   - Automatisierte Erstellung von MCP Item und Versionen via Service-Chain mit automatischer Publication bei vorher veröffentlichten Ständen.
+   - Vollständige Unit-Tests in `items.component.spec.ts` und `skill-browser.component.spec.ts`.

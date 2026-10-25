@@ -26,7 +26,7 @@ const USER_ID = 'c3c3c3c3-0000-4000-8000-000000000001';
 describe('SkillBrowserComponent', () => {
   let fixture: ComponentFixture<SkillBrowserComponent>;
   let component: SkillBrowserComponent;
-  let itemService: { list: jest.Mock };
+  let itemService: { list: jest.Mock; listPaged?: jest.Mock };
   let queryParamMap: BehaviorSubject<ParamMap>;
   let currentUser: ReturnType<typeof signal<UserProfile | null>>;
 
@@ -200,5 +200,35 @@ describe('SkillBrowserComponent', () => {
     await setup();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.browser__edit')).toBeNull();
+  });
+
+  it('supports pagination via listPaged when provided', async () => {
+    itemService.listPaged = jest.fn().mockReturnValue(
+      of({
+        items: [item()],
+        totalCount: 30,
+        totalPages: 3,
+        page: 0,
+        size: 12,
+      })
+    );
+
+    await setup();
+    expect(itemService.listPaged).toHaveBeenCalledWith(undefined, undefined, undefined, 0, 12);
+    expect(component.totalCount()).toBe(30);
+    expect(component.totalPages()).toBe(3);
+
+    const paginationEl = fixture.nativeElement.querySelector('.browser__pagination');
+    expect(paginationEl).not.toBeNull();
+    expect(paginationEl.textContent).toContain('Showing 1 of 30 MCPs');
+    expect(paginationEl.textContent).toContain('Page 1 of 3');
+
+    // Next page
+    component.nextPage();
+    expect(itemService.listPaged).toHaveBeenCalledWith(undefined, undefined, undefined, 1, 12);
+
+    // Prev page
+    component.prevPage();
+    expect(itemService.listPaged).toHaveBeenCalledWith(undefined, undefined, undefined, 0, 12);
   });
 });
