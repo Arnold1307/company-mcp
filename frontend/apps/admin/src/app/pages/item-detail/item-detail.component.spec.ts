@@ -58,6 +58,10 @@ function setup(service: Mocks, options: Options = {}) {
   TestBed.resetTestingModule();
   const versionService = {
     list: jest.fn().mockReturnValue(of([])),
+    create: jest.fn().mockReturnValue(of(draftVersion)),
+    publish: jest.fn().mockReturnValue(of(publishedVersion)),
+    deprecate: jest.fn().mockReturnValue(of({ ...publishedVersion, lifecycle: 'DEPRECATED' })),
+    archive: jest.fn().mockReturnValue(of({ ...publishedVersion, lifecycle: 'ARCHIVED' })),
     ...options.versionService,
   };
   const subscriptionService = {
@@ -356,6 +360,63 @@ describe('ItemDetailComponent', () => {
     expect(diff.length).toBeGreaterThan(0);
     expect(diff.some((l) => l.type === 'removed')).toBe(true);
     expect(diff.some((l) => l.type === 'added')).toBe(true);
+  });
+
+  it('creates a new draft version and selects it via Version Studio', () => {
+    const created: TprItemVersion = {
+      id: '22222222-2222-4222-8222-222222222229',
+      versionNumber: '3.0.0',
+      channel: 'STABLE',
+      lifecycle: 'DRAFT',
+      contentType: 'TOOL_DEFINITION',
+      content: '{"name":"code-review-v3"}',
+    };
+    const { fixture, component, versionService } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+        versionService: {
+          list: jest.fn().mockReturnValue(of([publishedVersion])),
+          create: jest.fn().mockReturnValue(of(created)),
+        },
+      },
+    );
+
+    component.openNewVersionForm();
+    expect(component.showNewVersionForm()).toBe(true);
+    expect(component.newVersionContentType()).toBe('TOOL_DEFINITION');
+
+    component.newVersionNumber.set('3.0.0');
+    component.newVersionContent.set('{"name":"code-review-v3"}');
+    component.createDraftVersion();
+    fixture.detectChanges();
+
+    expect(versionService.create).toHaveBeenCalledWith(item.id, {
+      versionNumber: '3.0.0',
+      contentType: 'TOOL_DEFINITION',
+      content: '{"name":"code-review-v3"}',
+    });
+    expect(component.showNewVersionForm()).toBe(false);
+    expect(component.displayedVersion()).toEqual(created);
+  });
+
+  it('transitions a version lifecycle (publish / deprecate / archive)', () => {
+    const { component, versionService } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+        versionService: {
+          list: jest.fn().mockReturnValue(of([draftVersion, publishedVersion])),
+          publish: jest.fn().mockReturnValue(of({ ...draftVersion, lifecycle: 'PUBLISHED' })),
+        },
+      },
+    );
+
+    component.transitionVersion(draftVersion.id, 'publish');
+    expect(versionService.publish).toHaveBeenCalledWith(item.id, draftVersion.id);
+    expect(versionService.list).toHaveBeenCalledTimes(2);
   });
 
   it('triggers export bundle download', () => {
