@@ -105,7 +105,7 @@
         }
       </dl>
 
-      <!-- ── Subscription ──────────────────────────────────────── -->
+      <!-- ── Subscription ────────────────────────────────────────── -->
       <section class="tpr-subs" aria-labelledby="sub-heading">
         <h2 class="tpr-subs__heading" id="sub-heading">Subscription</h2>
 
@@ -148,7 +148,7 @@
                   (click)="resetSubscription()"
                   [disabled]="subscriptionSaving()"
                   data-testid="sub-reset-btn"
-                  title="Remove your explicit choice and revert to the item's enforcement default"
+                  title="Remove your explicit choice and revert to the item's default"
                 >
                   Reset to default
                 </button>
@@ -164,21 +164,99 @@
         }
       </section>
 
-      <!-- ── Versions ──────────────────────────────────────────── -->
+      <!-- ── Versions ────────────────────────────────────────────── -->
       <section class="tpr-versions" aria-labelledby="versions-heading">
         <div class="tpr-versions__header">
           <h2 class="tpr-subs__heading" id="versions-heading">Versions</h2>
-          @if (versions().length > 1) {
-            <button
-              type="button"
-              class="tpr-btn tpr-btn--ghost tpr-btn--sm"
-              (click)="toggleCompareMode()"
-              data-testid="toggle-diff-btn"
-            >
-              {{ compareMode() ? 'Exit Diff View' : 'Compare Versions' }}
-            </button>
-          }
+          <div class="tpr-versions__header-actions">
+            @if (versions().length > 1) {
+              <button
+                type="button"
+                class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+                (click)="toggleCompareMode()"
+                data-testid="toggle-diff-btn"
+              >
+                {{ compareMode() ? 'Exit Diff View' : 'Compare Versions' }}
+              </button>
+            }
+            @if (canEdit() && !showNewVersionForm()) {
+              <button
+                type="button"
+                class="tpr-btn tpr-btn--primary tpr-btn--sm"
+                (click)="openNewVersionForm()"
+                data-testid="new-version-btn"
+              >
+                + New Draft Version
+              </button>
+            }
+          </div>
         </div>
+
+        @if (versionActionError()) {
+          <div class="detail__banner" role="alert" data-testid="version-action-error">
+            {{ versionActionError() }}
+          </div>
+        }
+
+        <!-- New Draft Version Form -->
+        @if (canEdit() && showNewVersionForm()) {
+          <div class="tpr-version-studio" data-testid="new-version-form">
+            <h3 class="tpr-version-studio__title">Create New Draft Version</h3>
+            <div class="tpr-version-studio__row">
+              <label class="tpr-version-studio__field">
+                <span>Version Number (SemVer)</span>
+                <input
+                  type="text"
+                  placeholder="e.g. 1.1.0"
+                  [ngModel]="newVersionNumber()"
+                  (ngModelChange)="newVersionNumber.set($event)"
+                  data-testid="new-version-number"
+                />
+              </label>
+              <label class="tpr-version-studio__field">
+                <span>Content Type</span>
+                <select
+                  [ngModel]="newVersionContentType()"
+                  (ngModelChange)="newVersionContentType.set($event)"
+                  data-testid="new-version-type"
+                >
+                  @for (ct of contentTypes; track ct) {
+                    <option [value]="ct">{{ ct }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <label class="tpr-version-studio__field">
+              <span>Payload Content</span>
+              <textarea
+                rows="6"
+                placeholder="Enter prompt template, JSON tool schema, or resource text…"
+                [ngModel]="newVersionContent()"
+                (ngModelChange)="newVersionContent.set($event)"
+                data-testid="new-version-content"
+              ></textarea>
+            </label>
+            <div class="tpr-version-studio__actions">
+              <button
+                type="button"
+                class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+                (click)="cancelNewVersionForm()"
+                [disabled]="versionActionLoading()"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                class="tpr-btn tpr-btn--primary tpr-btn--sm"
+                (click)="createDraftVersion()"
+                [disabled]="versionActionLoading()"
+                data-testid="save-draft-version-btn"
+              >
+                {{ versionActionLoading() ? 'Saving…' : 'Create Draft' }}
+              </button>
+            </div>
+          </div>
+        }
 
         @if (versionsLoading()) {
           <p class="tpr-versions__empty">Loading versions…</p>
@@ -259,16 +337,53 @@
                     </span>
                     <span class="tpr-version__meta">{{ v.channel }} · {{ v.contentType }}</span>
                   </div>
-                  @if (selectedVersionId() && selectedVersionId() !== publishedVersion()?.id) {
-                    <button
-                      type="button"
-                      class="tpr-btn tpr-btn--ghost tpr-btn--sm"
-                      (click)="inspectVersion(null)"
-                      data-testid="back-to-published-btn"
-                    >
-                      Back to Published
-                    </button>
-                  }
+                  <div class="tpr-version__head-actions">
+                    @if (canEdit()) {
+                      @if (v.lifecycle === 'DRAFT') {
+                        <button
+                          type="button"
+                          class="tpr-btn tpr-btn--primary tpr-btn--sm"
+                          (click)="transitionVersion(v.id, 'publish')"
+                          [disabled]="versionActionLoading()"
+                          data-testid="publish-version-btn"
+                        >
+                          Publish
+                        </button>
+                      }
+                      @if (v.lifecycle === 'PUBLISHED') {
+                        <button
+                          type="button"
+                          class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+                          (click)="transitionVersion(v.id, 'deprecate')"
+                          [disabled]="versionActionLoading()"
+                          data-testid="deprecate-version-btn"
+                        >
+                          Deprecate
+                        </button>
+                      }
+                      @if (v.lifecycle === 'DEPRECATED') {
+                        <button
+                          type="button"
+                          class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+                          (click)="transitionVersion(v.id, 'archive')"
+                          [disabled]="versionActionLoading()"
+                          data-testid="archive-version-btn"
+                        >
+                          Archive
+                        </button>
+                      }
+                    }
+                    @if (selectedVersionId() && selectedVersionId() !== publishedVersion()?.id) {
+                      <button
+                        type="button"
+                        class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+                        (click)="inspectVersion(null)"
+                        data-testid="back-to-published-btn"
+                      >
+                        Back to Published
+                      </button>
+                    }
+                  </div>
                 </header>
                 <pre class="tpr-version__content" data-testid="published-content">{{ v.content }}</pre>
               </article>

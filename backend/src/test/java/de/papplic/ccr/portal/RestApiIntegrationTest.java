@@ -123,6 +123,14 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void getTenant_foreignSlug_returns404() {
+        client.get().uri("/api/v1/tenants/other-tenant")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
     void listProjects() {
         client.get().uri("/api/v1/tenants/papplic/projects")
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
@@ -130,6 +138,22 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody()
                 .jsonPath("$.length()").isEqualTo(2);
+    }
+
+    @Test
+    void listProjects_foreignSlug_returns404() {
+        client.get().uri("/api/v1/tenants/other-tenant/projects")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void getProject_foreignTenantSlug_returns404() {
+        client.get().uri("/api/v1/tenants/other-tenant/projects/demo-shop")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
     }
 
     @Test

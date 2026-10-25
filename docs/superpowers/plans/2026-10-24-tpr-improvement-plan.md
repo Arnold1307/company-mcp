@@ -1,22 +1,22 @@
 # TPR-Plattform — Verbesserungsplan (Ist-Analyse, Maßnahmen, Features)
 
 **Datum:** 2026-10-25
-**Status:** Runde 1 bis Runde 6 erfolgreich umgesetzt und verifiziert.
+**Status:** Runde 1 bis Runde 7 erfolgreich umgesetzt und verifiziert.
 **Geltungsbereich:** Backend (Spring Boot 4.1.2 / MCP), Frontend (Angular 22 / Nx 24), Dokumentation, Tests
 
 ---
 
 ## 1. Ausgangslage & Fortschritt
 
-| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 | Nach Runde 5 | Nach Runde 6 |
-|---|---|---|---|---|---|---|---|
-| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests | 166 Tests | 168 Tests | 173 Tests | **173 Tests** (alle grün, 0 Fehler) |
-| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests | 201 Tests | 204 Tests | 204 Tests | **206 Tests** (alle grün, 0 Fehler) |
-| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
-| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
-| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
-| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
-| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert |
+| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 | Nach Runde 5 | Nach Runde 6 | Nach Runde 7 |
+|---|---|---|---|---|---|---|---|---|
+| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests | 166 Tests | 168 Tests | 173 Tests | 173 Tests | **176 Tests** (alle grün, 0 Fehler) |
+| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests | 201 Tests | 204 Tests | 204 Tests | 206 Tests | **208 Tests** (alle grün, 0 Fehler) |
+| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
+| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
+| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
+| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
+| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert |
 
 ---
 
@@ -28,6 +28,7 @@
 |---|---|---|---|
 | S-1 | **P0 kritisch** | IDOR beim Token-Widerruf (`DELETE /api/v1/tokens/{id}`). | **ERLEDIGT (Runde 1)** — Prüft `userId` + `tenantId`, fremde Tokens -> 404. |
 | S-1b| **P1 hoch** | Cross-Item Version IDOR in `VersionController` (`publish`, `deprecate`, `archive`, `get` prüften nicht `version.itemId == itemId`). | **ERLEDIGT (Runde 5)** — `requireVersionBelongsToItem` verhindert Manipulation fremder Item-Versionen über eigenes Item (404 Not Found). |
+| S-1c| **P2 mittel** | Cross-Tenant Slug-Enumeration in `TenantController` (`getTenant`, `listProjects`, `getProject`). | **ERLEDIGT (Runde 7)** — `requireCallerTenant(slug, principal)` stellt sicher, dass `{slug}` zum Tenant des Principals gehört (404 bei fremden/unbekannten Slugs). |
 | S-2 | P1 | Embedding-Key-Leak an falschen Endpunkt. | **ERLEDIGT (Runde 1)** — Eigener Key `search.embedding.api-key`, kein stiller Fallback. |
 | S-3 | P2 | Default-Secrets in `application.yml` (`ENTRA_CLIENT_SECRET:change-me`, DB `tpr_app`). | **ERLEDIGT (Runde 2)** — `ProductionSecurityValidator` blockiert Boot bei unsicheren Secrets unter `prod`/`production`. |
 | S-4 | P2 | Fehlertexte aus Exceptions (`e.getMessage()`) leaken in MCP-Antworten. | **ERLEDIGT (Runde 1)** — `McpErrors` maskiert interne Fehler mit Incident-UUID. |
@@ -50,6 +51,7 @@
 | B-9 | P3 | Doppelter Alias im Frontend (`ItemService.get` vs `getById`). | **ERLEDIGT (Runde 1)** — `getById` entfernt. |
 | B-10| P3 | `isAuthFlowEndpoint` mit zu grobem Substring-Matching. | **ERLEDIGT (Runde 1)** — Exakte Pfad-Prüfung. |
 | B-11| P2 | `McpToolProvider.skillSearch` suchte nicht in `item.description` und gab `contentType` statt `description` zurück. | **ERLEDIGT (Runde 5)** — `ResolvedItem` enthält nun `description`; `skillSearch` filtert und liefert die echte Item-Beschreibung. |
+| B-12| P2 | Frontend `ContentType` Union (`MARKDOWN` \| `TEXT` \| `JSON`) stimmte nicht mit Backend `ContentType` Enum (`TOOL_DEFINITION`, `PROMPT_TEMPLATE`, `RESOURCE_TEXT`, `SKILL_MARKDOWN`) überein. | **ERLEDIGT (Runde 7)** — `version.model.ts` enthält nun die kanonischen Backend-Enum-Werte (`CONTENT_TYPES`) und bleibt rückwärtskompatibel für bestehende Fixtures. |
 
 ### 2.3 Technische Performance & Architektur
 
@@ -62,9 +64,10 @@
 | T-5 | `ResolutionCache` ohne Tenant-Partitionierung (`invalidateAll()` löschte alle Tenants). | **ERLEDIGT (Runde 5)** — `CacheKey(tenantId, userId, projectId)` + `invalidateTenant(tenantId)` + Size-Cap. |
 | T-6 | Lost Updates ohne optimistische Sperre (`@Version`). | **ERLEDIGT (Runde 4)** — V11 Flyway Migration `opt_lock_version` + `@Version` in `TprItem` + 409 Conflict Mapping in `GlobalExceptionHandler`. |
 | T-7 | Keine Paginierung bei Listen-Endpunkten. | **ERLEDIGT (Runde 3 & 4)** — Backend `Pageable` und Response-Header + Frontend `listPaged` und UI Paginierung im `SkillBrowserComponent`. |
-| T-8 | Keine Rate-Limits auf `/mcp/**` und `/api/v1/tokens`. | **ERLEDIGT (Runde 5)** — `RateLimitingWebFilter` schützt `/api/v1/tokens` (60 req/min) und `/mcp/**` (600 req/min) mit HTTP 429 + `Retry-After`. |
+| T-8 | Keine Rate-Limits auf `/mcp/**` und `/api/v1/tokens`. | **ERLEDIGT (Runde 5)** — `RateLimitingWebFilter` schützt `/api/v1/tokens` (60 req/min) und `/mcp/**` (600 req/min) pro Client-IP mit HTTP 429 + `Retry-After`. |
 | T-9 | Flaky Telemetrie-Assertions in Tests. | **ERLEDIGT** — VirtualScheduler / Awaitility Timing stabilisiert. |
 | T-10| Windows Nx Named Pipe Socket Overflow (108 chars limit). | **ERLEDIGT (Runde 2)** — `NX_SOCKET_DIR=C:/temp/nx` in `.env` + `useDaemonProcess: false`. |
+| T-11| Hibernate 7 Deprecation-Warning `HHH90000025` wegen expliziter `PostgreSQLDialect`-Angabe in `application.yml`. | **ERLEDIGT (Runde 7)** — Redundantes `hibernate.dialect` entfernt; Hibernate 7 erkennt `PostgreSQLDialect` automatisch ohne Warnung. |
 
 ---
 
@@ -116,3 +119,13 @@
    - `ResolveController` liefert nun zusätzlich `itemId` und `description` für jedes aufgelöste Item zurück.
    - `ResolvedMcpItem` Model in `@tpr/shared/types` und `ProjectService.resolveEffectiveSet(projectSlug)` in `@tpr/shared/api` ergänzt.
    - Auf `/admin/projects` (`ProjectsComponent`) können Benutzer über **"Preview Tenant Set"** (Baseline ohne Projekt) oder **"Effective Set"** auf jeder Projektkarte live die deduplizierten MCP-Skills inklusive des gewinnenden Scopes (`Won by USER / PROJECT / TENANT`) und der aktiven Version einsehen und direkt zum Item navigieren.
+2. **Git Commit:** `commit d17d4d2`.
+
+### 3.6 Abgeschlossen (Runde 7)
+1. **Frontend Interactive Version Lifecycle Studio (`ItemDetailComponent`):**
+   - Berechtigte Benutzer (`canEdit()`) können direkt auf `/admin/items/:id` über **"+ New Draft Version"** neue Versionen mit SemVer, passendem `ContentType` (`PROMPT_TEMPLATE`, `TOOL_DEFINITION`, `RESOURCE_TEXT`, `SKILL_MARKDOWN`) und vorausgefülltem Payload anlegen.
+   - Direkt auf der inspizierten Version stehen abhängig vom `lifecycle`-Status die Übergangs-Aktionen **Publish** (`DRAFT` → `PUBLISHED`), **Deprecate** (`PUBLISHED` → `DEPRECATED`) und **Archive** (`DEPRECATED` → `ARCHIVED`) zur Verfügung.
+2. **S-1c Cross-Tenant Slug-Validierung (`TenantController`):**
+   - `requireCallerTenant(slug, principal)` prüft in `getTenant`, `listProjects` und `getProject`, dass der angefragte `{slug}` exakt zum eigenen Mandanten des authentifizierten Benutzers gehört (verhindert Cross-Tenant Enumeration auf der nicht-RLS-geschützten `tenant`-Tabelle und korrekte 404-Antworten bei fremden Slugs).
+3. **T-11 Hibernate 7 Deprecation Cleanup (`application.yml`):**
+   - Redundante `hibernate.dialect: org.hibernate.dialect.PostgreSQLDialect` Property entfernt, wodurch die Hibernate 7.4 `HHH90000025` Warnung beim Booten vollständig entfällt.
