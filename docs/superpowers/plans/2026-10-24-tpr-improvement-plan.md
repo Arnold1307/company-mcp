@@ -1,22 +1,22 @@
 # TPR-Plattform — Verbesserungsplan (Ist-Analyse, Maßnahmen, Features)
 
 **Datum:** 2026-10-25
-**Status:** Runde 1 bis Runde 5 erfolgreich umgesetzt und verifiziert.
+**Status:** Runde 1 bis Runde 6 erfolgreich umgesetzt und verifiziert.
 **Geltungsbereich:** Backend (Spring Boot 4.1.2 / MCP), Frontend (Angular 22 / Nx 24), Dokumentation, Tests
 
 ---
 
 ## 1. Ausgangslage & Fortschritt
 
-| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 | Nach Runde 5 |
-|---|---|---|---|---|---|---|
-| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests | 166 Tests | 168 Tests | **173 Tests** (alle grün, 0 Fehler) |
-| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests | 201 Tests | 204 Tests | **204 Tests** (alle grün, 0 Fehler) |
-| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
-| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
-| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
-| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
-| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert |
+| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 | Nach Runde 5 | Nach Runde 6 |
+|---|---|---|---|---|---|---|---|
+| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests | 166 Tests | 168 Tests | 173 Tests | **173 Tests** (alle grün, 0 Fehler) |
+| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests | 201 Tests | 204 Tests | 204 Tests | **206 Tests** (alle grün, 0 Fehler) |
+| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
+| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
+| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
+| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
+| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert |
 
 ---
 
@@ -100,7 +100,6 @@
 ### 3.4 Abgeschlossen (Runde 5)
 1. **S-1b Cross-Item Version IDOR Schutz (`VersionController`):**
    - `requireVersionBelongsToItem(version, itemId)` stellt sicher, dass `get`, `publish`, `deprecate` und `archive` nur Versionen manipulieren können, die tatsächlich zum angegebenen `{itemId}` gehören.
-   - Verhindert Privilege-Escalation, bei der ein User mit Schreibrechten auf ein eigenes/Projekt-Item eine fremde Tenant-Version über die URL `/api/v1/items/{ownItemId}/versions/{tenantVersionId}/deprecate` verändert.
 2. **B-11 MCP `skill_search` Beschreibungs-Fix (`ResolvedItem`, `TprResolver`, `McpToolProvider`):**
    - `ResolvedItem` trägt nun `description` aus `TprItem`.
    - `McpToolProvider.skillSearch` durchsucht `description` und gibt die echte Beschreibung anstelle des `contentType` an MCP-Clients zurück.
@@ -110,3 +109,10 @@
    - `CacheKey(tenantId, userId, projectId)` und `invalidateTenant(tenantId)` verhindern unnötige Cache-Invalidierungen über Mandantengrenzen hinweg.
 5. **T-8 Rate-Limiting (`RateLimitingWebFilter`):**
    - Schützt `/api/v1/tokens` (60 Requests/Minute) und `/mcp/**` (600 Requests/Minute) pro Client-IP mit `429 Too Many Requests` und `Retry-After: 60`.
+6. **Git Commit:** `commit 6aae760`.
+
+### 3.5 Abgeschlossen (Runde 6)
+1. **Interactive Effective MCP Set Preview ("Resolver Simulator"):**
+   - `ResolveController` liefert nun zusätzlich `itemId` und `description` für jedes aufgelöste Item zurück.
+   - `ResolvedMcpItem` Model in `@tpr/shared/types` und `ProjectService.resolveEffectiveSet(projectSlug)` in `@tpr/shared/api` ergänzt.
+   - Auf `/admin/projects` (`ProjectsComponent`) können Benutzer über **"Preview Tenant Set"** (Baseline ohne Projekt) oder **"Effective Set"** auf jeder Projektkarte live die deduplizierten MCP-Skills inklusive des gewinnenden Scopes (`Won by USER / PROJECT / TENANT`) und der aktiven Version einsehen und direkt zum Item navigieren.

@@ -5,15 +5,81 @@
       Workspaces and team projects registered under this tenant. Items scoped to a project are resolved dynamically for participating members.
     </p>
   </div>
-  <button
-    type="button"
-    class="tpr-btn tpr-btn--ghost"
-    (click)="loadProjects()"
-    [disabled]="loading()"
-  >
-    Refresh
-  </button>
+  <div class="projects-page__head-actions">
+    <button
+      type="button"
+      class="tpr-btn tpr-btn--ghost"
+      (click)="openEffectivePreview(null)"
+      data-testid="preview-tenant-btn"
+    >
+      Preview Tenant Set
+    </button>
+    <button
+      type="button"
+      class="tpr-btn tpr-btn--ghost"
+      (click)="loadProjects()"
+      [disabled]="loading()"
+    >
+      Refresh
+    </button>
+  </div>
 </header>
+
+<!-- Effective MCP Set Preview Panel -->
+@if (previewOpen()) {
+  <section class="tpr-resolve-preview" data-testid="effective-preview-panel">
+    <div class="tpr-resolve-preview__head">
+      <div>
+        <h2 class="tpr-resolve-preview__title">
+          Effective MCP Set Preview
+          @if (previewProjectSlug(); as slug) {
+            <span>({{ slug }})</span>
+          } @else {
+            <span>(Tenant + User Baseline)</span>
+          }
+        </h2>
+        <p class="tpr-resolve-preview__sub">
+          Deduplicated skills resolved via <code>USER &gt; PROJECT &gt; TENANT</code> scope precedence.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="tpr-btn tpr-btn--ghost tpr-btn--sm"
+        (click)="closeEffectivePreview()"
+        data-testid="close-preview-btn"
+      >
+        Close Preview
+      </button>
+    </div>
+
+    @if (previewLoading()) {
+      <p class="tpr-resolve-preview__empty">Resolving effective MCP items…</p>
+    } @else if (previewError()) {
+      <p class="tpr-resolve-preview__error" role="alert">{{ previewError() }}</p>
+    } @else if (previewItems().length === 0) {
+      <p class="tpr-resolve-preview__empty">No published items resolved for this context.</p>
+    } @else {
+      <div class="tpr-resolve-preview__list">
+        @for (item of previewItems(); track item.name) {
+          <div class="tpr-resolve-preview__row" data-testid="resolved-item-row">
+            <div class="tpr-resolve-preview__info">
+              <a class="tpr-resolve-preview__name" [routerLink]="['/admin/items', item.itemId]">
+                {{ item.displayName }}
+              </a>
+              <code class="tpr-resolve-preview__code">{{ item.name }} &#64; v{{ item.versionNumber }}</code>
+            </div>
+            <div class="tpr-resolve-preview__badges">
+              <span class="tpr-resolve-preview__badge" [attr.data-type]="item.type">{{ item.type }}</span>
+              <span class="tpr-resolve-preview__scope" [attr.data-scope]="item.scopeType">
+                Won by {{ item.scopeType }}
+              </span>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+}
 
 <!-- MCP Config Modal/Drawer -->
 @if (selectedProjectForSnippet(); as selectedProj) {
@@ -114,6 +180,14 @@
             >
               Browse Items
             </a>
+            <button
+              type="button"
+              class="tpr-btn tpr-btn--ghost btn-sm"
+              (click)="openEffectivePreview(proj.slug)"
+              data-testid="preview-effective-btn"
+            >
+              Effective Set
+            </button>
             <button
               type="button"
               class="tpr-btn tpr-btn--primary-ghost btn-sm"
