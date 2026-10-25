@@ -48,8 +48,10 @@ public class ResolveController {
             List<ResolvedItem> resolved = resolver.resolve(p.tenantId(), p.userId(), projectId);
             return resolved.stream()
                     .map(r -> Map.<String, Object>of(
+                            "itemId", r.itemId().toString(),
                             "name", r.name(),
                             "displayName", r.displayName(),
+                            "description", r.description() != null ? r.description() : "",
                             "type", r.type().name(),
                             "scopeType", r.scopeType().name(),
                             "versionNumber", r.versionNumber(),

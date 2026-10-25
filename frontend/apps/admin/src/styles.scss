@@ -176,7 +176,7 @@ body {
   }
 }
 
-/* ── Subscription panel ──────────────────────────────────────────────
+/* ── Subscription panel ────────────────────────────────────────────────────
    Shared between the item detail page and (future) resolve preview. Lives in
    the global sheet rather than a component sheet so the per-component style
    budget stays comfortably under 4 kB.                                     */
@@ -246,7 +246,7 @@ body {
   }
 }
 
-/* ── Version history & inspection ─────────────────────────────────── */
+/* ── Version history & inspection ─────────────────────────────────────────── */
 
 .tpr-versions {
   margin-top: 1.75rem;
@@ -379,7 +379,7 @@ body {
   color: var(--tpr-muted);
 }
 
-/* ── Diff inspection tool ─────────────────────────────────────────── */
+/* ── Diff inspection tool ─────────────────────────────────────────────────── */
 
 .tpr-diff-panel {
   margin-top: 0.75rem;
@@ -475,7 +475,7 @@ body {
   }
 }
 
-/* ── Catalog pagination ────────────────────────────────────────── */
+/* ── Catalog pagination ──────────────────────────────────────────────────── */
 
 .browser__pagination {
   display: flex;
@@ -523,5 +523,130 @@ body {
 
   &-current {
     font-weight: 600;
+  }
+}
+
+/* ── Effective MCP Set Preview ──────────────────────────────────────────── */
+
+.projects-page__head-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.tpr-resolve-preview {
+  margin-bottom: 1.75rem;
+  padding: 1.25rem;
+  border: 1px solid var(--tpr-border);
+  border-radius: var(--tpr-radius);
+  background: var(--tpr-surface);
+  box-shadow: var(--tpr-shadow);
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  &__title {
+    margin: 0 0 0.25rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  &__sub {
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--tpr-muted);
+  }
+
+  &__empty {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--tpr-muted);
+  }
+
+  &__error {
+    margin: 0;
+    font-size: 0.88rem;
+    color: var(--tpr-danger);
+  }
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--tpr-border);
+    border-radius: 8px;
+    background: var(--tpr-surface-2);
+    flex-wrap: wrap;
+  }
+
+  &__info {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    flex-wrap: wrap;
+  }
+
+  &__name {
+    font-weight: 600;
+    color: var(--tpr-accent);
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    color: var(--tpr-muted);
+  }
+
+  &__badges {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__badge {
+    padding: 0.15rem 0.45rem;
+    border-radius: 6px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: var(--tpr-accent-soft);
+    color: var(--tpr-accent);
+  }
+
+  &__scope {
+    padding: 0.15rem 0.5rem;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    border: 1px solid var(--tpr-border);
+    color: var(--tpr-muted);
+
+    &[data-scope='USER'] {
+      border-color: var(--tpr-success);
+      color: var(--tpr-success);
+    }
+
+    &[data-scope='PROJECT'] {
+      border-color: var(--tpr-accent);
+      color: var(--tpr-accent);
+    }
   }
 }

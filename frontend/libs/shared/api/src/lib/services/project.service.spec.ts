@@ -3,7 +3,7 @@ import {
   HttpClientTestingModule,
   HttpTestingController,
 } from '@angular/common/http/testing';
-import { Project } from '@tpr/shared/types';
+import { Project, ResolvedMcpItem } from '@tpr/shared/types';
 import { ProjectService } from './project.service';
 import { API_CONFIG } from '../api.config';
 
@@ -54,5 +54,33 @@ describe('ProjectService', () => {
     req.flush(sampleProject);
 
     expect(result).toEqual(sampleProject);
+  });
+
+  it('resolves effective MCP set for a project slug', () => {
+    const sampleResolved: ResolvedMcpItem[] = [
+      {
+        itemId: 'item-1',
+        name: 'code-formatter',
+        displayName: 'Code Formatter',
+        description: 'Formats project code',
+        type: 'TOOL',
+        scopeType: 'PROJECT',
+        versionNumber: '1.2.0',
+        contentType: 'TOOL_DEFINITION',
+      },
+    ];
+
+    let result: ResolvedMcpItem[] | undefined;
+    service.resolveEffectiveSet('demo-shop').subscribe((items) => (result = items));
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${backendUrl}/api/v1/resolve` &&
+        r.params.get('projectSlug') === 'demo-shop',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush(sampleResolved);
+
+    expect(result).toEqual(sampleResolved);
   });
 });

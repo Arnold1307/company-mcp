@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { ProjectService, toApiError } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
-import { Project } from '@tpr/shared/types';
+import { Project, ResolvedMcpItem } from '@tpr/shared/types';
 
 @Component({
   selector: 'app-projects',
@@ -23,6 +23,13 @@ export class ProjectsComponent implements OnInit {
   // Selected project for MCP snippet
   readonly selectedProjectForSnippet = signal<Project | null>(null);
   readonly snippetCopied = signal(false);
+
+  // Effective MCP Set Simulator state
+  readonly previewProjectSlug = signal<string | null>(null);
+  readonly previewItems = signal<ResolvedMcpItem[]>([]);
+  readonly previewLoading = signal(false);
+  readonly previewError = signal<string | null>(null);
+  readonly previewOpen = signal(false);
 
   ngOnInit(): void {
     this.loadProjects();
@@ -73,6 +80,29 @@ export class ProjectsComponent implements OnInit {
   closeMcpSnippet(): void {
     this.selectedProjectForSnippet.set(null);
     this.snippetCopied.set(false);
+  }
+
+  openEffectivePreview(projectSlug: string | null): void {
+    this.previewProjectSlug.set(projectSlug);
+    this.previewOpen.set(true);
+    this.previewLoading.set(true);
+    this.previewError.set(null);
+
+    this.projectService.resolveEffectiveSet(projectSlug).subscribe({
+      next: (items) => {
+        this.previewItems.set(items);
+        this.previewLoading.set(false);
+      },
+      error: (err) => {
+        this.previewLoading.set(false);
+        this.previewError.set(toApiError(err).message);
+      },
+    });
+  }
+
+  closeEffectivePreview(): void {
+    this.previewOpen.set(false);
+    this.previewError.set(null);
   }
 
   getSnippet(project: Project): string {
