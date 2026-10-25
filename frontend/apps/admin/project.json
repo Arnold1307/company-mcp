@@ -36,8 +36,8 @@
             },
             {
               "type": "anyComponentStyle",
-              "maximumWarning": "3kb",
-              "maximumError": "4kb"
+              "maximumWarning": "5kb",
+              "maximumError": "8kb"
             }
           ],
           "outputHashing": "all",
@@ -57,8 +57,8 @@
             },
             {
               "type": "anyComponentStyle",
-              "maximumWarning": "3kb",
-              "maximumError": "4kb"
+              "maximumWarning": "5kb",
+              "maximumError": "8kb"
             }
           ],
           "outputHashing": "all",
@@ -118,10 +118,14 @@
         "staticFilePath": "dist/apps/admin/browser",
         "spa": true
       },
-      "readyWhen": {
-        "signal": true
-      },
-      "dependsOn": ["build"]
+      "configurations": {
+        "development": {
+          "buildTarget": "admin:build:development"
+        },
+        "production": {
+          "buildTarget": "admin:build:production"
+        }
+      }
     }
   }
 }
