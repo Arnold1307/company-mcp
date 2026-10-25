@@ -70,7 +70,7 @@ public class ItemService {
         item.setScopeId(scopeId);
         item.setCreatedBy(createdBy);
         TprItem saved = itemRepo.save(item);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 
@@ -84,7 +84,7 @@ public class ItemService {
         item.setDisplayName(displayName.trim());
         if (description != null) item.setDescription(description);
         TprItem saved = itemRepo.save(item);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 
@@ -98,6 +98,6 @@ public class ItemService {
             throw new IllegalStateException("Cannot delete item with active subscriptions");
         }
         itemRepo.delete(item);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
     }
 }

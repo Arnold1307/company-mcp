@@ -22,6 +22,7 @@ import reactor.core.scheduler.Scheduler;
 
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
 
 @Tag(name = "Versions")
@@ -50,8 +51,11 @@ public class VersionController {
     public Mono<Map<String, Object>> get(@PathVariable UUID itemId,
                                           @PathVariable UUID versionId,
                                           @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> toMap(versionService.findById(p.tenantId(), versionId)))
-                .subscribeOn(virtualScheduler);
+        return Mono.fromCallable(() -> {
+            TprItemVersion version = versionService.findById(p.tenantId(), versionId);
+            requireVersionBelongsToItem(version, itemId);
+            return toMap(version);
+        }).subscribeOn(virtualScheduler);
     }
 
     @Operation(summary = "Create a new version", responses = @ApiResponse(responseCode = "201"))
@@ -78,6 +82,7 @@ public class VersionController {
                                               @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
             return toMap(versionService.publish(p.tenantId(), versionId));
         }).subscribeOn(virtualScheduler);
     }
@@ -89,6 +94,7 @@ public class VersionController {
                                                 @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
             return toMap(versionService.deprecate(p.tenantId(), versionId));
         }).subscribeOn(virtualScheduler);
     }
@@ -100,8 +106,15 @@ public class VersionController {
                                               @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
             return toMap(versionService.archive(p.tenantId(), versionId));
         }).subscribeOn(virtualScheduler);
+    }
+
+    private void requireVersionBelongsToItem(TprItemVersion version, UUID itemId) {
+        if (!version.getItemId().equals(itemId)) {
+            throw new NoSuchElementException("Version " + version.getId() + " does not belong to item " + itemId);
+        }
     }
 
     private void checkWritePermission(TprItem item, TprPrincipal p) {

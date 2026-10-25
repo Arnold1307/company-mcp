@@ -27,7 +27,7 @@ public class TprResolver {
     private final ResolutionCache cache;
 
     public List<ResolvedItem> resolve(UUID tenantId, UUID userId, UUID projectId) {
-        var cacheKey = new ResolutionCache.CacheKey(userId, projectId);
+        var cacheKey = new ResolutionCache.CacheKey(tenantId, userId, projectId);
         List<ResolvedItem> cached = cache.get(cacheKey);
         if (cached != null) return cached;
 
@@ -82,7 +82,7 @@ public class TprResolver {
 
             result.add(new ResolvedItem(
                     winner.getId(), winner.getName(), winner.getDisplayName(),
-                    winner.getType(), winner.getScopeType(),
+                    winner.getDescription(), winner.getType(), winner.getScopeType(),
                     v.getContent(), v.getContentType().name(), v.getVersionNumber(), v.getId()));
         }
         return result;

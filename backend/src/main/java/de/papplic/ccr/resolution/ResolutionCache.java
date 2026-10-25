@@ -11,8 +11,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ResolutionCache {
 
     private static final long TTL_SECONDS = 300; // 5 minutes
+    private static final int MAX_ENTRIES = 1000;
 
-    public record CacheKey(UUID userId, UUID projectId) {}
+    public record CacheKey(UUID tenantId, UUID userId, UUID projectId) {}
 
     private record CacheEntry(List<ResolvedItem> items, Instant expiresAt) {}
 
@@ -28,14 +29,34 @@ public class ResolutionCache {
     }
 
     public void put(CacheKey key, List<ResolvedItem> items) {
+        if (cache.size() >= MAX_ENTRIES) {
+            evictExpired();
+        }
         cache.put(key, new CacheEntry(List.copyOf(items), Instant.now().plusSeconds(TTL_SECONDS)));
     }
 
-    public void invalidate(UUID userId, UUID projectId) {
-        cache.remove(new CacheKey(userId, projectId));
+    public void invalidate(UUID tenantId, UUID userId, UUID projectId) {
+        cache.remove(new CacheKey(tenantId, userId, projectId));
+    }
+
+    /**
+     * Evicts all cached entries belonging to the given tenant.
+     * Avoids invalidating unrelated tenants when an item or version changes.
+     */
+    public void invalidateTenant(UUID tenantId) {
+        if (tenantId == null) {
+            invalidateAll();
+            return;
+        }
+        cache.keySet().removeIf(key -> tenantId.equals(key.tenantId()));
     }
 
     public void invalidateAll() {
         cache.clear();
+    }
+
+    private void evictExpired() {
+        Instant now = Instant.now();
+        cache.entrySet().removeIf(e -> e.getValue().expiresAt().isBefore(now));
     }
 }
