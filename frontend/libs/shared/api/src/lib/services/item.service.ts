@@ -1,9 +1,10 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   CreateItemPayload,
   ItemType,
+  PagedResponse,
   ScopeType,
   TprItem,
   UpdateItemPayload,
@@ -37,6 +38,43 @@ export class ItemService {
     if (scope) params = params.set('scope', scope);
     if (projectSlug) params = params.set('projectSlug', projectSlug);
     return this.http.get<TprItem[]>(this.baseUrl, { params });
+  }
+
+  /**
+   * Lists catalog items with server-side pagination and returns items
+   * alongside header-derived metadata (totalCount, totalPages, page, size).
+   */
+  listPaged(
+    type?: ItemType,
+    scope?: ScopeType,
+    projectSlug?: string,
+    page = 0,
+    size = 12
+  ): Observable<PagedResponse<TprItem>> {
+    let params = new HttpParams()
+      .set('page', page.toString())
+      .set('size', size.toString());
+    if (type) params = params.set('type', type);
+    if (scope) params = params.set('scope', scope);
+    if (projectSlug) params = params.set('projectSlug', projectSlug);
+
+    return this.http
+      .get<TprItem[]>(this.baseUrl, { params, observe: 'response' })
+      .pipe(
+        map((res) => {
+          const totalCount = parseInt(res.headers.get('X-Total-Count') ?? '0', 10);
+          const totalPages = parseInt(res.headers.get('X-Total-Pages') ?? '1', 10);
+          const pageNumber = parseInt(res.headers.get('X-Page-Number') ?? `${page}`, 10);
+          const pageSize = parseInt(res.headers.get('X-Page-Size') ?? `${size}`, 10);
+          return {
+            items: res.body ?? [],
+            totalCount,
+            totalPages,
+            page: pageNumber,
+            size: pageSize,
+          };
+        })
+      );
   }
 
   /** Fetches a single catalog item by id. */

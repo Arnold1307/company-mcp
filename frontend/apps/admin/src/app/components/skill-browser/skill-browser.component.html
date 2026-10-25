@@ -84,5 +84,33 @@
         </li>
       }
     </ul>
+
+    <!-- Pagination -->
+    @if (totalPages() > 1) {
+      <nav class="browser__pagination" aria-label="Catalog pagination">
+        <div class="browser__pagination-info">
+          Showing {{ items().length }} of {{ totalCount() }} MCPs
+        </div>
+        <div class="browser__pagination-actions">
+          <button
+            type="button"
+            class="browser__pagination-btn browser__pagination-prev"
+            [disabled]="page() === 0"
+            (click)="prevPage()"
+          >
+            &larr; Previous
+          </button>
+          <span class="browser__pagination-current">Page {{ page() + 1 }} of {{ totalPages() }}</span>
+          <button
+            type="button"
+            class="browser__pagination-btn browser__pagination-next"
+            [disabled]="page() >= totalPages() - 1"
+            (click)="nextPage()"
+          >
+            Next &rarr;
+          </button>
+        </div>
+      </nav>
+    }
   }
 </section>

@@ -40,6 +40,10 @@ public class TprItem {
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
+    @Version
+    @Column(name = "opt_lock_version", nullable = false)
+    private Long optLockVersion = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
