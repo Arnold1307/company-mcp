@@ -185,6 +185,36 @@ class RestApiIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void listItems_withPagination_returnsPageAndHeaders() {
+        client.get().uri("/api/v1/items?page=0&size=4")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("X-Total-Count", "9")
+                .expectHeader().valueEquals("X-Page-Number", "0")
+                .expectHeader().valueEquals("X-Page-Size", "4")
+                .expectHeader().valueEquals("X-Total-Pages", "3")
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(4);
+    }
+
+    @Test
+    void listItems_invalidPaginationSize_returns400() {
+        client.get().uri("/api/v1/items?page=0&size=0")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void listItems_negativePaginationPage_returns400() {
+        client.get().uri("/api/v1/items?page=-1&size=10")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
     void authMe_returnsProjectsForBob() {
         client.get().uri("/api/v1/auth/me")
                 .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)

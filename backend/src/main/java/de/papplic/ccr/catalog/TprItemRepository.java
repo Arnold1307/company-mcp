@@ -1,6 +1,8 @@
 package de.papplic.ccr.catalog;
 
 import de.papplic.ccr.iam.ScopeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -26,5 +28,27 @@ public interface TprItemRepository extends JpaRepository<TprItem, UUID> {
             @Param("type") ItemType type,
             @Param("scopeType") ScopeType scopeType,
             @Param("scopeId") UUID scopeId
+    );
+
+    @Query(value = """
+        SELECT i FROM TprItem i
+        WHERE i.tenantId = :tenantId
+          AND (:type IS NULL OR i.type = :type)
+          AND (:scopeType IS NULL OR i.scopeType = :scopeType)
+          AND (:scopeId IS NULL OR i.scopeId = :scopeId)
+    """,
+    countQuery = """
+        SELECT COUNT(i) FROM TprItem i
+        WHERE i.tenantId = :tenantId
+          AND (:type IS NULL OR i.type = :type)
+          AND (:scopeType IS NULL OR i.scopeType = :scopeType)
+          AND (:scopeId IS NULL OR i.scopeId = :scopeId)
+    """)
+    Page<TprItem> findPageByFilters(
+            @Param("tenantId") UUID tenantId,
+            @Param("type") ItemType type,
+            @Param("scopeType") ScopeType scopeType,
+            @Param("scopeId") UUID scopeId,
+            Pageable pageable
     );
 }

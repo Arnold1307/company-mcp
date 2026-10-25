@@ -10,11 +10,13 @@ import {
 } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import {
+  DiffLine,
   Subscription,
   SubscriptionState,
   TprItem,
   TprItemVersion,
   canUserEditItem,
+  computeLineDiff,
   findPublished,
   isEffectivelyActive,
   isSubscriptionToggleable,
@@ -22,25 +24,8 @@ import {
 } from '@tpr/shared/types';
 
 /**
- * Read-only view of a single catalog item (`GET /api/v1/items/{id}`) with Edit
- * and Delete actions, its version history, and a subscription panel.
- *
- * Three independent loads run per route id, each with its own error channel so
- * a failing sub-resource never blanks the page:
- *  - the item metadata (`/items/{id}`),
- *  - its versions (`/items/{id}/versions`) — the `PUBLISHED` one is shown
- *    expanded, the rest listed as history with lifecycle badges,
- *  - the user's subscription record (derived from `/subscriptions`).
- *
- * Delete is a two-step interaction: the first click reveals an inline
- * confirmation, the second performs `DELETE /items/{id}`. Server errors are
- * surfaced in-place — 403 when the principal lacks the admin/editor role, and
- * 409 when the backend refuses the delete (a PFLICHT item or one with active
- * subscriptions).
- *
- * The subscription toggle honours the item's enforcement level: `PFLICHT` items
- * render a "Mandatory" badge with no control at all, `STANDARD` items offer
- * opt-out (and re-opt-in), `OPTIONAL` items offer opt-in (and opt-out again).
+ * Read-only view of a single catalog item (`GET /api/v1/items/{id}`) with Edit,
+ * Delete, and 1-Click Export Bundle actions, version history inspection, and diff comparison.
  */
 @Component({
   selector: 'app-item-detail',
@@ -73,13 +58,58 @@ export class ItemDetailComponent {
   readonly versionsLoading = signal(false);
   readonly versionsError = signal<string | null>(null);
 
-  /** The single `PUBLISHED` version, whose content is rendered in full. */
+  /** The single `PUBLISHED` version. */
   readonly publishedVersion = computed(() => findPublished(this.versions()));
 
-  /** Every version other than the published one, for the history list. */
+  /** ID of the currently selected/inspected version (null = default to published). */
+  readonly selectedVersionId = signal<string | null>(null);
+
+  /** Currently displayed version in detail view. */
+  readonly displayedVersion = computed<TprItemVersion | null>(() => {
+    const selectedId = this.selectedVersionId();
+    if (!selectedId) {
+      return this.publishedVersion();
+    }
+    return this.versions().find((v) => v.id === selectedId) ?? this.publishedVersion();
+  });
+
+  /** Every version other than the currently displayed one, for the history list. */
   readonly versionHistory = computed(() => {
-    const published = this.publishedVersion();
-    return this.versions().filter((v) => v.id !== published?.id);
+    const displayed = this.displayedVersion();
+    return this.versions().filter((v) => v.id !== displayed?.id);
+  });
+
+  // --- Diff & Comparison ---------------------------------------------------
+
+  readonly compareMode = signal(false);
+  readonly diffBaseId = signal<string | null>(null);
+  readonly diffTargetId = signal<string | null>(null);
+
+  readonly diffBaseVersion = computed<TprItemVersion | null>(() => {
+    const baseId = this.diffBaseId();
+    if (baseId) {
+      const match = this.versions().find((v) => v.id === baseId);
+      if (match) return match;
+    }
+    return this.publishedVersion() ?? this.versions()[0] ?? null;
+  });
+
+  readonly diffTargetVersion = computed<TprItemVersion | null>(() => {
+    const targetId = this.diffTargetId();
+    if (targetId) {
+      const match = this.versions().find((v) => v.id === targetId);
+      if (match) return match;
+    }
+    const base = this.diffBaseVersion();
+    const other = this.versions().find((v) => v.id !== base?.id);
+    return other ?? base;
+  });
+
+  readonly diffLines = computed<DiffLine[]>(() => {
+    if (!this.compareMode()) return [];
+    const base = this.diffBaseVersion();
+    const target = this.diffTargetVersion();
+    return computeLineDiff(base?.content ?? '', target?.content ?? '');
   });
 
   // --- Subscription --------------------------------------------------------
@@ -151,6 +181,14 @@ export class ItemDetailComponent {
       next: (versions) => {
         this.versions.set(versions);
         this.versionsLoading.set(false);
+        const pub = findPublished(versions);
+        if (pub) {
+          this.diffBaseId.set(pub.id);
+        }
+        const nonPub = versions.find((v) => v.id !== pub?.id);
+        if (nonPub) {
+          this.diffTargetId.set(nonPub.id);
+        }
       },
       error: (err) => {
         this.versions.set([]);
@@ -174,6 +212,43 @@ export class ItemDetailComponent {
         this.subscriptionError.set(toApiError(err).message);
       },
     });
+  }
+
+  // --- Actions -------------------------------------------------------------
+
+  inspectVersion(id: string | null): void {
+    this.selectedVersionId.set(id);
+  }
+
+  toggleCompareMode(): void {
+    this.compareMode.update((v) => !v);
+  }
+
+  setDiffBase(id: string): void {
+    this.diffBaseId.set(id);
+  }
+
+  setDiffTarget(id: string): void {
+    this.diffTargetId.set(id);
+  }
+
+  exportBundle(): void {
+    const it = this.item();
+    if (!it) return;
+    const bundle = {
+      item: it,
+      versions: this.versions(),
+      exportedAt: new Date().toISOString(),
+    };
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `mcp-${it.name}-bundle.json`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   /**

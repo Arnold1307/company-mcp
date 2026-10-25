@@ -6,3 +6,4 @@ export * from './lib/models/user-profile.model';
 export * from './lib/models/token.model';
 export * from './lib/models/project.model';
 export * from './lib/models/search.model';
+export * from './lib/diff.util';
