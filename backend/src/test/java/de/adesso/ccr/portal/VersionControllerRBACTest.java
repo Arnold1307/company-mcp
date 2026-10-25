@@ -74,4 +74,18 @@ class VersionControllerRBACTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isCreated();
     }
+
+    @Test
+    void deprecateVersion_crossItemIdor_returns404() {
+        // Bob is EDITOR on demo-shop (ITEM_CODE_FORMATTER_PROJECT), so checkWritePermission passes,
+        // but VERSION_COMPANY_STYLE_GUIDE belongs to ITEM_COMPANY_STYLE_GUIDE (TENANT scope).
+        // Must return 404 Not Found to prevent cross-item lifecycle manipulation.
+        String crossItemDeprecateUri = "/api/v1/items/" + TestSeeds.ITEM_CODE_FORMATTER_PROJECT
+                + "/versions/" + TestSeeds.VERSION_COMPANY_STYLE_GUIDE + "/deprecate";
+
+        client.put().uri(crossItemDeprecateUri)
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .exchange()
+                .expectStatus().isNotFound();
+    }
 }

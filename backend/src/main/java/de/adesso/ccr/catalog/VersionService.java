@@ -59,7 +59,7 @@ public class VersionService {
         version.setContentType(contentType);
         version.setContent(content);
         TprItemVersion saved = versionRepo.save(version);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 
@@ -81,7 +81,7 @@ public class VersionService {
                 });
         version.setLifecycle(Lifecycle.PUBLISHED);
         TprItemVersion saved = versionRepo.save(version);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 
@@ -94,7 +94,7 @@ public class VersionService {
         }
         version.setLifecycle(Lifecycle.DEPRECATED);
         TprItemVersion saved = versionRepo.save(version);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 
@@ -107,7 +107,7 @@ public class VersionService {
         }
         version.setLifecycle(Lifecycle.ARCHIVED);
         TprItemVersion saved = versionRepo.save(version);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 }

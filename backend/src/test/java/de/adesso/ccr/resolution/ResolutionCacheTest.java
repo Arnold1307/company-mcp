@@ -1,0 +1,40 @@
+package de.adesso.ccr.resolution;
+
+import de.adesso.ccr.catalog.ItemType;
+import de.adesso.ccr.iam.ScopeType;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ResolutionCacheTest {
+
+    @Test
+    void invalidateTenant_evictsOnlyMatchingTenant() {
+        ResolutionCache cache = new ResolutionCache();
+        UUID tenantA = UUID.randomUUID();
+        UUID tenantB = UUID.randomUUID();
+        UUID userA = UUID.randomUUID();
+        UUID userB = UUID.randomUUID();
+
+        ResolvedItem itemA = new ResolvedItem(
+                UUID.randomUUID(), "skill-a", "Skill A", "Desc A",
+                ItemType.TOOL, ScopeType.TENANT, "content-a", "SKILL_MARKDOWN", "1.0.0", UUID.randomUUID());
+        ResolvedItem itemB = new ResolvedItem(
+                UUID.randomUUID(), "skill-b", "Skill B", "Desc B",
+                ItemType.TOOL, ScopeType.TENANT, "content-b", "SKILL_MARKDOWN", "1.0.0", UUID.randomUUID());
+
+        var keyA = new ResolutionCache.CacheKey(tenantA, userA, null);
+        var keyB = new ResolutionCache.CacheKey(tenantB, userB, null);
+
+        cache.put(keyA, List.of(itemA));
+        cache.put(keyB, List.of(itemB));
+
+        cache.invalidateTenant(tenantA);
+
+        assertThat(cache.get(keyA)).isNull();
+        assertThat(cache.get(keyB)).containsExactly(itemB);
+    }
+}

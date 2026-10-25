@@ -64,16 +64,20 @@ public class McpToolProvider {
                 .filter(item -> lowerQuery.isEmpty()
                         || item.name().toLowerCase().contains(lowerQuery)
                         || item.displayName().toLowerCase().contains(lowerQuery)
+                        || (item.description() != null && item.description().toLowerCase().contains(lowerQuery))
                         || (item.contentType() != null && item.contentType().toLowerCase().contains(lowerQuery)))
                 .map(item -> {
                     // Record SEARCH telemetry
                     telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
                             item.versionId(), projectId, UsageAction.SEARCH);
+                    String desc = item.description() != null && !item.description().isBlank()
+                            ? item.description()
+                            : (item.contentType() != null ? item.contentType() : "");
                     return Map.of(
                             "name", item.name(),
                             "displayName", item.displayName(),
                             "type", item.type().name(),
-                            "description", item.contentType() != null ? item.contentType() : "");
+                            "description", desc);
                 })
                 .toList();
     }

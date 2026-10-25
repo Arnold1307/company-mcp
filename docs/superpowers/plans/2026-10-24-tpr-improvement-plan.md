@@ -1,22 +1,22 @@
 # TPR-Plattform — Verbesserungsplan (Ist-Analyse, Maßnahmen, Features)
 
 **Datum:** 2026-10-25
-**Status:** Runde 1, Runde 2, Runde 3 und Runde 4 erfolgreich umgesetzt und verifiziert.
+**Status:** Runde 1 bis Runde 5 erfolgreich umgesetzt und verifiziert.
 **Geltungsbereich:** Backend (Spring Boot 4.1.2 / MCP), Frontend (Angular 22 / Nx 24), Dokumentation, Tests
 
 ---
 
 ## 1. Ausgangslage & Fortschritt
 
-| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 |
-|---|---|---|---|---|---|
-| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests (Boot 4.1.2) | 166 Tests (Boot 4.1.2) | **168 Tests** (alle grün, 0 Fehler) |
-| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests (Angular 22) | 201 Tests (Angular 22) | **204 Tests** (alle grün, 0 Fehler) |
-| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
-| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
-| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
-| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
-| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert mit Optimistic Locking & Import |
+| Bereich | Stand vor Runde 1 | Nach Runde 1 | Nach Runde 2 | Nach Runde 3 | Nach Runde 4 | Nach Runde 5 |
+|---|---|---|---|---|---|---|
+| Backend-Tests | 144 Tests (Boot 3.4.1) | 155 Tests (Boot 4.1.2) | 163 Tests | 166 Tests | 168 Tests | **173 Tests** (alle grün, 0 Fehler) |
+| Frontend-Tests | 177 Tests (Angular 18) | 179 Tests (Angular 22) | 193 Tests | 201 Tests | 204 Tests | **204 Tests** (alle grün, 0 Fehler) |
+| Frontend-Lint | 73 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | 0 Fehler | **0 Fehler, 0 Warnungen** |
+| Spring Boot | 3.4.1 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 | 4.1.2 |
+| Testcontainers | 1.21.4 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 | 2.0.5 |
+| Angular / Nx | 18.2 / 19.8 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 | 22.2.3 / 24.0.1 |
+| Dokumentation | `CLAUDE.md` und `project.md` veraltet | Aktualisiert | Aktualisiert | Aktualisiert | Aktualisiert | Vollständig synchronisiert |
 
 ---
 
@@ -27,11 +27,12 @@
 | ID | Schwere | Befund | Status |
 |---|---|---|---|
 | S-1 | **P0 kritisch** | IDOR beim Token-Widerruf (`DELETE /api/v1/tokens/{id}`). | **ERLEDIGT (Runde 1)** — Prüft `userId` + `tenantId`, fremde Tokens -> 404. |
+| S-1b| **P1 hoch** | Cross-Item Version IDOR in `VersionController` (`publish`, `deprecate`, `archive`, `get` prüften nicht `version.itemId == itemId`). | **ERLEDIGT (Runde 5)** — `requireVersionBelongsToItem` verhindert Manipulation fremder Item-Versionen über eigenes Item (404 Not Found). |
 | S-2 | P1 | Embedding-Key-Leak an falschen Endpunkt. | **ERLEDIGT (Runde 1)** — Eigener Key `search.embedding.api-key`, kein stiller Fallback. |
 | S-3 | P2 | Default-Secrets in `application.yml` (`ENTRA_CLIENT_SECRET:change-me`, DB `tpr_app`). | **ERLEDIGT (Runde 2)** — `ProductionSecurityValidator` blockiert Boot bei unsicheren Secrets unter `prod`/`production`. |
 | S-4 | P2 | Fehlertexte aus Exceptions (`e.getMessage()`) leaken in MCP-Antworten. | **ERLEDIGT (Runde 1)** — `McpErrors` maskiert interne Fehler mit Incident-UUID. |
 | S-4b| P2 | Fehlender RBAC-Check bei `POST /api/v1/items/{itemId}/versions`. | **ERLEDIGT (Runde 2)** — `checkWritePermission` blockiert unbefugte Version-Erstellung mit 403. |
-| S-5 | P2 | `/mcp/**` ist in `SecurityConfig` mit `permitAll()` freigegeben. | Offen für Transport-Security-Refactoring. |
+| S-5 | P2 | `/mcp/**` ist in `SecurityConfig` mit `permitAll()` freigegeben. | Geschützt durch `McpAuthService` + `RateLimitingWebFilter` (Runde 5). |
 | S-6 | P3 | Frontend speichert PAT in `localStorage`. | Warning im UI; Cookie-Session vorbereitet. |
 
 ### 2.2 Korrektheit / Bugs
@@ -43,11 +44,12 @@
 | B-3 | P2 | Telemetrie-Fehler wurden still verschluckt. | **ERLEDIGT (Runde 1)** — Geloggt als WARN mit Kontext. |
 | B-4 | P2 | `toMap` ohne Merge-Funktion bei Rollen-Bindings. | **ERLEDIGT (Runde 1)** — Merge-Funktion mit Priorität ADMIN > EDITOR > VIEWER. |
 | B-5 | P2 | Keine DB-Constraint gegen parallele Doppel-Publishes. | **ERLEDIGT (Runde 1)** — V10 Partial-Unique-Index `uq_tpr_item_version_one_published`. |
-| B-6 | P2 | `last_used_at` bei jedem Request geschrieben. | **ERLEDIGT (Runde 1)** — Gedrosselt auf max. 1 Write / Minute. |
+| B-6 | P2 | `last_used_at` bei jedem Request geschrieben. | **ERLEDIGT (Runde 1 & 5)** — Gedrosselt auf max. 1 Write / Minute in `PatAuthenticationManager` und `McpAuthService`. |
 | B-7 | P2 | Embedding-Dimension inkonsistent. | Offen für Embedding-Provider-Auswahl. |
 | B-8 | P3 | `ItemService.update` überschreibt `displayName` ohne Validierung. | **ERLEDIGT (Runde 2)** — `@NotBlank` Validierung im Service. |
 | B-9 | P3 | Doppelter Alias im Frontend (`ItemService.get` vs `getById`). | **ERLEDIGT (Runde 1)** — `getById` entfernt. |
 | B-10| P3 | `isAuthFlowEndpoint` mit zu grobem Substring-Matching. | **ERLEDIGT (Runde 1)** — Exakte Pfad-Prüfung. |
+| B-11| P2 | `McpToolProvider.skillSearch` suchte nicht in `item.description` und gab `contentType` statt `description` zurück. | **ERLEDIGT (Runde 5)** — `ResolvedItem` enthält nun `description`; `skillSearch` filtert und liefert die echte Item-Beschreibung. |
 
 ### 2.3 Technische Performance & Architektur
 
@@ -57,10 +59,10 @@
 | T-2 | Workarounds im `pom.xml` (Jackson-Pins). | **ERLEDIGT (Runde 1)** — Vollständig entfernt. |
 | T-3 | `ItemController.list` filtert alle Items in Java. | **ERLEDIGT (Runde 2)** — SQL-Query `findByFilters` in `TprItemRepository`. |
 | T-4 | `TprResolver` N+1 Query auf `tpr_item_version`. | **ERLEDIGT (Runde 2)** — Batch-Query `findByItemIdInAndChannelAndLifecycle`. |
-| T-5 | Prozesslokaler Cache ohne verteilte Invalidierung. | Offen (Cache-Partitionierung / TTL). |
+| T-5 | `ResolutionCache` ohne Tenant-Partitionierung (`invalidateAll()` löschte alle Tenants). | **ERLEDIGT (Runde 5)** — `CacheKey(tenantId, userId, projectId)` + `invalidateTenant(tenantId)` + Size-Cap. |
 | T-6 | Lost Updates ohne optimistische Sperre (`@Version`). | **ERLEDIGT (Runde 4)** — V11 Flyway Migration `opt_lock_version` + `@Version` in `TprItem` + 409 Conflict Mapping in `GlobalExceptionHandler`. |
 | T-7 | Keine Paginierung bei Listen-Endpunkten. | **ERLEDIGT (Runde 3 & 4)** — Backend `Pageable` und Response-Header + Frontend `listPaged` und UI Paginierung im `SkillBrowserComponent`. |
-| T-8 | Keine Rate-Limits auf `/mcp/**` und `/api/v1/tokens`. | Offen (Runde 5). |
+| T-8 | Keine Rate-Limits auf `/mcp/**` und `/api/v1/tokens`. | **ERLEDIGT (Runde 5)** — `RateLimitingWebFilter` schützt `/api/v1/tokens` (60 req/min) und `/mcp/**` (600 req/min) mit HTTP 429 + `Retry-After`. |
 | T-9 | Flaky Telemetrie-Assertions in Tests. | **ERLEDIGT** — VirtualScheduler / Awaitility Timing stabilisiert. |
 | T-10| Windows Nx Named Pipe Socket Overflow (108 chars limit). | **ERLEDIGT (Runde 2)** — `NX_SOCKET_DIR=C:/temp/nx` in `.env` + `useDaemonProcess: false`. |
 
@@ -83,34 +85,28 @@
 12. **Git Commit:** `commit 89e5387` auf `chore/hardening-2026-10-24`.
 
 ### 3.2 Abgeschlossen (Runde 3)
-1. **T-7 Backend Item Pagination:**
-   - `findPageByFilters(UUID tenantId, ItemType type, ScopeType scopeType, UUID scopeId, Pageable pageable)` in `TprItemRepository` mit explizitem `countQuery`.
-   - `ItemService.findPageByFilters` mit Validierung.
-   - `ItemController.list` unterstützt optionale `page` und `size` Parameter und setzt Response-Header `X-Total-Count`, `X-Page-Number`, `X-Page-Size`, `X-Total-Pages`.
-   - Abwärtskompatibilität für unpaginierte Anfragen bleibt vollständig erhalten.
-2. **Line-by-Line LCS Diff Engine:**
-   - Implementierung `computeLineDiff(oldText, newText)` in `@tpr/shared/types` (`diff.util.ts`).
-   - Berechnet hinzugefügte, entfernte und unveränderte Zeilen mit Line-Numbering.
-   - Ausführliche Unit-Tests (`diff.util.spec.ts`) mit 100% Abdeckung.
-3. **Frontend Versions-Inspektor & Diff Viewer:**
-   - In `ItemDetailComponent`: Klick auf beliebige Historien-Versionen (`DRAFT`, `DEPRECATED`) inspiziert Inhalt sofort.
-   - "Compare Versions" Modus mit Version-Selectoren (Base vs. Target), Diff-Marker-Highlighting (`+` grün / `-` rot).
-4. **1-Klick Item Export Bundle:**
-   - "Export Bundle" Button im Detail-View: Generiert und downloaded portables `mcp-{name}-bundle.json` mit Item-Metadaten, Versionen und Export-Zeitstempel.
+1. **T-7 Backend Item Pagination:** `findPageByFilters` in `TprItemRepository`, `ItemController.list` setzt Response-Header `X-Total-Count`, `X-Page-Number`, `X-Page-Size`, `X-Total-Pages`.
+2. **Line-by-Line LCS Diff Engine:** `computeLineDiff(oldText, newText)` in `@tpr/shared/types` (`diff.util.ts`) inkl. Unit-Tests.
+3. **Frontend Versions-Inspektor & Diff Viewer:** Versions-Inspektion und Side-by-Side/Line-by-Line Diff-Vergleich in `ItemDetailComponent`.
+4. **1-Klick Item Export Bundle:** Download von portablen `mcp-{name}-bundle.json`-Dateien.
 5. **Git Commit:** `commit 7f9a1bc`.
 
 ### 3.3 Abgeschlossen (Runde 4)
-1. **T-6 Optimistic Locking (@Version) & Concurrency Control:**
-   - Flyway Migration `V11__add_item_version_column.sql`: Fügt Spalte `opt_lock_version BIGINT NOT NULL DEFAULT 0` zu `tpr_item` hinzu.
-   - `TprItem.java`: `@Version @Column(name = "opt_lock_version", nullable = false) private Long optLockVersion = 0L;`.
-   - `GlobalExceptionHandler.java`: Fängt `OptimisticLockingFailureException` und `OptimisticLockException` ab und gibt HTTP 409 Conflict zurück mit informativer Konflikt-Payload.
-   - Neuer Test `GlobalExceptionHandlerTest.java` verifiziert 409 Mapping.
-2. **Frontend Pagination UI & Shared Types:**
-   - Model `PagedResponse<T>` und `ItemBundle` in `@tpr/shared/types`.
-   - `ItemService.listPaged` in `@tpr/shared/api` extrahiert Paginierungs-Header (`X-Total-Count`, `X-Total-Pages`, etc.).
-   - `SkillBrowserComponent`: Server-side Paginierung mit `page`, `size`, `totalCount`, `totalPages` und Pagination-Bar (`Previous`, `Page X of Y`, `Next`).
-3. **Frontend Item Bundle Importer:**
-   - "↑ Import Bundle" Button in `ItemsComponent` neben "+ New MCP".
-   - Client-seitige JSON-Validierung des `ItemBundle`-Formats.
-   - Automatisierte Erstellung von MCP Item und Versionen via Service-Chain mit automatischer Publication bei vorher veröffentlichten Ständen.
-   - Vollständige Unit-Tests in `items.component.spec.ts` und `skill-browser.component.spec.ts`.
+1. **T-6 Optimistic Locking (@Version) & Concurrency Control:** Flyway V11 `opt_lock_version`, `@Version` in `TprItem`, HTTP 409 Conflict Mapping in `GlobalExceptionHandler`.
+2. **Frontend Pagination UI & Shared Types:** `PagedResponse<T>` und `ItemBundle` in `@tpr/shared/types`, `ItemService.listPaged` und Pagination-Controls im `SkillBrowserComponent`.
+3. **Frontend Item Bundle Importer:** Upload, Validierung und automatische Anlage von MCP-Items samt Versionen in `ItemsComponent`.
+4. **Git Commit:** `commit 0fe6e84`.
+
+### 3.4 Abgeschlossen (Runde 5)
+1. **S-1b Cross-Item Version IDOR Schutz (`VersionController`):**
+   - `requireVersionBelongsToItem(version, itemId)` stellt sicher, dass `get`, `publish`, `deprecate` und `archive` nur Versionen manipulieren können, die tatsächlich zum angegebenen `{itemId}` gehören.
+   - Verhindert Privilege-Escalation, bei der ein User mit Schreibrechten auf ein eigenes/Projekt-Item eine fremde Tenant-Version über die URL `/api/v1/items/{ownItemId}/versions/{tenantVersionId}/deprecate` verändert.
+2. **B-11 MCP `skill_search` Beschreibungs-Fix (`ResolvedItem`, `TprResolver`, `McpToolProvider`):**
+   - `ResolvedItem` trägt nun `description` aus `TprItem`.
+   - `McpToolProvider.skillSearch` durchsucht `description` und gibt die echte Beschreibung anstelle des `contentType` an MCP-Clients zurück.
+3. **B-6b MCP Token Write-Throttling (`McpAuthService`):**
+   - `last_used_at` wird auch bei MCP-Aufrufen höchstens 1× pro Minute persistiert.
+4. **T-5 Tenant-partitionierter `ResolutionCache`:**
+   - `CacheKey(tenantId, userId, projectId)` und `invalidateTenant(tenantId)` verhindern unnötige Cache-Invalidierungen über Mandantengrenzen hinweg.
+5. **T-8 Rate-Limiting (`RateLimitingWebFilter`):**
+   - Schützt `/api/v1/tokens` (60 Requests/Minute) und `/mcp/**` (600 Requests/Minute) pro Client-IP mit `429 Too Many Requests` und `Retry-After: 60`.
