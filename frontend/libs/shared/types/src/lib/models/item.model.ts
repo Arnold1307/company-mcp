@@ -7,6 +7,8 @@
  * into strongly typed objects.
  */
 
+import { Channel, ContentType, Lifecycle } from './version.model';
+
 /** Kind of catalog entry. Mirrors backend {@code ItemType}. */
 export type ItemType = 'TOOL' | 'PROMPT' | 'RESOURCE';
 
@@ -29,6 +31,36 @@ export const ITEM_TYPES: readonly ItemType[] = ['TOOL', 'PROMPT', 'RESOURCE'];
 
 /** The three scopes in display order, for building scope selectors. */
 export const SCOPE_TYPES: readonly ScopeType[] = ['TENANT', 'PROJECT', 'USER'];
+
+/** Generic paginated response with header-derived metadata. */
+export interface PagedResponse<T> {
+  items: T[];
+  totalCount: number;
+  totalPages: number;
+  page: number;
+  size: number;
+}
+
+/** Portable bundle format for exporting and importing MCP catalog items. */
+export interface ItemBundle {
+  formatVersion: string;
+  exportedAt: string;
+  item: {
+    name: string;
+    displayName: string;
+    description?: string;
+    type: ItemType;
+    scopeType: ScopeType;
+    scopeId?: string;
+  };
+  versions?: Array<{
+    versionNumber: string;
+    channel?: Channel;
+    lifecycle?: Lifecycle;
+    contentType: ContentType;
+    content: string;
+  }>;
+}
 
 /**
  * Request body for `POST /api/v1/items`. Mirrors backend
