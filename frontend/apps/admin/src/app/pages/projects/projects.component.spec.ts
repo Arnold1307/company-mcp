@@ -4,13 +4,13 @@ import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { ProjectService } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
-import { Project, UserProfile } from '@tpr/shared/types';
+import { Project, ResolvedMcpItem, UserProfile } from '@tpr/shared/types';
 import { ProjectsComponent } from './projects.component';
 
 describe('ProjectsComponent', () => {
   let fixture: ComponentFixture<ProjectsComponent>;
   let component: ProjectsComponent;
-  let projectService: { list: jest.Mock };
+  let projectService: { list: jest.Mock; resolveEffectiveSet: jest.Mock };
   let currentUser: ReturnType<typeof signal<UserProfile | null>>;
 
   const sampleProject: Project = {
@@ -19,9 +19,23 @@ describe('ProjectsComponent', () => {
     name: 'Demo Shop',
   };
 
+  const sampleResolved: ResolvedMcpItem[] = [
+    {
+      itemId: 'item-1',
+      name: 'code-formatter',
+      displayName: 'Code Formatter',
+      description: 'Project formatter override',
+      type: 'TOOL',
+      scopeType: 'PROJECT',
+      versionNumber: '1.2.0',
+      contentType: 'TOOL_DEFINITION',
+    },
+  ];
+
   beforeEach(async () => {
     projectService = {
       list: jest.fn().mockReturnValue(of([sampleProject])),
+      resolveEffectiveSet: jest.fn().mockReturnValue(of(sampleResolved)),
     };
     currentUser = signal<UserProfile | null>({
       userId: 'user-1',
@@ -82,5 +96,23 @@ describe('ProjectsComponent', () => {
     expect(snippet).toContain('tpr-demo-shop');
     expect(snippet).toContain('--project');
     expect(snippet).toContain('demo-shop');
+  });
+
+  it('loads and renders effective MCP set preview for a project', () => {
+    component.openEffectivePreview('demo-shop');
+    fixture.detectChanges();
+
+    expect(projectService.resolveEffectiveSet).toHaveBeenCalledWith('demo-shop');
+    expect(component.previewOpen()).toBe(true);
+    expect(component.previewItems()).toEqual(sampleResolved);
+
+    const panel = fixture.nativeElement.querySelector('[data-testid="effective-preview-panel"]');
+    expect(panel).not.toBeNull();
+    expect(panel.textContent).toContain('Code Formatter');
+    expect(panel.textContent).toContain('Won by PROJECT');
+
+    component.closeEffectivePreview();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="effective-preview-panel"]')).toBeNull();
   });
 });
