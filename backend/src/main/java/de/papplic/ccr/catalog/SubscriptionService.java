@@ -47,7 +47,7 @@ public class SubscriptionService {
                 });
         sub.setOptedIn(optedIn);
         Subscription saved = subscriptionRepo.save(sub);
-        cache.invalidateAll();
+        cache.invalidateTenant(tenantId);
         return saved;
     }
 
@@ -71,7 +71,7 @@ public class SubscriptionService {
         subscriptionRepo.findByUserIdAndItemId(userId, itemId)
                 .ifPresent(sub -> {
                     subscriptionRepo.delete(sub);
-                    cache.invalidateAll();
+                    cache.invalidateTenant(tenantId);
                 });
     }
 }

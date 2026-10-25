@@ -9,6 +9,7 @@ public record ResolvedItem(
         UUID itemId,
         String name,
         String displayName,
+        String description,
         ItemType type,
         ScopeType scopeType,
         String content,
