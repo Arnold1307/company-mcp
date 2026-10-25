@@ -11,8 +11,27 @@
  */
 export type Lifecycle = 'DRAFT' | 'PUBLISHED' | 'DEPRECATED' | 'ARCHIVED';
 
-/** Encoding of a version's payload. Mirrors backend {@code ContentType}. */
-export type ContentType = 'MARKDOWN' | 'TEXT' | 'JSON';
+/**
+ * Encoding of a version's payload. Mirrors backend {@code ContentType}.
+ * Legacy short values (`MARKDOWN`, `TEXT`, `JSON`) are preserved in the union
+ * for backward compatibility with older test fixtures.
+ */
+export type ContentType =
+  | 'TOOL_DEFINITION'
+  | 'PROMPT_TEMPLATE'
+  | 'RESOURCE_TEXT'
+  | 'SKILL_MARKDOWN'
+  | 'MARKDOWN'
+  | 'TEXT'
+  | 'JSON';
+
+/** Canonical backend {@link ContentType} values in display order. */
+export const CONTENT_TYPES: readonly ContentType[] = [
+  'PROMPT_TEMPLATE',
+  'TOOL_DEFINITION',
+  'RESOURCE_TEXT',
+  'SKILL_MARKDOWN',
+];
 
 /** Release channel a version belongs to. Mirrors backend {@code Channel}. */
 export type Channel = 'STABLE' | 'BETA';

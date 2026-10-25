@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -10,6 +11,8 @@ import {
 } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import {
+  CONTENT_TYPES,
+  ContentType,
   DiffLine,
   Subscription,
   SubscriptionState,
@@ -25,12 +28,14 @@ import {
 
 /**
  * Read-only view of a single catalog item (`GET /api/v1/items/{id}`) with Edit,
- * Delete, and 1-Click Export Bundle actions, version history inspection, and diff comparison.
+ * Delete, and 1-Click Export Bundle actions, version history inspection, diff comparison,
+ * and interactive version lifecycle management (Create Draft, Publish, Deprecate, Archive)
+ * for authorized editors.
  */
 @Component({
   selector: 'app-item-detail',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './item-detail.component.html',
   styleUrl: './item-detail.component.scss',
 })
@@ -41,6 +46,8 @@ export class ItemDetailComponent {
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+
+  readonly contentTypes = CONTENT_TYPES;
 
   readonly item = signal<TprItem | null>(null);
   readonly loading = signal(false);
@@ -58,6 +65,15 @@ export class ItemDetailComponent {
   readonly versionsLoading = signal(false);
   readonly versionsError = signal<string | null>(null);
 
+  // --- Version creation & lifecycle studio ---------------------------------
+
+  readonly showNewVersionForm = signal(false);
+  readonly newVersionNumber = signal('');
+  readonly newVersionContentType = signal<ContentType>('PROMPT_TEMPLATE');
+  readonly newVersionContent = signal('');
+  readonly versionActionLoading = signal(false);
+  readonly versionActionError = signal<string | null>(null);
+
   /** The single `PUBLISHED` version. */
   readonly publishedVersion = computed(() => findPublished(this.versions()));
 
@@ -68,9 +84,9 @@ export class ItemDetailComponent {
   readonly displayedVersion = computed<TprItemVersion | null>(() => {
     const selectedId = this.selectedVersionId();
     if (!selectedId) {
-      return this.publishedVersion();
+      return this.publishedVersion() ?? this.versions()[0] ?? null;
     }
-    return this.versions().find((v) => v.id === selectedId) ?? this.publishedVersion();
+    return this.versions().find((v) => v.id === selectedId) ?? this.publishedVersion() ?? this.versions()[0] ?? null;
   });
 
   /** Every version other than the currently displayed one, for the history list. */
@@ -232,6 +248,79 @@ export class ItemDetailComponent {
     this.diffTargetId.set(id);
   }
 
+  openNewVersionForm(): void {
+    const it = this.item();
+    const defaultType: ContentType =
+      it?.type === 'TOOL'
+        ? 'TOOL_DEFINITION'
+        : it?.type === 'RESOURCE'
+          ? 'RESOURCE_TEXT'
+          : 'PROMPT_TEMPLATE';
+    const current = this.displayedVersion();
+    this.newVersionNumber.set('');
+    this.newVersionContentType.set(defaultType);
+    this.newVersionContent.set(current?.content ?? '');
+    this.versionActionError.set(null);
+    this.showNewVersionForm.set(true);
+  }
+
+  cancelNewVersionForm(): void {
+    this.showNewVersionForm.set(false);
+    this.versionActionError.set(null);
+  }
+
+  createDraftVersion(): void {
+    const it = this.item();
+    const versionNumber = this.newVersionNumber().trim();
+    const content = this.newVersionContent().trim();
+    if (!it || !versionNumber || !content || this.versionActionLoading()) {
+      this.versionActionError.set('Version number and content are required.');
+      return;
+    }
+
+    this.versionActionLoading.set(true);
+    this.versionActionError.set(null);
+    this.versionService
+      .create(it.id, {
+        versionNumber,
+        contentType: this.newVersionContentType(),
+        content,
+      })
+      .subscribe({
+        next: (created) => {
+          this.versions.update((list) => [created, ...list]);
+          this.selectedVersionId.set(created.id);
+          this.showNewVersionForm.set(false);
+          this.versionActionLoading.set(false);
+        },
+        error: (err) => {
+          this.versionActionLoading.set(false);
+          this.versionActionError.set(toApiError(err).message);
+        },
+      });
+  }
+
+  transitionVersion(
+    versionId: string,
+    action: 'publish' | 'deprecate' | 'archive',
+  ): void {
+    const it = this.item();
+    if (!it || this.versionActionLoading()) return;
+
+    this.versionActionLoading.set(true);
+    this.versionActionError.set(null);
+    this.versionService[action](it.id, versionId).subscribe({
+      next: () => {
+        this.versionActionLoading.set(false);
+        this.loadVersions(it.id);
+      },
+      error: (err) => {
+        this.versionActionLoading.set(false);
+        this.versionActionError.set(toApiError(err).message);
+      },
+    });
+  }
+
   exportBundle(): void {
     const it = this.item();
     if (!it) return;
@@ -252,8 +341,7 @@ export class ItemDetailComponent {
   }
 
   /**
-   * Flips the user's subscription for this item. No-ops for PFLICHT items and
-   * while a save is already in flight.
+   * Flips the user's subscription for this item. No-ops while a save is already in flight.
    */
   toggleSubscription(): void {
     const item = this.item();
@@ -275,7 +363,7 @@ export class ItemDetailComponent {
     });
   }
 
-  /** Drops the explicit record, reverting the item to its enforcement default. */
+  /** Drops the explicit record, reverting the item to its default state. */
   resetSubscription(): void {
     const item = this.item();
     if (!item || !this.subscription() || this.subscriptionSaving()) {
