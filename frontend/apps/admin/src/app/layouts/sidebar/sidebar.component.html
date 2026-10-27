@@ -2,7 +2,7 @@
   <div class="sidebar__group">
     <p class="sidebar__heading" id="sidebar-nav-heading">Navigate</p>
     <ul class="sidebar__list" aria-labelledby="sidebar-nav-heading">
-      @for (item of navItems(); track item.path) {
+      @for (item of [...navItems(), ...adminNavItems()]; track item.path) {
         <li>
           <a
             class="sidebar__link"

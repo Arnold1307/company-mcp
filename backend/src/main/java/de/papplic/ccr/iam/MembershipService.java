@@ -1,5 +1,6 @@
 package de.papplic.ccr.iam;
 
+import de.papplic.ccr.audit.AuditEventService;
 import de.papplic.ccr.resolution.ResolutionCache;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -33,6 +34,7 @@ public class MembershipService {
     private final AppUserRepository userRepo;
     private final ProjectRepository projectRepo;
     private final ResolutionCache resolutionCache;
+    private final AuditEventService auditEventService;
 
     /** A role binding together with the user it belongs to. */
     public record Member(RoleBinding binding, AppUser user) {}
@@ -61,6 +63,10 @@ public class MembershipService {
      * @throws IllegalStateException  if this would downgrade the last tenant ADMIN
      */
     public Member setRole(UUID tenantId, UUID userId, ScopeType scopeType, UUID scopeId, Role role) {
+        return setRole(tenantId, userId, scopeType, scopeId, role, null);
+    }
+
+    public Member setRole(UUID tenantId, UUID userId, ScopeType scopeType, UUID scopeId, Role role, UUID actorId) {
         AppUser user = requireUser(tenantId, userId);
         requireScope(tenantId, scopeType, scopeId);
 
@@ -80,6 +86,11 @@ public class MembershipService {
         binding.setRole(role);
         binding = roleBindingRepo.saveAndFlush(binding);
         invalidateAfterCommit(tenantId, userId);
+        if (actorId != null) {
+            auditEventService.record(tenantId, actorId, "ROLE_SET", "MEMBERSHIP", userId,
+                    Map.of("userId", userId.toString(), "scopeType", scopeType.name(),
+                            "scopeId", scopeId.toString(), "role", role.name()));
+        }
         return new Member(binding, user);
     }
 
@@ -90,6 +101,10 @@ public class MembershipService {
      * @throws IllegalStateException  if the binding is the last tenant ADMIN
      */
     public void removeRole(UUID tenantId, UUID userId, ScopeType scopeType, UUID scopeId) {
+        removeRole(tenantId, userId, scopeType, scopeId, null);
+    }
+
+    public void removeRole(UUID tenantId, UUID userId, ScopeType scopeType, UUID scopeId, UUID actorId) {
         requireUser(tenantId, userId);
         requireScope(tenantId, scopeType, scopeId);
 
@@ -100,6 +115,11 @@ public class MembershipService {
         roleBindingRepo.delete(binding);
         roleBindingRepo.flush();
         invalidateAfterCommit(tenantId, userId);
+        if (actorId != null) {
+            auditEventService.record(tenantId, actorId, "ROLE_REMOVED", "MEMBERSHIP", userId,
+                    Map.of("userId", userId.toString(), "scopeType", scopeType.name(),
+                            "scopeId", scopeId.toString(), "role", binding.getRole().name()));
+        }
     }
 
     private AppUser requireUser(UUID tenantId, UUID userId) {

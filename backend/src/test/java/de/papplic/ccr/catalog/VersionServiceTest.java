@@ -1,5 +1,6 @@
 package de.papplic.ccr.catalog;
 
+import de.papplic.ccr.audit.AuditEventService;
 import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.resolution.ResolutionCache;
@@ -23,9 +24,10 @@ class VersionServiceTest {
     private final TprItemVersionRepository versionRepo = mock(TprItemVersionRepository.class);
     private final TenantContext tenantContext = mock(TenantContext.class);
     private final ResolutionCache cache = mock(ResolutionCache.class);
+    private final AuditEventService auditEventService = mock(AuditEventService.class);
 
     private final VersionService service =
-            new VersionService(versionRepo, tenantContext, cache);
+            new VersionService(versionRepo, tenantContext, cache, auditEventService);
 
     @Test
     void findByIdReturnsVersionWhenTenantMatches() {

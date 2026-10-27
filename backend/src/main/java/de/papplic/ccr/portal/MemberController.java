@@ -76,7 +76,7 @@ public class MemberController {
             tenantContext.activate(principal.tenantId());
             tenantAdminGuard.requireTenantAdmin(principal);
             return MemberResponse.from(membershipService.setRole(principal.tenantId(), userId,
-                    ScopeType.valueOf(request.scopeType()), request.scopeId(), Role.valueOf(request.role())));
+                    ScopeType.valueOf(request.scopeType()), request.scopeId(), Role.valueOf(request.role()), principal.userId()));
         })).subscribeOn(virtualScheduler);
     }
 
@@ -93,7 +93,7 @@ public class MemberController {
             transactionTemplate.executeWithoutResult(status -> {
                 tenantContext.activate(principal.tenantId());
                 tenantAdminGuard.requireTenantAdmin(principal);
-                membershipService.removeRole(principal.tenantId(), userId, scopeType, scopeId);
+                membershipService.removeRole(principal.tenantId(), userId, scopeType, scopeId, principal.userId());
             });
             return null;
         }).subscribeOn(virtualScheduler);
