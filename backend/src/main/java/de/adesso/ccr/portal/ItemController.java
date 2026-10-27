@@ -5,6 +5,8 @@ import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.*;
 import de.adesso.ccr.iam.exception.ForbiddenException;
 import de.adesso.ccr.portal.dto.CreateItemRequest;
+import de.adesso.ccr.portal.dto.BundleImportResult;
+import de.adesso.ccr.portal.dto.ItemBundle;
 import de.adesso.ccr.portal.dto.UpdateItemRequest;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -37,6 +39,7 @@ public class ItemController {
     private final ProjectRepository projectRepository;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
+    private final BundleService bundleService;
 
     @Operation(summary = "List all items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
@@ -118,6 +121,43 @@ public class ItemController {
                                           @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> toMap(itemService.findById(p.tenantId(), itemId)))
                 .subscribeOn(virtualScheduler);
+    }
+
+    @Operation(summary = "Export an item and its versions as a portable bundle")
+    @GetMapping("/{itemId}/export")
+    public Mono<ItemBundle> exportBundle(@PathVariable UUID itemId, @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> bundleService.exportBundle(p.tenantId(), itemId))
+                .subscribeOn(virtualScheduler);
+    }
+
+    @Operation(summary = "Import an item bundle atomically; use dryRun to validate without writes")
+    @PostMapping("/import")
+    public Mono<BundleImportResult> importBundle(@RequestParam(defaultValue = "false") boolean dryRun,
+                                                  @RequestBody ItemBundle bundle,
+                                                  @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> {
+            if (bundle == null || bundle.item() == null || bundle.item().scopeType() == null) {
+                throw new IllegalArgumentException("Bundle item scope is required");
+            }
+            ScopeType scopeType = bundle.item().scopeType();
+            UUID scopeId = switch (scopeType) {
+                case TENANT -> p.tenantId();
+                case USER -> p.userId();
+                case PROJECT -> bundle.item().scopeId();
+            };
+            if (scopeType == ScopeType.PROJECT && scopeId == null) {
+                throw new IllegalArgumentException("Project bundles must include a project scopeId");
+            }
+            switch (scopeType) {
+                case TENANT -> rbacAuthorizer.requireAdmin(p.tenantId(), p);
+                case PROJECT -> rbacAuthorizer.requireEditor(scopeId, p);
+                case USER -> { /* imports are always owned by the current user */ }
+            }
+            ItemBundle normalized = new ItemBundle(bundle.formatVersion(), bundle.exportedAt(),
+                    new ItemBundle.ItemData(bundle.item().name(), bundle.item().displayName(), bundle.item().description(),
+                            bundle.item().type(), scopeType, scopeId), bundle.versions());
+            return bundleService.importBundle(p.tenantId(), p.userId(), normalized, dryRun);
+        }).subscribeOn(virtualScheduler);
     }
 
     @Operation(summary = "Create a new item", responses = @ApiResponse(responseCode = "201"))
