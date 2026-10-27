@@ -83,17 +83,6 @@ export const appRoutes: Route[] = [
             (m) => m.ProjectsComponent,
           ),
       },
-      {
-        path: 'settings',
-        loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
-          ),
-        data: {
-          title: 'Settings',
-          message: 'Account and workspace settings arrive in a later Stage 2 task.',
-        },
-      },
     ],
   },
   { path: '', redirectTo: 'admin', pathMatch: 'full' },
