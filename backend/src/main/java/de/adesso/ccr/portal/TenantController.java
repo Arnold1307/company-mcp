@@ -1,7 +1,12 @@
 package de.adesso.ccr.portal;
 
 import de.adesso.ccr.iam.*;
+import de.adesso.ccr.config.RBACAuthorizer;
+import de.adesso.ccr.portal.dto.CreateProjectRequest;
 import de.adesso.ccr.portal.dto.ProjectResponse;
+import de.adesso.ccr.portal.dto.RenameProjectRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -27,6 +32,8 @@ public class TenantController {
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
+    private final ProjectService projectService;
+    private final RBACAuthorizer rbacAuthorizer;
 
     @Operation(summary = "Get tenant by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}")
@@ -66,6 +73,51 @@ public class TenantController {
             var project = projectRepo.findByTenantIdAndSlug(principal.tenantId(), projectSlug).orElseThrow();
             return ProjectResponse.from(project);
         })).subscribeOn(virtualScheduler);
+    }
+
+    @Operation(summary = "Create a project (ADMIN)", responses = @ApiResponse(responseCode = "201"))
+    @PostMapping("/{slug}/projects")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<ProjectResponse> createProject(@PathVariable String slug,
+                                               @Valid @RequestBody CreateProjectRequest request,
+                                               @AuthenticationPrincipal TprPrincipal principal) {
+        return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
+            tenantContext.activate(principal.tenantId());
+            requireCallerTenant(slug, principal);
+            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+            return ProjectResponse.from(projectService.create(principal.tenantId(), request.slug(), request.name()));
+        })).subscribeOn(virtualScheduler);
+    }
+
+    @Operation(summary = "Rename a project (ADMIN)", responses = @ApiResponse(responseCode = "200"))
+    @PutMapping("/{slug}/projects/{projectSlug}")
+    public Mono<ProjectResponse> renameProject(@PathVariable String slug,
+                                               @PathVariable String projectSlug,
+                                               @Valid @RequestBody RenameProjectRequest request,
+                                               @AuthenticationPrincipal TprPrincipal principal) {
+        return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
+            tenantContext.activate(principal.tenantId());
+            requireCallerTenant(slug, principal);
+            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+            return ProjectResponse.from(projectService.rename(principal.tenantId(), projectSlug, request.name()));
+        })).subscribeOn(virtualScheduler);
+    }
+
+    @Operation(summary = "Delete a project (ADMIN)", responses = @ApiResponse(responseCode = "204"))
+    @DeleteMapping("/{slug}/projects/{projectSlug}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> deleteProject(@PathVariable String slug,
+                                    @PathVariable String projectSlug,
+                                    @AuthenticationPrincipal TprPrincipal principal) {
+        return Mono.<Void>fromCallable(() -> {
+            transactionTemplate.executeWithoutResult(status -> {
+                tenantContext.activate(principal.tenantId());
+                requireCallerTenant(slug, principal);
+                rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+                projectService.delete(principal.tenantId(), projectSlug);
+            });
+            return null;
+        }).subscribeOn(virtualScheduler);
     }
 
     /**

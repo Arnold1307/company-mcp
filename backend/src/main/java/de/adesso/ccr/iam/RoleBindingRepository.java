@@ -7,4 +7,5 @@ import java.util.UUID;
 public interface RoleBindingRepository extends JpaRepository<RoleBinding, UUID> {
     List<RoleBinding> findByUserId(UUID userId);
     List<RoleBinding> findByUserIdAndScopeType(UUID userId, ScopeType scopeType);
+    void deleteByTenantIdAndScopeTypeAndScopeId(UUID tenantId, ScopeType scopeType, UUID scopeId);
 }
