@@ -85,6 +85,12 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "CONFLICT", "message", e.getMessage()));
     }
 
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, String>> handleDataIntegrity(org.springframework.dao.DataIntegrityViolationException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", "CONFLICT", "message", "The request conflicts with existing data."));
+    }
+
     @ExceptionHandler({OptimisticLockingFailureException.class, OptimisticLockException.class})
     public ResponseEntity<Map<String, String>> handleOptimisticLock(Exception e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
