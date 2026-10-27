@@ -58,9 +58,13 @@ export class SidebarComponent {
     { label: 'Projects', path: '/admin/projects', icon: '▦' },
   ];
 
-  readonly navItems = computed(() => this.authService.currentUser()?.role === 'ADMIN'
+  readonly navItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
     ? [...this.baseNavItems, { label: 'Members', path: '/admin/members', icon: '♙' }]
     : this.baseNavItems);
+
+  readonly adminNavItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
+    ? [{ label: 'Audit Log', path: '/admin/audit', icon: 'A' }]
+    : []);
 
   readonly typeFilters: readonly { type: ItemType; label: string }[] =
     ITEM_TYPES.map((type) => ({ type, label: TYPE_LABELS[type] }));

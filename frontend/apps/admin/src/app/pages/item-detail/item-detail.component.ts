@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+  AuditService,
   ItemService,
   SubscriptionService,
   VersionService,
@@ -15,6 +16,7 @@ import {
   ContentType,
   DiffLine,
   Subscription,
+  AuditEvent,
   SubscriptionState,
   TprItem,
   TprItemVersion,
@@ -43,6 +45,7 @@ export class ItemDetailComponent {
   private readonly itemService = inject(ItemService);
   private readonly versionService = inject(VersionService);
   private readonly subscriptionService = inject(SubscriptionService);
+  private readonly auditService = inject(AuditService);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -134,6 +137,12 @@ export class ItemDetailComponent {
   readonly subscriptionLoading = signal(false);
   readonly subscriptionSaving = signal(false);
   readonly subscriptionError = signal<string | null>(null);
+
+  readonly selectedTab = signal<'details' | 'history'>('details');
+  readonly auditEvents = signal<AuditEvent[]>([]);
+  readonly auditLoading = signal(false);
+  readonly auditError = signal<string | null>(null);
+  readonly canViewAudit = computed(() => this.authService.currentUser()?.role === 'ADMIN');
 
   /** `OPTED_IN` / `OPTED_OUT` / `NONE` for the current item. */
   readonly subscriptionState = computed<SubscriptionState>(() =>
@@ -234,6 +243,22 @@ export class ItemDetailComponent {
 
   inspectVersion(id: string | null): void {
     this.selectedVersionId.set(id);
+  }
+
+  showAuditHistory(): void {
+    const it = this.item();
+    if (!it || !this.canViewAudit()) return;
+    this.selectedTab.set('history');
+    this.auditLoading.set(true);
+    this.auditError.set(null);
+    this.auditService.list({ targetId: it.id }).subscribe({
+      next: (events) => { this.auditEvents.set(events); this.auditLoading.set(false); },
+      error: (err) => { this.auditError.set(toApiError(err).message); this.auditLoading.set(false); },
+    });
+  }
+
+  showDetails(): void {
+    this.selectedTab.set('details');
   }
 
   toggleCompareMode(): void {

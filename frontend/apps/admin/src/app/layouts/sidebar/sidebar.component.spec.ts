@@ -43,19 +43,23 @@ describe('SidebarComponent', () => {
       'Tokens',
       'Projects',
       'Members',
+      'Audit Log',
     ]);
   });
 
   it('shows Members only when the current user has the tenant ADMIN role', () => {
     expect(component.navItems().some((i) => i.label === 'Members')).toBe(true);
+    expect(component.adminNavItems().some((i) => i.label === 'Audit Log')).toBe(true);
 
     currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', role: 'EDITOR', projects: [] });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Members');
+    expect(fixture.nativeElement.textContent).not.toContain('Audit Log');
 
     currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', projects: [] });
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Members');
+    expect(fixture.nativeElement.textContent).not.toContain('Audit Log');
   });
 
   it('does not show a Settings entry', () => {

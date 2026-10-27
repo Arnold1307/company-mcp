@@ -50,6 +50,15 @@
         </div>
       </header>
 
+      @if (canViewAudit()) {
+        <nav class="detail-tabs" aria-label="Item detail sections" role="tablist">
+          <button type="button" role="tab" [attr.aria-selected]="selectedTab() === 'details'" (click)="showDetails()">Details</button>
+          <button type="button" role="tab" data-testid="item-history-tab" [attr.aria-selected]="selectedTab() === 'history'" (click)="showAuditHistory()">History</button>
+        </nav>
+      }
+
+      @if (!canViewAudit() || selectedTab() === 'details') {
+
       <!-- Inline delete confirmation -->
       @if (canEdit() && confirmingDelete()) {
         <div class="confirm" role="alertdialog" aria-label="Confirm delete">
@@ -418,6 +427,26 @@
           }
         }
       </section>
+      } @else {
+        <section class="audit-history" role="tabpanel" aria-label="Item audit history" data-testid="item-audit-history">
+          <h2>History</h2>
+          @if (auditError()) { <p role="alert">{{ auditError() }}</p> }
+          @if (auditLoading()) { <p aria-busy="true">Loading history…</p> }
+          @else if (!auditError() && auditEvents().length === 0) { <p>No recorded changes for this item.</p> }
+          @else {
+            <ol>
+              @for (event of auditEvents(); track event.id) {
+                <li>
+                  <time>{{ event.occurredAt | date:'medium' }}</time>
+                  <strong>{{ event.action }}</strong>
+                  <span>by <code>{{ event.actorId }}</code></span>
+                  <details><summary>Details</summary><pre>{{ event.details | json }}</pre></details>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      }
     </article>
   }
 }

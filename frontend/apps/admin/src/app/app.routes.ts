@@ -88,6 +88,11 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./pages/members/members.component').then((m) => m.MembersComponent),
       },
+      {
+        path: 'audit',
+        loadComponent: () =>
+          import('./pages/audit/audit.component').then((m) => m.AuditComponent),
+      },
     ],
   },
   { path: '', redirectTo: 'admin', pathMatch: 'full' },

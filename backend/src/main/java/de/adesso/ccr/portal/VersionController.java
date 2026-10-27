@@ -71,7 +71,8 @@ public class VersionController {
                     p.tenantId(), itemId,
                     request.getVersionNumber(),
                     ContentType.valueOf(request.getContentType()),
-                    request.getContent()
+                    request.getContent(),
+                    p.userId()
             ));
         }).subscribeOn(virtualScheduler);
     }
@@ -88,7 +89,7 @@ public class VersionController {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
             return toMap(versionService.updateDraft(p.tenantId(), versionId,
-                    ContentType.valueOf(request.getContentType()), request.getContent()));
+                    ContentType.valueOf(request.getContentType()), request.getContent(), p.userId()));
         }).subscribeOn(virtualScheduler);
     }
 
@@ -103,7 +104,7 @@ public class VersionController {
         return Mono.<Void>fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            versionService.deleteDraft(p.tenantId(), versionId);
+            versionService.deleteDraft(p.tenantId(), versionId, p.userId());
             return null;
         }).subscribeOn(virtualScheduler);
     }
@@ -116,7 +117,7 @@ public class VersionController {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.publish(p.tenantId(), versionId));
+            return toMap(versionService.publish(p.tenantId(), versionId, p.userId()));
         }).subscribeOn(virtualScheduler);
     }
 
@@ -130,7 +131,7 @@ public class VersionController {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.republish(p.tenantId(), versionId));
+            return toMap(versionService.republish(p.tenantId(), versionId, p.userId()));
         }).subscribeOn(virtualScheduler);
     }
 
@@ -142,7 +143,7 @@ public class VersionController {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.deprecate(p.tenantId(), versionId));
+            return toMap(versionService.deprecate(p.tenantId(), versionId, p.userId()));
         }).subscribeOn(virtualScheduler);
     }
 
@@ -154,7 +155,7 @@ public class VersionController {
         return Mono.fromCallable(() -> {
             checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
             requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.archive(p.tenantId(), versionId));
+            return toMap(versionService.archive(p.tenantId(), versionId, p.userId()));
         }).subscribeOn(virtualScheduler);
     }
 
