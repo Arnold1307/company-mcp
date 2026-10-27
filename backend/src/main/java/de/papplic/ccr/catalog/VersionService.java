@@ -39,6 +39,16 @@ public class VersionService {
     private TprItemVersion requireVersionInTenant(UUID requiredTenantId, UUID versionId) {
         TprItemVersion version = versionRepo.findById(versionId)
                 .orElseThrow(() -> new NoSuchElementException("Version not found"));
+        return requireTenantOwnership(requiredTenantId, versionId, version);
+    }
+
+    private TprItemVersion requireVersionInTenantForUpdate(UUID requiredTenantId, UUID versionId) {
+        TprItemVersion version = versionRepo.findByIdForUpdate(versionId)
+                .orElseThrow(() -> new NoSuchElementException("Version not found"));
+        return requireTenantOwnership(requiredTenantId, versionId, version);
+    }
+
+    private TprItemVersion requireTenantOwnership(UUID requiredTenantId, UUID versionId, TprItemVersion version) {
         if (!version.getTenantId().equals(requiredTenantId)) {
             throw new ForbiddenException(
                     "Version " + versionId + " not in tenant " + requiredTenantId);
@@ -61,6 +71,32 @@ public class VersionService {
         TprItemVersion saved = versionRepo.save(version);
         cache.invalidateTenant(tenantId);
         return saved;
+    }
+
+    @Transactional
+    public TprItemVersion updateDraft(UUID tenantId, UUID versionId,
+                                      ContentType contentType, String content) {
+        tenantContext.activate(tenantId);
+        TprItemVersion version = requireVersionInTenantForUpdate(tenantId, versionId);
+        if (version.getLifecycle() != Lifecycle.DRAFT) {
+            throw new IllegalStateException("Only DRAFT versions can be edited");
+        }
+        version.setContentType(contentType);
+        version.setContent(content);
+        TprItemVersion saved = versionRepo.save(version);
+        cache.invalidateTenant(tenantId);
+        return saved;
+    }
+
+    @Transactional
+    public void deleteDraft(UUID tenantId, UUID versionId) {
+        tenantContext.activate(tenantId);
+        TprItemVersion version = requireVersionInTenantForUpdate(tenantId, versionId);
+        if (version.getLifecycle() != Lifecycle.DRAFT) {
+            throw new IllegalStateException("Only DRAFT versions can be deleted");
+        }
+        versionRepo.delete(version);
+        cache.invalidateTenant(tenantId);
     }
 
     @Transactional
