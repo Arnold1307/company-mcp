@@ -102,10 +102,24 @@ public class VersionService {
     @Transactional
     public TprItemVersion publish(UUID tenantId, UUID versionId) {
         tenantContext.activate(tenantId);
-        TprItemVersion version = requireVersionInTenant(tenantId, versionId);
+        TprItemVersion version = requireVersionInTenantForUpdate(tenantId, versionId);
         if (version.getLifecycle() != Lifecycle.DRAFT) {
             throw new IllegalStateException("Only DRAFT versions can be published");
         }
+        return makePublished(tenantId, version);
+    }
+
+    @Transactional
+    public TprItemVersion republish(UUID tenantId, UUID versionId) {
+        tenantContext.activate(tenantId);
+        TprItemVersion version = requireVersionInTenantForUpdate(tenantId, versionId);
+        if (version.getLifecycle() != Lifecycle.DEPRECATED) {
+            throw new IllegalStateException("Only DEPRECATED versions can be republished");
+        }
+        return makePublished(tenantId, version);
+    }
+
+    private TprItemVersion makePublished(UUID tenantId, TprItemVersion version) {
         // Auto-deprecate the previous PUBLISHED version in the same channel. Flush it before the
         // new version becomes PUBLISHED: the V10 partial unique index rejects two PUBLISHED rows,
         // and Hibernate does not guarantee the order of the two UPDATEs otherwise.
