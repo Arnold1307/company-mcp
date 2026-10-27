@@ -1,6 +1,7 @@
 package de.papplic.ccr.portal;
 
 import de.papplic.ccr.iam.*;
+import de.papplic.ccr.portal.dto.ProjectResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -43,33 +44,27 @@ public class TenantController {
 
     @Operation(summary = "List projects for a tenant", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}/projects")
-    public Mono<List<Map<String, Object>>> listProjects(@PathVariable String slug,
+    public Mono<List<ProjectResponse>> listProjects(@PathVariable String slug,
                                                          @AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(slug, principal);
             return projectRepo.findByTenantId(principal.tenantId()).stream()
-                    .map(p -> Map.<String, Object>of(
-                            "id", p.getId().toString(),
-                            "slug", p.getSlug(),
-                            "name", p.getName()))
+                    .map(ProjectResponse::from)
                     .toList();
         })).subscribeOn(virtualScheduler);
     }
 
     @Operation(summary = "Get project by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{tenantSlug}/projects/{projectSlug}")
-    public Mono<Map<String, Object>> getProject(@PathVariable String tenantSlug,
+    public Mono<ProjectResponse> getProject(@PathVariable String tenantSlug,
                                                  @PathVariable String projectSlug,
                                                  @AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(tenantSlug, principal);
             var project = projectRepo.findByTenantIdAndSlug(principal.tenantId(), projectSlug).orElseThrow();
-            return Map.<String, Object>of(
-                    "id", project.getId().toString(),
-                    "slug", project.getSlug(),
-                    "name", project.getName());
+            return ProjectResponse.from(project);
         })).subscribeOn(virtualScheduler);
     }
 
