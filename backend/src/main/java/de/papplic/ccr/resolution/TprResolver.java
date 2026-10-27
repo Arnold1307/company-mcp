@@ -4,8 +4,10 @@ import de.papplic.ccr.catalog.*;
 import de.papplic.ccr.iam.ScopeType;
 import de.papplic.ccr.iam.TenantContext;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -27,26 +29,65 @@ public class TprResolver {
     private final ResolutionCache cache;
 
     public List<ResolvedItem> resolve(UUID tenantId, UUID userId, UUID projectId) {
-        var cacheKey = new ResolutionCache.CacheKey(tenantId, userId, projectId);
-        List<ResolvedItem> cached = cache.get(cacheKey);
-        if (cached != null) return cached;
-
-        List<ResolvedItem> result = transactionTemplate.execute(status -> {
-            tenantContext.activate(tenantId);
-            return doResolve(tenantId, userId, projectId);
-        });
-
-        cache.put(cacheKey, result);
-        return result;
+        return resolve(tenantId, userId, projectId, null);
     }
 
-    private List<ResolvedItem> doResolve(UUID tenantId, UUID userId, UUID projectId) {
+    public List<ResolvedItem> resolve(UUID tenantId, UUID userId, UUID projectId, UUID simulateVersionId) {
+        if (simulateVersionId == null) {
+            var cacheKey = new ResolutionCache.CacheKey(tenantId, userId, projectId);
+            List<ResolvedItem> cached = cache.get(cacheKey);
+            if (cached != null) return cached;
+
+            List<ResolvedItem> result = transactionTemplate.execute(status -> {
+                tenantContext.activate(tenantId);
+                return doResolve(tenantId, userId, projectId, null);
+            });
+
+            cache.put(cacheKey, result);
+            return result;
+        }
+
+        return transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            return doResolve(tenantId, userId, projectId, simulateVersionId);
+        });
+    }
+
+    private List<ResolvedItem> doResolve(UUID tenantId, UUID userId, UUID projectId, UUID simulateVersionId) {
         List<TprItem> candidates = new ArrayList<>();
         candidates.addAll(itemRepo.findByTenantIdAndScopeTypeAndScopeId(tenantId, ScopeType.TENANT, tenantId));
         if (projectId != null) {
             candidates.addAll(itemRepo.findByTenantIdAndScopeTypeAndScopeId(tenantId, ScopeType.PROJECT, projectId));
         }
         candidates.addAll(itemRepo.findByTenantIdAndScopeTypeAndScopeId(tenantId, ScopeType.USER, userId));
+
+        TprItemVersion simVersion = null;
+        if (simulateVersionId != null) {
+            simVersion = versionRepo.findById(simulateVersionId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Simulated version not found: " + simulateVersionId));
+            if (!simVersion.getTenantId().equals(tenantId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Access denied to simulated version");
+            }
+            TprItem simItem = itemRepo.findById(simVersion.getItemId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.NOT_FOUND, "Item not found for simulated version"));
+            if (!simItem.getTenantId().equals(tenantId)) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN, "Access denied to simulated item");
+            }
+
+            boolean inScope = switch (simItem.getScopeType()) {
+                case TENANT -> simItem.getScopeId().equals(tenantId);
+                case PROJECT -> projectId != null && simItem.getScopeId().equals(projectId);
+                case USER -> simItem.getScopeId().equals(userId);
+            };
+
+            if (inScope && candidates.stream().noneMatch(c -> c.getId().equals(simItem.getId()))) {
+                candidates.add(simItem);
+            }
+        }
 
         Map<String, List<TprItem>> byName = candidates.stream()
                 .collect(Collectors.groupingBy(TprItem::getName));
@@ -74,6 +115,14 @@ public class TprResolver {
                         TprItemVersion::getItemId,
                         v -> v,
                         (v1, v2) -> v1.getCreatedAt().isAfter(v2.getCreatedAt()) ? v1 : v2));
+
+        if (simVersion != null) {
+            final UUID simItemId = simVersion.getItemId();
+            boolean isWinner = winners.stream().anyMatch(w -> w.getId().equals(simItemId));
+            if (isWinner) {
+                versionByItemId.put(simItemId, simVersion);
+            }
+        }
 
         List<ResolvedItem> result = new ArrayList<>();
         for (TprItem winner : winners) {

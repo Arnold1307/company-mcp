@@ -3,9 +3,11 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 import {
   AuditService,
   ItemService,
+  ProjectService,
   SubscriptionService,
   VersionService,
   toApiError,
@@ -20,6 +22,7 @@ import {
   SubscriptionState,
   TprItem,
   TprItemVersion,
+  ResolvedMcpItem,
   canUserEditItem,
   computeLineDiff,
   findPublished,
@@ -28,11 +31,21 @@ import {
   subscriptionState,
 } from '@tpr/shared/types';
 
+export interface PublishImpactSummary {
+  action: 'NEW' | 'UPDATE' | 'SHADOWED';
+  previousVersion?: string;
+  newVersion: string;
+  itemName: string;
+  scopeType: string;
+  currentCount: number;
+  simulatedCount: number;
+}
+
 /**
  * Read-only view of a single catalog item (`GET /api/v1/items/{id}`) with Edit,
  * Delete, and 1-Click Export Bundle actions, version history inspection, diff comparison,
- * and interactive version lifecycle management (Create Draft, Publish, Deprecate, Archive)
- * for authorized editors.
+ * publish preview modal with Ist/Soll catalog resolution, and interactive version lifecycle
+ * management (Create Draft, Publish, Deprecate, Archive) for authorized editors.
  */
 @Component({
   selector: 'app-item-detail',
@@ -46,6 +59,7 @@ export class ItemDetailComponent {
   private readonly versionService = inject(VersionService);
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly auditService = inject(AuditService);
+  private readonly projectService = inject(ProjectService);
   private readonly authService = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
@@ -96,6 +110,52 @@ export class ItemDetailComponent {
   readonly versionHistory = computed(() => {
     const displayed = this.displayedVersion();
     return this.versions().filter((v) => v.id !== displayed?.id);
+  });
+
+  // --- Publish Preview Modal -----------------------------------------------
+
+  readonly showPublishPreviewModal = signal(false);
+  readonly pendingPublishVersionId = signal<string | null>(null);
+  readonly publishPreviewLoading = signal(false);
+  readonly publishPreviewError = signal<string | null>(null);
+  readonly currentEffectiveCatalog = signal<ResolvedMcpItem[]>([]);
+  readonly simulatedEffectiveCatalog = signal<ResolvedMcpItem[]>([]);
+
+  readonly pendingPublishVersion = computed<TprItemVersion | null>(() => {
+    const id = this.pendingPublishVersionId();
+    if (!id) return null;
+    return this.versions().find((v) => v.id === id) ?? null;
+  });
+
+  readonly publishImpact = computed<PublishImpactSummary | null>(() => {
+    const it = this.item();
+    const targetVer = this.pendingPublishVersion();
+    if (!it || !targetVer) return null;
+
+    const current = this.currentEffectiveCatalog();
+    const simulated = this.simulatedEffectiveCatalog();
+
+    const currMatch = current.find((c) => c.itemId === it.id || c.name === it.name);
+    const simMatch = simulated.find((s) => s.itemId === it.id || s.name === it.name);
+
+    let action: 'NEW' | 'UPDATE' | 'SHADOWED' = 'NEW';
+    if (!simMatch) {
+      action = 'SHADOWED';
+    } else if (currMatch) {
+      action = 'UPDATE';
+    } else {
+      action = 'NEW';
+    }
+
+    return {
+      action,
+      previousVersion: currMatch?.versionNumber,
+      newVersion: targetVer.versionNumber,
+      itemName: it.displayName || it.name,
+      scopeType: it.scopeType,
+      currentCount: current.length,
+      simulatedCount: simulated.length,
+    };
   });
 
   // --- Diff & Comparison ---------------------------------------------------
@@ -323,6 +383,44 @@ export class ItemDetailComponent {
           this.versionActionError.set(toApiError(err).message);
         },
       });
+  }
+
+  openPublishPreview(versionId: string): void {
+    const it = this.item();
+    if (!it) return;
+
+    this.pendingPublishVersionId.set(versionId);
+    this.showPublishPreviewModal.set(true);
+    this.publishPreviewLoading.set(true);
+    this.publishPreviewError.set(null);
+
+    forkJoin({
+      current: this.projectService.resolveEffectiveSet(),
+      simulated: this.projectService.resolveEffectiveSet(null, versionId),
+    }).subscribe({
+      next: ({ current, simulated }) => {
+        this.currentEffectiveCatalog.set(current);
+        this.simulatedEffectiveCatalog.set(simulated);
+        this.publishPreviewLoading.set(false);
+      },
+      error: (err) => {
+        this.publishPreviewError.set(toApiError(err).message);
+        this.publishPreviewLoading.set(false);
+      },
+    });
+  }
+
+  confirmPublish(): void {
+    const versionId = this.pendingPublishVersionId();
+    if (!versionId) return;
+    this.closePublishPreview();
+    this.transitionVersion(versionId, 'publish');
+  }
+
+  closePublishPreview(): void {
+    this.showPublishPreviewModal.set(false);
+    this.pendingPublishVersionId.set(null);
+    this.publishPreviewError.set(null);
   }
 
   transitionVersion(
