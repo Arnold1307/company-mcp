@@ -44,12 +44,19 @@ export class ProjectService {
 
   /**
    * Resolves the effective MCP item set (`USER > PROJECT > TENANT` precedence)
-   * for the current user in the given optional project context.
+   * for the current user in the given optional project context, optionally
+   * simulating how publishing a draft item version would affect the catalog.
    */
-  resolveEffectiveSet(projectSlug?: string | null): Observable<ResolvedMcpItem[]> {
+  resolveEffectiveSet(
+    projectSlug?: string | null,
+    simulateVersionId?: string | null,
+  ): Observable<ResolvedMcpItem[]> {
     let params = new HttpParams();
     if (projectSlug) {
       params = params.set('projectSlug', projectSlug);
+    }
+    if (simulateVersionId) {
+      params = params.set('simulateVersionId', simulateVersionId);
     }
     return this.http.get<ResolvedMcpItem[]>(`${this.config.backendUrl}/api/v1/resolve`, {
       params,
