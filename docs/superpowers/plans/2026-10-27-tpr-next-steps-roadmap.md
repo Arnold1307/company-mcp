@@ -154,9 +154,9 @@ Damit fällt B1 und F3 weg. Ab dann braucht man kein SQL mehr für das Onboardin
 - Produces: `record ProjectResponse(UUID id, String slug, String name, Instant createdAt)`
 - Produces: `record MemberResponse(UUID userId, String username, String email, String scopeType, UUID scopeId, String role)`
 
-- [ ] **Step 1:** Die DTOs anlegen. `TenantController.listProjects`/`getProject` geben `ProjectResponse` zurück statt einer Map. Die JSON-Feldnamen bleiben unverändert, die bestehenden `RestApiIntegrationTest`s müssen also grün bleiben.
-- [ ] **Step 2:** `./mvnw test -Dtest=RestApiIntegrationTest` → PASS.
-- [ ] **Step 3:** Committen: `refactor(portal): typed project response`.
+- [x] **Step 1:** Die DTOs anlegen. `TenantController.listProjects`/`getProject` geben `ProjectResponse` zurück statt einer Map. Die JSON-Feldnamen bleiben unverändert, die bestehenden `RestApiIntegrationTest`s müssen also grün bleiben.
+- [x] **Step 2:** `./mvnw test -Dtest=RestApiIntegrationTest` → PASS.
+- [x] **Step 3:** Committen: `refactor(portal): typed project response`.
 
 ### Task 1.2: Projekte anlegen, umbenennen, löschen (nur ADMIN)
 
@@ -173,17 +173,17 @@ Damit fällt B1 und F3 weg. Ab dann braucht man kein SQL mehr für das Onboardin
 - Produces: `ProjectService.create(UUID tenantId, String slug, String name): Project`, `rename(...)`, `delete(...)`
 - `CreateProjectRequest`: `@Pattern(regexp = "^[a-z0-9][a-z0-9-]{1,62}$") slug`, `@NotBlank @Size(max=255) name`
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `createProject_asAdmin_returns201` (alice, slug `new-proj`, danach liefert `GET .../projects/new-proj` 200)
   - `createProject_asEditor_returns403` (bob)
   - `createProject_duplicateSlug_returns409` (slug `demo-shop`)
   - `createProject_invalidSlug_returns400` (slug `Bad Slug`, Fehlerfeld `slug`)
   - `createProject_foreignTenantSlug_returns404` (Pfad `/tenants/other/projects`)
   - `deleteProject_withItems_returns409` (`demo-shop`)
-- [ ] **Step 2:** `./mvnw test -Dtest=AdminApiIntegrationTest` → FAIL (405/404).
-- [ ] **Step 3:** Implementieren. Den Mandanten über das vorhandene `requireCallerTenant` prüfen und `rbacAuthorizer.requireAdmin` nutzen. Duplikate erkennt `DataIntegrityViolationException`, die `GlobalExceptionHandler` auf 409 abbildet (nachsehen, ob es das Mapping schon gibt, sonst ergänzen).
-- [ ] **Step 4:** Test → PASS. Vollständige Suite → keine Regression.
-- [ ] **Step 5:** Committen: `feat(iam): project create/rename/delete API`.
+- [x] **Step 2:** `./mvnw test -Dtest=AdminApiIntegrationTest` → FAIL (405/404).
+- [x] **Step 3:** Implementieren. Den Mandanten über das vorhandene `requireCallerTenant` prüfen und `rbacAuthorizer.requireAdmin` nutzen. Duplikate erkennt `DataIntegrityViolationException`, die `GlobalExceptionHandler` auf 409 abbildet (nachsehen, ob es das Mapping schon gibt, sonst ergänzen).
+- [x] **Step 4:** Test → PASS. Vollständige Suite → keine Regression.
+- [x] **Step 5:** Committen: `feat(iam): project create/rename/delete API`.
 
 ### Task 1.3: Mitglieder und Rollen verwalten
 
@@ -203,7 +203,7 @@ Damit fällt B1 und F3 weg. Ab dann braucht man kein SQL mehr für das Onboardin
 - Regel: Wenn auf TENANT-Ebene danach kein ADMIN mehr übrig wäre, wird `IllegalStateException` geworfen und auf 409 abgebildet.
 - Hinweis: PAT-Principals laden `projectRoles` bei der Authentifizierung. Prüfen, ob `PatAuthenticationManager` das pro Request tut. Wenn ja, wirkt eine Änderung sofort, sonst muss hier ein Invalidierungshaken her.
 
-- [ ] **Step 1: Tests schreiben**
+- [x] **Step 1: Tests schreiben**
   - `setRole_asAdmin_grantsEditor_thenCarolCanCreateProjectItem` (PUT carol EDITOR auf demo-shop, danach bekommt carol mit `ccr_cccc…` auf `POST /items` 201)
   - `setRole_twice_isIdempotent` (zweimal PUT, danach liefert `GET /members` genau eine Zeile für carol/demo-shop)
   - `setRole_asEditor_returns403` (bob)
@@ -211,10 +211,10 @@ Damit fällt B1 und F3 weg. Ab dann braucht man kein SQL mehr für das Onboardin
   - `removeLastTenantAdmin_returns409` (DELETE alice TENANT ADMIN)
   - `removeRole_revokesAccess` (bob EDITOR auf demo-shop entziehen, danach bekommt bob auf `POST /items` 403)
   - `ResolutionCacheTest.invalidateUser_dropsOnlyThatUsersEntries`
-- [ ] **Step 2:** Tests → FAIL.
-- [ ] **Step 3:** Implementieren. Nach `setRole`/`removeRole` `resolutionCache.invalidateUser(...)` aufrufen.
-- [ ] **Step 4:** Tests → PASS. Vollständige Suite grün.
-- [ ] **Step 5:** Committen: `feat(iam): member and role management API`.
+- [x] **Step 2:** Tests → FAIL.
+- [x] **Step 3:** Implementieren. Nach `setRole`/`removeRole` `resolutionCache.invalidateUser(...)` aufrufen.
+- [x] **Step 4:** Tests → PASS. Vollständige Suite grün.
+- [x] **Step 5:** Committen: `feat(iam): member and role management API`.
 
 ### Task 1.4: Frontend — Seite „Members & Projects“
 

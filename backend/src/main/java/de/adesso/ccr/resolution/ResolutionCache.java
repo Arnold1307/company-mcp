@@ -40,6 +40,16 @@ public class ResolutionCache {
     }
 
     /**
+     * Evicts all cached entries belonging to the given user in the given tenant.
+     */
+    public void invalidateUser(UUID tenantId, UUID userId) {
+        if (tenantId == null || userId == null) {
+            return;
+        }
+        cache.keySet().removeIf(key -> tenantId.equals(key.tenantId()) && userId.equals(key.userId()));
+    }
+
+    /**
      * Evicts all cached entries belonging to the given tenant.
      * Avoids invalidating unrelated tenants when an item or version changes.
      */
