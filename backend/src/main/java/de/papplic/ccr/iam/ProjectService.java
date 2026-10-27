@@ -1,7 +1,6 @@
 package de.papplic.ccr.iam;
 
 import de.papplic.ccr.catalog.TprItemRepository;
-import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.telemetry.TprUsageRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,14 +20,11 @@ public class ProjectService {
     private final TprItemRepository itemRepo;
     private final RoleBindingRepository roleBindingRepo;
     private final TprUsageRepository usageRepo;
+    private final TenantAdminGuard tenantAdminGuard;
 
-    /** Requires an ADMIN binding on the tenant itself; ADMIN on a single project is not enough. */
+    /** Delegates to {@link TenantAdminGuard}: ADMIN on the tenant itself, not on a single project. */
     public void requireTenantAdmin(TprPrincipal principal) {
-        boolean ok = roleBindingRepo.findByUserIdAndScopeType(principal.userId(), ScopeType.TENANT).stream()
-                .anyMatch(rb -> rb.getRole() == Role.ADMIN && principal.tenantId().equals(rb.getScopeId()));
-        if (!ok) {
-            throw new ForbiddenException("Tenant-level ADMIN role required for this operation");
-        }
+        tenantAdminGuard.requireTenantAdmin(principal);
     }
 
     public Project create(UUID tenantId, String slug, String name) {

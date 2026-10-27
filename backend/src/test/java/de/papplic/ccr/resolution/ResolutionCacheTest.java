@@ -37,4 +37,35 @@ class ResolutionCacheTest {
         assertThat(cache.get(keyA)).isNull();
         assertThat(cache.get(keyB)).containsExactly(itemB);
     }
+
+    @Test
+    void invalidateUser_dropsOnlyThatUsersEntries() {
+        ResolutionCache cache = new ResolutionCache();
+        UUID tenantA = UUID.randomUUID();
+        UUID tenantB = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        UUID otherUser = UUID.randomUUID();
+        UUID project = UUID.randomUUID();
+
+        ResolvedItem item = new ResolvedItem(
+                UUID.randomUUID(), "skill-a", "Skill A", "Desc A",
+                ItemType.TOOL, ScopeType.TENANT, "content-a", "SKILL_MARKDOWN", "1.0.0", UUID.randomUUID());
+
+        var userTenantOnly = new ResolutionCache.CacheKey(tenantA, user, null);
+        var userProject = new ResolutionCache.CacheKey(tenantA, user, project);
+        var otherUserSameTenant = new ResolutionCache.CacheKey(tenantA, otherUser, project);
+        var sameUserIdOtherTenant = new ResolutionCache.CacheKey(tenantB, user, project);
+
+        cache.put(userTenantOnly, List.of(item));
+        cache.put(userProject, List.of(item));
+        cache.put(otherUserSameTenant, List.of(item));
+        cache.put(sameUserIdOtherTenant, List.of(item));
+
+        cache.invalidateUser(tenantA, user);
+
+        assertThat(cache.get(userTenantOnly)).isNull();
+        assertThat(cache.get(userProject)).isNull();
+        assertThat(cache.get(otherUserSameTenant)).containsExactly(item);
+        assertThat(cache.get(sameUserIdOtherTenant)).containsExactly(item);
+    }
 }
