@@ -1,7 +1,6 @@
 package de.papplic.ccr.portal;
 
 import de.papplic.ccr.iam.*;
-import de.papplic.ccr.config.RBACAuthorizer;
 import de.papplic.ccr.portal.dto.CreateProjectRequest;
 import de.papplic.ccr.portal.dto.ProjectResponse;
 import de.papplic.ccr.portal.dto.RenameProjectRequest;
@@ -33,7 +32,6 @@ public class TenantController {
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
     private final ProjectService projectService;
-    private final RBACAuthorizer rbacAuthorizer;
 
     @Operation(summary = "Get tenant by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}")
@@ -84,7 +82,7 @@ public class TenantController {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(slug, principal);
-            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+            projectService.requireTenantAdmin(principal);
             return ProjectResponse.from(projectService.create(principal.tenantId(), request.slug(), request.name()));
         })).subscribeOn(virtualScheduler);
     }
@@ -98,7 +96,7 @@ public class TenantController {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(slug, principal);
-            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+            projectService.requireTenantAdmin(principal);
             return ProjectResponse.from(projectService.rename(principal.tenantId(), projectSlug, request.name()));
         })).subscribeOn(virtualScheduler);
     }
@@ -113,7 +111,7 @@ public class TenantController {
             transactionTemplate.executeWithoutResult(status -> {
                 tenantContext.activate(principal.tenantId());
                 requireCallerTenant(slug, principal);
-                rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+                projectService.requireTenantAdmin(principal);
                 projectService.delete(principal.tenantId(), projectSlug);
             });
             return null;
