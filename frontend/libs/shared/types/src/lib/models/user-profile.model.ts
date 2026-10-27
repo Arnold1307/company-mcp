@@ -13,6 +13,8 @@ export interface UserProfile {
   username: string;
   authType: string;
   authorities?: string[];
+  /** Tenant-level role (TENANT-scoped binding); absent when the user has none. */
+  role?: 'ADMIN' | 'EDITOR' | 'VIEWER';
   projects: ProjectMembership[];
 }
 
