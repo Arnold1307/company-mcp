@@ -120,6 +120,20 @@ public class VersionController {
         }).subscribeOn(virtualScheduler);
     }
 
+    @Operation(summary = "Republish a DEPRECATED version (rollback)", responses = {
+            @ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "404"),
+            @ApiResponse(responseCode = "409", description = "Version is not DEPRECATED")})
+    @PutMapping("/{versionId}/republish")
+    public Mono<Map<String, Object>> republish(@PathVariable UUID itemId,
+                                                @PathVariable UUID versionId,
+                                                @AuthenticationPrincipal TprPrincipal p) {
+        return Mono.fromCallable(() -> {
+            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+            return toMap(versionService.republish(p.tenantId(), versionId));
+        }).subscribeOn(virtualScheduler);
+    }
+
     @Operation(summary = "Deprecate a version (PUBLISHED → DEPRECATED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/deprecate")
     public Mono<Map<String, Object>> deprecate(@PathVariable UUID itemId,
