@@ -13,4 +13,5 @@ export interface ResolvedMcpItem {
   scopeType: 'TENANT' | 'PROJECT' | 'USER';
   versionNumber: string;
   contentType: string;
+  versionId?: string;
 }

@@ -67,6 +67,7 @@ describe('ProjectService', () => {
         scopeType: 'PROJECT',
         versionNumber: '1.2.0',
         contentType: 'TOOL_DEFINITION',
+        versionId: 'ver-1',
       },
     ];
 
@@ -82,5 +83,18 @@ describe('ProjectService', () => {
     req.flush(sampleResolved);
 
     expect(result).toEqual(sampleResolved);
+  });
+
+  it('resolves effective MCP set with simulateVersionId', () => {
+    service.resolveEffectiveSet('demo-shop', 'sim-ver-456').subscribe();
+
+    const req = httpMock.expectOne(
+      (r) =>
+        r.url === `${backendUrl}/api/v1/resolve` &&
+        r.params.get('projectSlug') === 'demo-shop' &&
+        r.params.get('simulateVersionId') === 'sim-ver-456',
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush([]);
   });
 });
