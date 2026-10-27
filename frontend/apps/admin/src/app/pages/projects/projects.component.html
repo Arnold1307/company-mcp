@@ -6,6 +6,11 @@
     </p>
   </div>
   <div class="projects-page__head-actions">
+    @if (isTenantAdmin()) {
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="createFormOpen.set(!createFormOpen())" data-testid="create-project-btn">
+        New Project
+      </button>
+    }
     <button
       type="button"
       class="tpr-btn tpr-btn--ghost"
@@ -24,6 +29,20 @@
     </button>
   </div>
 </header>
+
+@if (createFormOpen() && isTenantAdmin()) {
+  <form class="project-create-form" (ngSubmit)="createProject()">
+    <label>Project slug
+      <input name="projectSlug" [(ngModel)]="newProjectSlug" required pattern="[a-z0-9][a-z0-9-]{1,62}" data-testid="project-slug-input" />
+    </label>
+    <label>Project name
+      <input name="projectName" [(ngModel)]="newProjectName" required maxlength="255" data-testid="project-name-input" />
+    </label>
+    @if (createError()) { <p role="alert">{{ createError() }}</p> }
+    <button type="submit" class="tpr-btn tpr-btn--primary" [disabled]="creating()" data-testid="submit-project-btn">Create</button>
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="createFormOpen.set(false)">Cancel</button>
+  </form>
+}
 
 <!-- Effective MCP Set Preview Panel -->
 @if (previewOpen()) {
