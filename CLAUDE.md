@@ -185,12 +185,12 @@ cd frontend && npx nx run-many --target=test --all
 - **V3__fix_rls_empty_tenant_context.sql:** NULLIF wrapper for `current_setting()` reset bug
 - **V4__pat_owner_bypass_for_app_role.sql:** Transfer `personal_access_token` ownership to `tpr_app` for RLS bypass
 - **V5__provision_app_role.sql:** Non-superuser login role `tpr_app` (DML grants only)
+- **V6__add_app_role_and_oauth2_id.sql:** `app_user.app_role` + `oauth2_id` for OIDC provisioning
+- **V7__add_pgvector_search.sql:** Hybrid search — optional pgvector `embedding vector(1536)` + IVFFlat index (skipped when the extension is unavailable), plus an always-on `content_fts` generated tsvector column + GIN index
 - **V8__analytics_usage_indexes.sql:** Indexes for usage analytics queries
 - **V9__remove_enforcement.sql:** Drops `tpr_item.enforcement`
 - **V10__partial_unique_published_version.sql:** Unique index on `(item_id, channel)` WHERE `lifecycle = 'PUBLISHED'`
-- **V6__add_app_role_and_oauth2_id.sql:** `app_user.app_role` + `oauth2_id` for OIDC provisioning
 - **V11__add_item_version_column.sql:** `opt_lock_version` on `tpr_item` for optimistic locking (HTTP 409)
-- **V7__add_pgvector_search.sql:** Hybrid search — optional pgvector `embedding vector(1536)` + IVFFlat index (skipped when the extension is unavailable), plus an always-on `content_fts` generated tsvector column + GIN index
 
 ### RLS Policies
 - **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
