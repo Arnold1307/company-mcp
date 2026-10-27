@@ -157,7 +157,7 @@ public class ItemController {
         return Mono.fromCallable(() -> {
             TprItem item = itemService.findById(p.tenantId(), itemId);
             checkWritePermission(item, p);
-            TprItem updated = itemService.update(p.tenantId(), itemId, request.getDisplayName(), request.getDescription());
+            TprItem updated = itemService.update(p.tenantId(), itemId, request.getDisplayName(), request.getDescription(), p.userId());
             return toMap(updated);
         }).subscribeOn(virtualScheduler);
     }
@@ -170,7 +170,7 @@ public class ItemController {
         return Mono.fromRunnable(() -> {
             TprItem item = itemService.findById(p.tenantId(), itemId);
             checkWritePermission(item, p);
-            itemService.delete(p.tenantId(), itemId);
+            itemService.delete(p.tenantId(), itemId, p.userId());
         }).subscribeOn(virtualScheduler).then();
     }
 

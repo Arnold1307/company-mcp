@@ -1,5 +1,6 @@
 package de.papplic.ccr.catalog;
 
+import de.papplic.ccr.audit.AuditEventService;
 import de.papplic.ccr.iam.ScopeType;
 import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.iam.exception.ForbiddenException;
@@ -22,6 +23,7 @@ public class ItemService {
     private final SubscriptionRepository subscriptionRepo;
     private final TenantContext tenantContext;
     private final ResolutionCache cache;
+    private final AuditEventService auditEventService;
 
     @Transactional(readOnly = true)
     public List<TprItem> findAll(UUID tenantId) {
@@ -71,11 +73,18 @@ public class ItemService {
         item.setCreatedBy(createdBy);
         TprItem saved = itemRepo.save(item);
         cache.invalidateTenant(tenantId);
+        auditEventService.record(tenantId, createdBy, "ITEM_CREATED", "ITEM", saved.getId(),
+                java.util.Map.of("name", saved.getName(), "scopeType", saved.getScopeType().name()));
         return saved;
     }
 
     @Transactional
     public TprItem update(UUID tenantId, UUID itemId, String displayName, String description) {
+        return update(tenantId, itemId, displayName, description, null);
+    }
+
+    @Transactional
+    public TprItem update(UUID tenantId, UUID itemId, String displayName, String description, UUID actorId) {
         if (displayName == null || displayName.trim().isEmpty()) {
             throw new IllegalArgumentException("displayName must not be blank");
         }
@@ -85,11 +94,20 @@ public class ItemService {
         if (description != null) item.setDescription(description);
         TprItem saved = itemRepo.save(item);
         cache.invalidateTenant(tenantId);
+        if (actorId != null) {
+            auditEventService.record(tenantId, actorId, "ITEM_UPDATED", "ITEM", itemId,
+                    java.util.Map.of("displayName", saved.getDisplayName()));
+        }
         return saved;
     }
 
     @Transactional
     public void delete(UUID tenantId, UUID itemId) {
+        delete(tenantId, itemId, null);
+    }
+
+    @Transactional
+    public void delete(UUID tenantId, UUID itemId, UUID actorId) {
         tenantContext.activate(tenantId);
         TprItem item = requireItemInTenant(tenantId, itemId);
         boolean hasActiveSubscriptions = subscriptionRepo.findByItemId(itemId).stream()
@@ -99,5 +117,9 @@ public class ItemService {
         }
         itemRepo.delete(item);
         cache.invalidateTenant(tenantId);
+        if (actorId != null) {
+            auditEventService.record(tenantId, actorId, "ITEM_DELETED", "ITEM", itemId,
+                    java.util.Map.of("name", item.getName()));
+        }
     }
 }

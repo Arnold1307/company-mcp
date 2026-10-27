@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
-import { ItemService, SubscriptionService, VersionService } from '@tpr/shared/api';
+import { AuditService, ItemService, SubscriptionService, VersionService } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import {
   Subscription,
   TprItem,
   TprItemVersion,
+  AuditEvent,
   UserProfile,
 } from '@tpr/shared/types';
 import { ItemDetailComponent } from './item-detail.component';
@@ -50,6 +51,7 @@ interface Options {
   item?: Partial<TprItem>;
   versionService?: Partial<Record<keyof VersionService, jest.Mock>>;
   subscriptionService?: Partial<Record<keyof SubscriptionService, jest.Mock>>;
+  auditService?: Partial<Record<keyof AuditService, jest.Mock>>;
   /** The authenticated user, or null for unauthenticated. */
   currentUser?: UserProfile | null;
 }
@@ -70,6 +72,10 @@ function setup(service: Mocks, options: Options = {}) {
     remove: jest.fn().mockReturnValue(of(void 0)),
     ...options.subscriptionService,
   };
+  const auditService = {
+    list: jest.fn().mockReturnValue(of([])),
+    ...options.auditService,
+  };
   const resolved: TprItem = { ...item, ...options.item };
   const itemService: Mocks = {
     get: jest.fn().mockReturnValue(of(resolved)),
@@ -85,6 +91,7 @@ function setup(service: Mocks, options: Options = {}) {
       { provide: ItemService, useValue: itemService },
       { provide: VersionService, useValue: versionService },
       { provide: SubscriptionService, useValue: subscriptionService },
+      { provide: AuditService, useValue: auditService },
       { provide: AuthService, useValue: { currentUser: currentUserSignal } },
       {
         provide: ActivatedRoute,
@@ -102,6 +109,7 @@ function setup(service: Mocks, options: Options = {}) {
     router: { navigate },
     versionService,
     subscriptionService,
+    auditService,
     currentUserSignal,
   };
 }
@@ -128,6 +136,24 @@ function loggedInAs(userId: string): UserProfile {
 }
 
 describe('ItemDetailComponent', () => {
+  it('shows item audit history in the admin-only History tab', () => {
+    const event: AuditEvent = {
+      id: 'e1', actorId: USER_ID, action: 'ITEM_UPDATED', targetType: 'ITEM', targetId: item.id,
+      details: { displayName: 'Updated name' }, occurredAt: '2026-10-27T10:00:00Z',
+    };
+    const result = setup({}, {
+      currentUser: { ...loggedInAs(USER_ID), role: 'ADMIN' },
+      auditService: { list: jest.fn().mockReturnValue(of([event])) },
+    });
+
+    (result.fixture.nativeElement.querySelector('[data-testid="item-history-tab"]') as HTMLButtonElement).click();
+    result.fixture.detectChanges();
+
+    expect(result.auditService.list).toHaveBeenCalledWith({ targetId: item.id });
+    expect(result.fixture.nativeElement.textContent).toContain('ITEM_UPDATED');
+    expect(result.fixture.nativeElement.querySelector('[data-testid="item-audit-history"]')).not.toBeNull();
+  });
+
   it('loads the item for the route id', () => {
     const get = jest.fn().mockReturnValue(of(item));
     const { component } = setup({ get });

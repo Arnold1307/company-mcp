@@ -1,5 +1,6 @@
 package de.papplic.ccr.portal;
 
+import de.papplic.ccr.audit.AuditEventService;
 import de.papplic.ccr.iam.PatAuthenticationManager;
 import de.papplic.ccr.iam.PersonalAccessToken;
 import de.papplic.ccr.iam.PersonalAccessTokenRepository;
@@ -39,6 +40,7 @@ public class TokenController {
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
+    private final AuditEventService auditEventService;
 
     @Operation(summary = "List personal access tokens", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
@@ -71,6 +73,8 @@ public class TokenController {
             pat.setTokenPrefix(rawToken.substring(0, 8));
             pat.setExpiresAt(parseExpiresAt(request.getExpiresAt()));
             tokenRepo.save(pat);
+            auditEventService.record(p.tenantId(), p.userId(), "TOKEN_CREATED", "TOKEN", pat.getId(),
+                    Map.of("name", pat.getName(), "prefix", pat.getTokenPrefix()));
 
             // The raw token is returned exactly once; only its SHA-256 hash is stored.
             return Map.<String, Object>of(
@@ -96,6 +100,7 @@ public class TokenController {
             if (deleted == 0) {
                 throw new NoSuchElementException("Token not found");
             }
+            auditEventService.record(p.tenantId(), p.userId(), "TOKEN_REVOKED", "TOKEN", tokenId, Map.of());
             return null;
         })).subscribeOn(virtualScheduler).then();
     }
