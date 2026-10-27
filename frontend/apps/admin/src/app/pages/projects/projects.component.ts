@@ -4,7 +4,7 @@ import { RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ProjectService, toApiError } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
-import { Project, ResolvedMcpItem } from '@tpr/shared/types';
+import { createProjectSnippet, Project, ResolvedMcpItem } from '@tpr/shared/types';
 
 @Component({
   selector: 'app-projects',
@@ -137,19 +137,7 @@ export class ProjectsComponent implements OnInit {
   }
 
   getSnippet(project: Project): string {
-    const config = {
-      mcpServers: {
-        [`tpr-${project.slug}`]: {
-          command: 'npx',
-          args: ['-y', '@tpr/client', '--project', project.slug],
-          env: {
-            TPR_SERVER_URL: 'http://localhost:8080',
-            TPR_API_KEY: 'ccr_live_YOUR_TOKEN_HERE',
-          },
-        },
-      },
-    };
-    return JSON.stringify(config, null, 2);
+    return createProjectSnippet(project.slug);
   }
 
   copySnippet(project: Project): void {
