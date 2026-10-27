@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -49,6 +50,14 @@ public class ResolutionCache {
             return;
         }
         cache.keySet().removeIf(key -> tenantId.equals(key.tenantId()));
+    }
+
+    /**
+     * Evicts every cached entry (all projects) of one user within one tenant,
+     * e.g. after that user's role bindings changed.
+     */
+    public void invalidateUser(UUID tenantId, UUID userId) {
+        cache.keySet().removeIf(key -> Objects.equals(tenantId, key.tenantId()) && Objects.equals(userId, key.userId()));
     }
 
     public void invalidateAll() {
