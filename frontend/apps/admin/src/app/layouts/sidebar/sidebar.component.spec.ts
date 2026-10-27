@@ -31,8 +31,12 @@ describe('SidebarComponent', () => {
       'Subscriptions',
       'Tokens',
       'Projects',
-      'Settings',
     ]);
+  });
+
+  it('does not show a Settings entry', () => {
+    const settingsEntry = component.navItems.find((i) => i.path.includes('settings'));
+    expect(settingsEntry).toBeUndefined();
   });
 
   it('points the MCP nav item at /admin/items', () => {

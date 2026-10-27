@@ -12,90 +12,79 @@ import { authGuard } from '@tpr/shared/auth';
  *    user proceeds or is bounced to `/login` with a `returnUrl`.
  */
 export const appRoutes: Route[] = [
-  {
-    path: 'login',
-    loadComponent: () =>
-      import('./pages/login/login.component').then((m) => m.LoginComponent),
-  },
-  {
-    path: 'admin',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./layouts/dashboard/dashboard-layout.component').then(
-        (m) => m.DashboardLayoutComponent,
-      ),
-    children: [
-      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
-      {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./pages/dashboard/dashboard.component').then(
-            (m) => m.DashboardComponent,
-          ),
-      },
-      {
-        path: 'items',
-        loadComponent: () =>
-          import('./pages/items/items.component').then((m) => m.ItemsComponent),
-      },
-      {
-        // Must precede `items/:id` so "new" is not captured as an item id.
-        path: 'items/new',
-        loadComponent: () =>
-          import('./pages/item-form/item-form.component').then(
-            (m) => m.ItemFormComponent,
-          ),
-        data: { mode: 'create' },
-      },
-      {
-        path: 'items/:id/edit',
-        loadComponent: () =>
-          import('./pages/item-form/item-form.component').then(
-            (m) => m.ItemFormComponent,
-          ),
-        data: { mode: 'edit' },
-      },
-      {
-        path: 'items/:id',
-        loadComponent: () =>
-          import('./pages/item-detail/item-detail.component').then(
-            (m) => m.ItemDetailComponent,
-          ),
-      },
-      {
-        path: 'subscriptions',
-        loadComponent: () =>
-          import('./pages/subscriptions/subscriptions.component').then(
-            (m) => m.SubscriptionsComponent,
-          ),
-      },
-      {
-        path: 'tokens',
-        loadComponent: () =>
-          import('./pages/tokens/tokens.component').then(
-            (m) => m.TokensComponent,
-          ),
-      },
-      {
-        path: 'projects',
-        loadComponent: () =>
-          import('./pages/projects/projects.component').then(
-            (m) => m.ProjectsComponent,
-          ),
-      },
-      {
-        path: 'settings',
-        loadComponent: () =>
-          import('./pages/placeholder/placeholder.component').then(
-            (m) => m.PlaceholderComponent,
-          ),
-        data: {
-          title: 'Settings',
-          message: 'Account and workspace settings arrive in a later Stage 2 task.',
-        },
-      },
-    ],
-  },
-  { path: '', redirectTo: 'admin', pathMatch: 'full' },
-  { path: '**', redirectTo: 'admin' },
-];
+  {\r
+    path: 'login',\r
+    loadComponent: () =>\r
+      import('./pages/login/login.component').then((m) => m.LoginComponent),\r
+  },\r
+  {\r
+    path: 'admin',\r
+    canActivate: [authGuard],\r
+    loadComponent: () =>\r
+      import('./layouts/dashboard/dashboard-layout.component').then(\r
+        (m) => m.DashboardLayoutComponent,\r
+      ),\r
+    children: [\r
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },\r
+      {\r
+        path: 'dashboard',\r
+        loadComponent: () =>\r
+          import('./pages/dashboard/dashboard.component').then(\r
+            (m) => m.DashboardComponent,\r
+          ),\r
+      },\r
+      {\r
+        path: 'items',\r
+        loadComponent: () =>\r
+          import('./pages/items/items.component').then((m) => m.ItemsComponent),\r
+      },\r
+      {\r
+        // Must precede `items/:id` so "new" is not captured as an item id.\r
+        path: 'items/new',\r
+        loadComponent: () =>\r
+          import('./pages/item-form/item-form.component').then(\r
+            (m) => m.ItemFormComponent,\r
+          ),\r
+        data: { mode: 'create' },\r
+      },\r
+      {\r
+        path: 'items/:id/edit',\r
+        loadComponent: () =>\r
+          import('./pages/item-form/item-form.component').then(\r
+            (m) => m.ItemFormComponent,\r
+          ),\r
+        data: { mode: 'edit' },\r
+      },\r
+      {\r
+        path: 'items/:id',\r
+        loadComponent: () =>\r
+          import('./pages/item-detail/item-detail.component').then(\r
+            (m) => m.ItemDetailComponent,\r
+          ),\r
+      },\r
+      {\r
+        path: 'subscriptions',\r
+        loadComponent: () =>\r
+          import('./pages/subscriptions/subscriptions.component').then(\r
+            (m) => m.SubscriptionsComponent,\r
+          ),\r
+      },\r
+      {\r
+        path: 'tokens',\r
+        loadComponent: () =>\r
+          import('./pages/tokens/tokens.component').then(\r
+            (m) => m.TokensComponent,\r
+          ),\r
+      },\r
+      {\r
+        path: 'projects',\r
+        loadComponent: () =>\r
+          import('./pages/projects/projects.component').then(\r
+            (m) => m.ProjectsComponent,\r
+          ),\r
+      },\r
+    ],\r
+  },\r
+  { path: '', redirectTo: 'admin', pathMatch: 'full' },\r
+  { path: '**', redirectTo: 'admin' },\r
+];\r
