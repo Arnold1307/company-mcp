@@ -2,7 +2,9 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
 import {
+  BundleImportResult,
   CreateItemPayload,
+  ItemBundle,
   ItemType,
   PagedResponse,
   ScopeType,
@@ -80,6 +82,16 @@ export class ItemService {
   /** Fetches a single catalog item by id. */
   get(itemId: string): Observable<TprItem> {
     return this.http.get<TprItem>(`${this.baseUrl}/${itemId}`);
+  }
+
+  exportBundle(itemId: string): Observable<ItemBundle> {
+    return this.http.get<ItemBundle>(`${this.baseUrl}/${itemId}/export`);
+  }
+
+  importBundle(bundle: ItemBundle, dryRun = false): Observable<BundleImportResult> {
+    let params = new HttpParams();
+    if (dryRun) params = params.set('dryRun', 'true');
+    return this.http.post<BundleImportResult>(`${this.baseUrl}/import`, bundle, { params });
   }
 
   /** Creates a new catalog item (`POST /api/v1/items`). */
