@@ -10,7 +10,7 @@ import { ProjectsComponent } from './projects.component';
 describe('ProjectsComponent', () => {
   let fixture: ComponentFixture<ProjectsComponent>;
   let component: ProjectsComponent;
-  let projectService: { list: jest.Mock; resolveEffectiveSet: jest.Mock };
+  let projectService: { list: jest.Mock; create: jest.Mock; resolveEffectiveSet: jest.Mock };
   let currentUser: ReturnType<typeof signal<UserProfile | null>>;
 
   const sampleProject: Project = {
@@ -35,6 +35,7 @@ describe('ProjectsComponent', () => {
   beforeEach(async () => {
     projectService = {
       list: jest.fn().mockReturnValue(of([sampleProject])),
+      create: jest.fn().mockReturnValue(of({ id: 'proj-2', slug: 'new-proj', name: 'New Project' })),
       resolveEffectiveSet: jest.fn().mockReturnValue(of(sampleResolved)),
     };
     currentUser = signal<UserProfile | null>({
@@ -75,6 +76,25 @@ describe('ProjectsComponent', () => {
     expect(card.textContent).toContain('Demo Shop');
     expect(card.textContent).toContain('demo-shop');
     expect(card.textContent).toContain('EDITOR');
+  });
+
+  it('hides project creation for EDITOR and creates then reloads for ADMIN', () => {
+    expect(fixture.nativeElement.querySelector('[data-testid="create-project-btn"]')).toBeNull();
+
+    const editor = currentUser();
+    if (editor) currentUser.set({ ...editor, role: 'ADMIN', authorities: ['ROLE_ADMIN'] });
+    fixture.detectChanges();
+    const createButton = fixture.nativeElement.querySelector('[data-testid="create-project-btn"]') as HTMLButtonElement;
+    expect(createButton).not.toBeNull();
+    createButton.click();
+    fixture.detectChanges();
+
+    component.newProjectSlug = 'new-proj';
+    component.newProjectName = 'New Project';
+    component.createProject();
+
+    expect(projectService.create).toHaveBeenCalledWith('adesso', { slug: 'new-proj', name: 'New Project' });
+    expect(projectService.list).toHaveBeenCalledTimes(2);
   });
 
   it('opens and closes MCP snippet dialog', () => {

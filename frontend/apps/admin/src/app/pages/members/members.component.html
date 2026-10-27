@@ -1,0 +1,81 @@
+<header class="members-page__head">
+  <div>
+    <h1>Members</h1>
+    <p>Manage tenant and project access for your team.</p>
+  </div>
+  <button type="button" class="tpr-btn tpr-btn--ghost" (click)="loadMembers()" [disabled]="loading()">Refresh</button>
+</header>
+
+@if (error()) { <p class="members-message members-message--error" role="alert">{{ error() }}</p> }
+@if (notice()) { <p class="members-message" role="status">{{ notice() }}</p> }
+
+<section class="members-invite" aria-labelledby="invite-heading">
+  <h2 id="invite-heading">Add a member</h2>
+  <div class="members-invite__search">
+    <label for="member-search">Find a user by name or email</label>
+    <div>
+      <input id="member-search" name="searchQuery" [(ngModel)]="searchQuery" (keyup.enter)="search()" />
+      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="search()">Search</button>
+    </div>
+  </div>
+  <div class="members-invite__fields">
+    <label>User
+      <select name="selectedUser" [(ngModel)]="selectedUserId">
+        <option value="">Select a user</option>
+        @for (user of users(); track user.id) {
+          <option [value]="user.id">{{ user.username }} ({{ user.email }})</option>
+        }
+      </select>
+    </label>
+    <label>Scope
+      <select name="scopeType" [(ngModel)]="selectedScopeType" (ngModelChange)="scopeTypeChanged()">
+        <option value="PROJECT">Project</option>
+        <option value="TENANT">Tenant</option>
+      </select>
+    </label>
+    @if (selectedScopeType === 'PROJECT') {
+      <label>Project
+        <select name="scopeId" [(ngModel)]="selectedScopeId">
+          @for (project of projects(); track project.id) { <option [value]="project.id">{{ project.name }}</option> }
+        </select>
+      </label>
+    } @else {
+      <label>Tenant ID <input name="tenantScopeId" [value]="tenantId()" readonly /></label>
+    }
+    <label>Role
+      <select name="role" [(ngModel)]="selectedRole">
+        <option value="ADMIN">Admin</option><option value="EDITOR">Editor</option><option value="VIEWER">Viewer</option>
+      </select>
+    </label>
+    <button type="button" class="tpr-btn tpr-btn--primary" (click)="addSelectedUser()" [disabled]="!selectedUserId || !selectedScopeId || busy()">Save role</button>
+  </div>
+</section>
+
+<section class="members-list" aria-labelledby="members-heading">
+  <h2 id="members-heading">Role bindings</h2>
+  @if (loading()) {
+    <p aria-busy="true">Loading members…</p>
+  } @else if (members().length === 0) {
+    <p>No role bindings found.</p>
+  } @else {
+    <div class="members-table-wrap">
+      <table>
+        <thead><tr><th>Member</th><th>Scope</th><th>Role</th><th>Actions</th></tr></thead>
+        <tbody>
+          @for (member of members(); track member.userId + member.scopeType + member.scopeId) {
+            <tr data-testid="member-row">
+              <td><strong>{{ member.username }}</strong><br /><span>{{ member.email }}</span></td>
+              <td>{{ member.scopeType === 'TENANT' ? 'Tenant' : projectName(member.scopeId) }}</td>
+              <td>
+                <select [attr.data-testid]="'role-' + member.userId" [value]="member.role" (change)="updateRole(member, $any($event.target).value)">
+                  <option value="ADMIN">Admin</option><option value="EDITOR">Editor</option><option value="VIEWER">Viewer</option>
+                </select>
+              </td>
+              <td><button type="button" class="tpr-btn tpr-btn--ghost" (click)="removeRole(member)">Remove</button></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
