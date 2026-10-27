@@ -112,9 +112,9 @@ Was fehlt:
 - Delete or move: `docs/superpowers/plans/2026-07-27-tpr-stage-a-bugfixes.md`, nach `docs/superpowers/plans/archive/`, sobald geprüft ist, dass Task 1, 2 und 4 erledigt sind
 - Create: `docs/superpowers/plans/README.md` (eine Zeile pro Plan: Datum, Thema, Status `done|active|superseded`)
 
-- [ ] **Step 1:** Für jeden Task im Stage-A-Plan prüfen, ob er erledigt ist. Task 1: `grep -n "TEXT_EVENT_STREAM" backend/src/test/java/de/adesso/ccr/mcp/McpIntegrationTest.java`. Task 4: Prüfung auf eine ungültige `type`/`scope`-Fehlerantwort in `ItemController`. Offene Tasks als Zeilen in diesen Plan übernehmen.
-- [ ] **Step 2:** Den Index `plans/README.md` schreiben und die Migrationen in `CLAUDE.md` sortieren.
-- [ ] **Step 3:** Committen: `docs: add plans index, archive stage-a plan, fix migration order`.
+- [x] **Step 1:** Für jeden Task im Stage-A-Plan prüfen, ob er erledigt ist. Task 1: `grep -n "TEXT_EVENT_STREAM" backend/src/test/java/de/adesso/ccr/mcp/McpIntegrationTest.java`. Task 4: Prüfung auf eine ungültige `type`/`scope`-Fehlerantwort in `ItemController`. Offene Tasks als Zeilen in diesen Plan übernehmen.
+- [x] **Step 2:** Den Index `plans/README.md` schreiben und die Migrationen in `CLAUDE.md` sortieren.
+- [x] **Step 3:** Committen: `docs: add plans index, archive stage-a plan, fix migration order`.
 
 ### Task 0.2: CI-Pipeline (GitHub Actions)
 
@@ -126,17 +126,17 @@ Zwei Jobs, ausgelöst bei `push` und `pull_request` auf `main`:
 - `frontend`: `actions/setup-node@v4` (Node 24, npm-Cache), `cd frontend && npm ci && npx nx run-many --target=test --all && npx nx run-many --target=lint --all && npx nx build admin`.
 - `concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }`, um Actions-Minuten zu sparen.
 
-- [ ] **Step 1:** Workflow schreiben und lokal mit `act` oder per Push auf einen Feature-Branch prüfen. Erwartet: beide Jobs grün und Testanzahl ≥ 166/201.
-- [ ] **Step 2:** Committen: `ci: add backend and frontend pipeline`.
+- [x] **Step 1:** Workflow schreiben und lokal mit `act` oder per Push auf einen Feature-Branch prüfen. Erwartet: beide Jobs grün und Testanzahl ≥ 166/201.
+- [x] **Step 2:** Committen: `ci: add backend and frontend pipeline`.
 
 ### Task 0.3: Settings-Platzhalter entfernen oder befüllen
 
 **Files:**
 - Modify: `frontend/apps/admin/src/app/app.routes.ts`, `frontend/apps/admin/src/app/layouts/sidebar/sidebar.component.ts`
 
-- [ ] **Step 1:** Test in `sidebar.component.spec.ts`: `it('does not show a Settings entry')` prüft, dass `navItems` keinen Eintrag mit `path` `settings` enthält.
-- [ ] **Step 2:** Den Test laufen lassen und das FAIL bestätigen. Dann Route und Nav-Eintrag entfernen und das PASS bestätigen.
-- [ ] **Step 3:** Committen: `fix(ui): hide unfinished settings page`.
+- [x] **Step 1:** Test in `sidebar.component.spec.ts`: `it('does not show a Settings entry')` prüft, dass `navItems` keinen Eintrag mit `path` `settings` enthält.
+- [x] **Step 2:** Den Test laufen lassen und das FAIL bestätigen. Dann Route und Nav-Eintrag entfernen und das PASS bestätigen.
+- [x] **Step 3:** Committen: `fix(ui): hide unfinished settings page`.
 
 ---
 
