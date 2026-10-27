@@ -79,6 +79,12 @@ function setup(service: Mocks, options: Options = {}) {
   const resolved: TprItem = { ...item, ...options.item };
   const itemService: Mocks = {
     get: jest.fn().mockReturnValue(of(resolved)),
+    exportBundle: jest.fn().mockReturnValue(of({
+      formatVersion: '1.0', exportedAt: '2026-10-27T00:00:00Z',
+      item: { name: resolved.name, displayName: resolved.displayName, type: resolved.type,
+        scopeType: resolved.scopeType },
+      versions: [],
+    })),
     ...service,
   };
   const currentUserSignal = signal<UserProfile | null>(
@@ -446,7 +452,12 @@ describe('ItemDetailComponent', () => {
   });
 
   it('triggers export bundle download', () => {
-    const { component } = setup({});
+    const exportBundle = jest.fn().mockReturnValue(of({
+      formatVersion: '1.0', exportedAt: '2026-10-27T00:00:00Z',
+      item: { name: item.name, displayName: item.displayName, type: item.type, scopeType: item.scopeType },
+      versions: [],
+    }));
+    const { component } = setup({ exportBundle });
     const origCreate = window.URL.createObjectURL;
     const origRevoke = window.URL.revokeObjectURL;
 
@@ -457,6 +468,7 @@ describe('ItemDetailComponent', () => {
 
     try {
       component.exportBundle();
+      expect(exportBundle).toHaveBeenCalledWith(item.id);
       expect(mockCreate).toHaveBeenCalled();
       expect(mockRevoke).toHaveBeenCalledWith('blob:test');
     } finally {

@@ -349,20 +349,18 @@ export class ItemDetailComponent {
   exportBundle(): void {
     const it = this.item();
     if (!it) return;
-    const bundle = {
-      item: it,
-      versions: this.versions(),
-      exportedAt: new Date().toISOString(),
-    };
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
-      type: 'application/json',
+    this.itemService.exportBundle(it.id).subscribe({
+      next: (bundle) => {
+        const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `mcp-${it.name}-bundle.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => this.loadError.set(toApiError(err).message),
     });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `mcp-${it.name}-bundle.json`;
-    link.click();
-    URL.revokeObjectURL(url);
   }
 
   /**

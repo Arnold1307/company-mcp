@@ -14,6 +14,7 @@ public interface TprItemRepository extends JpaRepository<TprItem, UUID> {
     List<TprItem> findAllByTenantId(UUID tenantId);
     List<TprItem> findByScopeTypeAndScopeId(ScopeType scopeType, UUID scopeId);
     List<TprItem> findByTenantIdAndScopeTypeAndScopeId(UUID tenantId, ScopeType scopeType, UUID scopeId);
+    boolean existsByTenantIdAndNameAndScopeTypeAndScopeId(UUID tenantId, String name, ScopeType scopeType, UUID scopeId);
 
     @Query("""
         SELECT i FROM TprItem i
