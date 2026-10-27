@@ -5,6 +5,7 @@ import { HttpClient } from '@angular/common/http';
 import { ItemService, API_CONFIG } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import { TprItem } from '@tpr/shared/types';
+import { GettingStartedComponent } from '../../components/getting-started/getting-started.component';
 
 interface ActivityEntry {
   itemId: string;
@@ -23,7 +24,7 @@ interface ActivityEntry {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, GettingStartedComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
