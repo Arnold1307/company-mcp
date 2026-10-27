@@ -1,14 +1,450 @@
-### 2026-10-24 Hardening & Feature Suite (COMPLETE ✅)
+# TPR-Plattform — Claude Code Configuration
 
-**Technical & Performance Hardening:**
-- ✅ **Database-pushed item list filtering**: Replaced in-memory filtering in `TprItemRepository` with parameterized SQL query matching `tenantId`, `type`, `scopeType`, and `scopeId`.
-- ✅ **N+1 Resolver query eliminated**: `TprResolver` bulk-fetches published versions across all candidate items using `findByItemIdInAndChannelAndLifecycle`.
-- ✅ **Production security validator**: `ProductionSecurityValidator` prevents boot in production (`prod`, `production`, `kubernetes`) if demo mode, mock OAuth2, or default JWT secrets are active.
-- ✅ **RBAC gate on version creation**: `VersionController` now rejects version creation on items the user does not have permission to edit (`403 Forbidden`).
-- ✅ **Input validation**: `ItemService.update` validates display name and description lengths.
+**Project:** Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant/project/user scopes.
 
-**Frontend Features & Admin Experience:**
-- ✅ **Personal Access Token (PAT) Self-Service UI (`/admin/tokens`)**: Generate tokens with configurable expiration, 1-click clipboard copy of initial secret, view last-used time, and revoke active tokens.
-- ✅ **Projects & MCP Configuration (`/admin/projects`)**: Team workspace overview with user role badges, item navigation, and 1-click generation/copying of `mcpServers` JSON snippets for Claude Desktop & Cursor.
-- ✅ **Instant Hybrid Search**: Sticky navbar search connected to `/api/v1/search` with dynamic results dropdown and keyboard navigation.
-- ✅ **Windows Nx stability**: `NX_SOCKET_DIR=C:/temp/nx` configured in `frontend/.env` to eliminate Windows IPC pipe name length overflow.
+**Tech Stack:** Java 21 • Spring Boot 4.1.2 • Spring AI 2.0.2 MCP Server • PostgreSQL 16 • Flyway 12 • Spring Security 7 (PAT + OAuth2) • Spring Data JPA (Hibernate 7) • Testcontainers 2 • Angular 22 • Nx 24 • TypeScript 6 • Node 24
+
+**Status:** Stage 1 complete. Stage 2 in progress. Upgrade and hardening round of 2026-10-24: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`. Stage 1 design: `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md`.
+
+## Recent Changes (2026-10-24/25)
+
+Restored after commit `89e5387` accidentally truncated this file to 14 lines.
+
+**Hardening (2026-10-24):** DB-pushed item filtering in `TprItemRepository`; N+1 removed in `TprResolver` (bulk version prefetch); `ProductionSecurityValidator` refuses to boot profiles `prod`/`production`/`kubernetes` with demo mode, mock OAuth2 or default JWT secrets; RBAC gate on version creation (`403`); length validation in `ItemService.update`. Frontend: PAT self-service (`/admin/tokens`), projects with 1-click `mcpServers` snippets (`/admin/projects`), live hybrid search in the navbar. Windows: `NX_SOCKET_DIR=C:/temp/nx` in `frontend/.env`.
+
+**2026-10-25:**
+- Item pagination (`Pageable`, headers `X-Total-Count` / `X-Total-Pages`), version diff viewer (LCS), item export bundle (JSON) and bundle import
+- Optimistic locking on `tpr_item` (`V11__add_item_version_column.sql`, `@Version`, HTTP 409 on conflict)
+- Security: version must belong to the item in the path (cross-item IDOR closed); `RateLimitingWebFilter` on `/api/v1/tokens` and `/mcp/**` (HTTP 429); `last_used_at` written at most once per minute; `ResolutionCache` partitioned by tenant with max size
+- `skill_search` returns item descriptions
+- Effective MCP Set Preview on `/admin/projects` (winning scope USER > PROJECT > TENANT)
+- Version Lifecycle Studio UI, cross-tenant slug validation
+- Test baseline after 2026-10-25: backend 166, frontend 201 green
+
+Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
+
+---
+
+## Quick Start
+
+### Prerequisites
+- Java 21 (with `spring.threads.virtual.enabled: true`)
+- Maven 3.8+ (or use `mvnw`/`mvnw.cmd`)
+- Docker & Docker Compose (for containerized PostgreSQL + app)
+- Git
+
+### Option A: Full Stack with Docker Compose (Recommended)
+
+**1. Start the whole stack (postgres + backend + frontend)**
+```bash
+docker compose up -d --build
+```
+- PostgreSQL runs on `localhost:5432` (DB/user/password: `tpr`/`tpr`/`tpr`)
+- Backend (Spring Boot) runs on `http://localhost:8080`
+- Frontend (Angular portal) runs on `http://localhost:4200`
+- Flyway migrations run automatically on backend startup
+- Health checks gate the startup order: postgres → backend → frontend
+
+**2. Open the portal**
+
+Go to `http://localhost:4200`. The Docker bundle enables demo mode, so the login
+page offers one-click sign-in as Alice (Admin), Bob (Editor), or Carol (Viewer).
+
+**3. Verify the backend directly**
+```bash
+curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" http://localhost:8080/api/v1/items
+```
+
+**4. View logs**
+```bash
+docker compose logs -f backend
+```
+
+**5. Stop the stack**
+```bash
+docker compose down
+```
+Remove persistent data as well:
+```bash
+docker compose down -v
+```
+
+### Option B: Local Development (Without Docker)
+
+Backend and frontend are separate projects and run independently.
+
+**1. Start PostgreSQL**
+```bash
+docker compose up -d postgres
+```
+Postgres runs on `localhost:5432`, DB/user/password all `tpr`.
+
+**2. Backend — build, test, run** (from `backend/`)
+```bash
+cd backend && ./mvnw clean test
+```
+```bash
+cd backend && ./mvnw spring-boot:run
+```
+Backend starts on `http://localhost:8080`.
+
+**3. Frontend — install and serve** (from `frontend/`)
+```bash
+cd frontend && npm ci
+```
+```bash
+cd frontend && npm start
+```
+Dev server starts on `http://localhost:4200` and talks to the backend on `:8080`.
+
+**4. Access the REST API**
+```bash
+curl -H "Authorization: Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" http://localhost:8080/api/v1/items
+```
+Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_cccc...` (carol).
+
+---
+
+## Architecture Overview
+
+### Layered Design
+- **`config/`**: Spring Security (PAT auth), virtual-thread Scheduler, MCP transport provider config
+- **`iam/`**: Identity/access — tenants, projects, users, roles, PAT tokens
+- **`catalog/`**: Items, versions (with lifecycle), subscriptions
+- **`resolution/`**: Protocol-free resolver (computes effective item sets per user+project)
+- **`mcp/`**: MCP adapter — `skill_search` and `load_skill` meta-tools, context filter, auth service
+- **`portal/`**: REST API controllers (items, versions, subscriptions, tokens, resolve)
+- **`telemetry/`**: Usage event recording (async, fire-and-forget on virtual threads)
+
+### Data Flow
+1. **Request** → Spring Security extracts PAT token
+2. **Auth** → `PatAuthenticationManager` validates token hash, loads user/roles, activates RLS tenant context
+3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant
+4. **Resolver** → Computes effective item set based on scope precedence (USER > PROJECT > TENANT)
+5. **Response** → REST API or MCP tools return resolved items with content
+
+### Key Constraints
+- **Scope precedence:** USER > PROJECT > TENANT. Enforcement levels were removed in V9.
+- **Single published version:** at most one PUBLISHED version per item and channel (DB partial unique index, V10).
+- **Immutable versions:** DRAFT → PUBLISHED → DEPRECATED → ARCHIVED (only one PUBLISHED per channel)
+- **Subscription opt-in carry-over:** User opt-in to a name applies across scopes (e.g., carol's opt-in to "experimental-linter" TENANT applies to PROJECT version too)
+- **5-minute cache TTL** on resolved sets per (userId, projectId), partitioned by tenant with max-size eviction
+- **Virtual-thread blocking I/O** — JPA operations offloaded via `Mono.fromCallable().subscribeOn(virtualScheduler)`
+
+---
+
+## Development Workflow
+
+### TDD Pattern (Recommended)
+1. Write failing test first
+2. Run test to verify failure
+3. Implement production code (minimal)
+4. Run test to verify pass
+5. Commit with message: `feat: description`
+
+Example:
+```bash
+./mvnw test -Dtest=SomeIntegrationTest#someTestMethod
+# [FAIL]
+# [implement code]
+./mvnw test -Dtest=SomeIntegrationTest#someTestMethod
+# [PASS]
+git add -A && git commit -m "feat: implement feature"
+```
+
+### Running Specific Tests
+
+Backend (from `backend/`):
+```bash
+cd backend && ./mvnw test -Dtest=TprResolverIntegrationTest
+```
+Other suites: `MigrationTest`, `RepositoryIntegrationTest`,
+`AuthenticationIntegrationTest`, `CatalogServiceIntegrationTest`,
+`RestApiIntegrationTest`, `McpIntegrationTest`.
+
+Frontend (from `frontend/`):
+```bash
+cd frontend && npx nx run-many --target=test --all
+```
+
+### Adding a New Feature
+1. **Plan:** Update spec/design doc if scope changes
+2. **Task brief:** Extract from plan or write new brief
+3. **Implement:** TDD (test-first)
+4. **Test:** Run full suite to check regressions
+5. **Commit:** `git commit -m "feat: description"`
+6. **Review:** Request code review or run local checks
+
+---
+
+## Database & RLS
+
+### Flyway Migrations
+- **V1__schema.sql:** 9 tables (tenant, project, app_user, role_binding, personal_access_token, tpr_item, tpr_item_version, subscription, tpr_usage) + RLS policies
+- **V2__seed_testdata.sql:** Seed matrix (tenant adesso, users alice/bob/carol, 9 items, 2 subscriptions)
+- **V3__fix_rls_empty_tenant_context.sql:** NULLIF wrapper for `current_setting()` reset bug
+- **V4__pat_owner_bypass_for_app_role.sql:** Transfer `personal_access_token` ownership to `tpr_app` for RLS bypass
+- **V5__provision_app_role.sql:** Non-superuser login role `tpr_app` (DML grants only)
+- **V8__analytics_usage_indexes.sql:** Indexes for usage analytics queries
+- **V9__remove_enforcement.sql:** Drops `tpr_item.enforcement`
+- **V10__partial_unique_published_version.sql:** Unique index on `(item_id, channel)` WHERE `lifecycle = 'PUBLISHED'`
+- **V6__add_app_role_and_oauth2_id.sql:** `app_user.app_role` + `oauth2_id` for OIDC provisioning
+- **V11__add_item_version_column.sql:** `opt_lock_version` on `tpr_item` for optimistic locking (HTTP 409)
+- **V7__add_pgvector_search.sql:** Hybrid search — optional pgvector `embedding vector(1536)` + IVFFlat index (skipped when the extension is unavailable), plus an always-on `content_fts` generated tsvector column + GIN index
+
+### RLS Policies
+- **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
+- **ENABLE only** (no FORCE) on: personal_access_token (allows initial PAT lookup without tenant context)
+- Policy: `USING (tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid)`
+- Activation: `TenantContext.activate(tenantId)` calls `set_config('app.current_tenant_id', '<uuid>', true)`
+
+### Seed Data
+**Tenant:** adesso (a1a1a1a1-0000-4000-8000-000000000001)
+
+**Users:**
+- alice (c3c3c3c3-0000-4000-8000-000000000001) — ADMIN on TENANT
+- bob (c3c3c3c3-0000-4000-8000-000000000002) — EDITOR on demo-shop, VIEWER on backend-api
+- carol (c3c3c3c3-0000-4000-8000-000000000003) — No project roles
+
+**Projects:**
+- demo-shop (b2b2b2b2-0000-4000-8000-000000000001)
+- backend-api (b2b2b2b2-0000-4000-8000-000000000002)
+
+**PAT Tokens (test use only):**
+- alice: `ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`
+- bob: `ccr_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb`
+- carol: `ccr_cccccccccccccccccccccccccccccccccccccccc`
+
+See `TestSeeds.java` for UUID constants.
+
+---
+
+## Known Issues & Recommendations
+
+### Task 7 Review Findings (FIXED ✅ commit d75b34c)
+
+**All critical and important issues have been resolved:**
+- ✅ **Tenant-isolation bypass**: `McpToolProvider` now uses `principal.tenantId()` instead of client-supplied headers
+- ✅ **Project-slug RLS failure**: `McpConfig` now activates tenant context before project table queries
+- ✅ **Transport-wiring tests**: Added WebTestClient HTTP tests exercising full MCP protocol path
+- ✅ **Telemetry persistence**: Added test assertions verifying SEARCH/LOAD events recorded in tpr_usage table
+- ✅ **Error handling**: Added comprehensive null-checks and exception wrapping for missing/invalid context headers
+
+Changes summary: McpToolProvider.java (+28 lines), McpConfig.java (+25 lines), McpIntegrationTest.java (+152 lines)
+
+### REST API Quality Recommendations (Task 6 Review)
+- Request validation missing (no DTO validation, bare Map<String, String>)
+- Enum parsing not fail-safe (catches enum.valueOf but not JSON deserialization)
+- GlobalExceptionHandler incomplete (no catch-all for generic exceptions)
+- SubscriptionController routing inconsistent (inline paths instead of class-level @RequestMapping)
+
+---
+
+## REST API Endpoints
+
+All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v1`
+
+### Items
+- `GET /items` — List all items (filter by ?type=TOOL|PROMPT|RESOURCE)
+- `GET /items/{itemId}` — Get single item
+- `POST /items` — Create item (body: name, displayName, description, type, scopeType, scopeId)
+- `PUT /items/{itemId}` — Update item (body: displayName, description)
+- `DELETE /items/{itemId}` — Delete item (rejected if active subscriptions exist)
+
+### Versions
+- `GET /items/{itemId}/versions` — List versions for item
+- `GET /items/{itemId}/versions/{versionId}` — Get version
+- `POST /items/{itemId}/versions` — Create version (body: versionNumber, contentType, content)
+- `PUT /items/{itemId}/versions/{versionId}/publish` — DRAFT → PUBLISHED (auto-deprecates previous)
+- `PUT /items/{itemId}/versions/{versionId}/deprecate` — PUBLISHED → DEPRECATED
+- `PUT /items/{itemId}/versions/{versionId}/archive` — DEPRECATED → ARCHIVED
+
+### Subscriptions
+- `GET /subscriptions` — List user's subscriptions
+- `PUT /items/{itemId}/subscription` — Opt in/out (body: optedIn=true|false)
+- `DELETE /items/{itemId}/subscription` — Remove subscription
+
+### Tenants & Projects (Read-Only in Stage 1)
+- `GET /tenants/{slug}` — Get tenant metadata
+- `GET /tenants/{slug}/projects` — List projects for tenant
+- `GET /tenants/{slug}/projects/{projectSlug}` — Get project metadata
+
+### Tokens
+- `GET /tokens` — List user's PATs (prefix + name + expiry)
+- `POST /tokens` — Create PAT (body: name required, max 255; expiresAt optional ISO-8601). Returns full token once. Invalid input → 400.
+- `DELETE /tokens/{tokenId}` — Revoke one of your own PATs. Another user's token returns 404, the same as an unknown id (no existence oracle).
+
+### Analytics (Dashboard)
+- `GET /analytics/top-items?limit=10&from=2026-01-01&to=2026-12-31` — most-used items, ranked by event count (`from`/`to` optional, inclusive, default last 30 days)
+- `GET /analytics/daily-activity?from=...&to=...` — event counts per UTC day (sparse: days without events are omitted)
+- `GET /analytics/user-activity?limit=10` — per-item usage for the authenticated user (always self-scoped; no `userId` parameter)
+- `GET /analytics/stats` — tenant roll-up (items, versions, users, events, active subscriptions)
+
+All analytics queries are aggregate SQL executed under an active RLS tenant context, so a caller only ever sees its own tenant.
+
+### Resolve (Preview Effective Set)
+- `GET /resolve?projectSlug={slug}` — Returns resolved items for user + project context
+
+### Search (Hybrid: pgvector + Full-Text)
+- `GET /search?q={query}&projectSlug={slug}&limit={n}` — Hybrid search over PUBLISHED versions of the caller's tenant. Returns `[{itemId, versionId, itemName, score, snippet}]`.
+- Vector leg (cosine similarity) runs only when pgvector is installed **and** an embedding provider is configured; otherwise results come from PostgreSQL full-text search alone.
+- Embedding provider config: `search.embedding.{api-key,url,model,dimensions,auth-style}` (env: `SEARCH_EMBEDDING_API_KEY`, `SEARCH_EMBEDDING_URL`, …). The Anthropic key (`anthropic.api-key`) is **not** used for embeddings. Embeddings are active only when both `api-key` and `url` are set; the URL has no default. See the `EmbeddingService` javadoc.
+- `SearchIndexScheduler` backfills missing embeddings hourly (`search.indexing.enabled`, disabled in the `test` profile).
+
+---
+
+## MCP Server Usage
+
+### Local Testing with `.mcp.json`
+
+Add to your `.mcp.json`:
+```json
+{
+  "mcpServers": {
+    "tpr": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp/t/adesso/p/demo-shop",
+      "headers": {
+        "Authorization": "Bearer ccr_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  }
+}
+```
+
+Then use in Claude:
+- `/skill_search query` — Search effective set
+- `/load_skill name` — Load full content
+- Prompts and resources available via `/prompts/list` and `/resources/list` (Stage 2+)
+
+### URL Routes
+- `/mcp/t/{tenantSlug}/p/{projectSlug}` — Project-scoped resolution
+- `/mcp/t/{tenantSlug}` — Tenant-only resolution (projectId = null)
+
+Both routes require `Authorization: Bearer ccr_...` header.
+
+---
+
+## Common Tasks
+
+### Adding a New Item Type (Enum)
+1. Add to `ItemType.java` (or `ContentType`, `Enforcement`, etc.)
+2. Update V1 schema if adding to SQL enum
+3. Add test cases with new type
+4. Commit: `feat: add ItemType.XYZ`
+
+### Adding a New Resolver Test Scenario
+1. Seed new users/items/subscriptions in V2 seed data
+2. Add test method to `TprResolverIntegrationTest`
+3. Verify 4 resolver scenarios still pass
+4. Commit: `test: add resolver scenario for ...`
+
+### Extending REST API
+1. Add controller method (or new controller)
+2. Add DTO if complex request/response
+3. Update `GlobalExceptionHandler` if new error cases
+4. Write integration test in `RestApiIntegrationTest`
+5. Commit: `feat: add /api/v1/... endpoint`
+
+### Deploying Stage 1
+1. ✅ Task 7 critical and important fixes applied (commit d75b34c)
+2. Run full test suite locally: `cd backend && ./mvnw clean test` (requires Docker for Testcontainers Postgres)
+3. Build JAR: `cd backend && ./mvnw clean package`
+4. Deploy `backend/target/tpr-platform-0.1.0-SNAPSHOT.jar` to production
+5. Run Flyway migrations on production DB (automatic on Spring Boot startup if `spring.flyway.enabled=true`)
+6. Verify MCP server responding: `curl http://prod:8080/api/v1/items -H "Authorization: Bearer ..."`
+7. Run final code review: `/superpowers:requesting-code-review` (optional, for whole-branch review)
+8. Finish development branch: `/superpowers:finishing-a-development-branch`
+
+---
+
+## Important Files & Directories
+
+Backend and frontend are strictly separated: each owns its folder, its build
+tooling, and its Dockerfile. Neither build depends on the other.
+
+```
+├── backend/                       # Spring Boot — MCP server + REST API
+│   ├── src/main/java/de/adesso/ccr/
+│   │   ├── TprPlatformApplication.java
+│   │   ├── config/  iam/  catalog/  resolution/
+│   │   ├── mcp/  portal/  telemetry/
+│   │   └── oauth2/
+│   ├── src/main/resources/
+│   │   ├── application.yml
+│   │   └── db/migration/V{1-11}__*.sql
+│   ├── src/test/java/de/adesso/ccr/
+│   │   ├── BaseIntegrationTest.java
+│   │   ├── TestSeeds.java
+│   │   └── **/Integration*Test.java
+│   ├── pom.xml
+│   ├── mvnw / mvnw.cmd / .mvn/
+│   ├── Dockerfile                 # Maven build → JRE runtime
+│   └── .dockerignore
+├── frontend/                      # Nx 24 + Angular 22 — admin portal
+│   ├── apps/admin/                # Admin application
+│   │   └── src/environments/      # environment.ts | .docker.ts | .prod.ts
+│   ├── libs/shared/               # auth / api / types / ui
+│   ├── package.json
+│   ├── nx.json / tsconfig.base.json
+│   ├── Dockerfile                 # npm build → nginx runtime
+│   ├── nginx.conf                 # SPA fallback + backend reverse proxy
+│   └── .dockerignore
+├── docs/
+│   └── superpowers/
+│       ├── specs/2026-07-23-tpr-platform-stage1-design.md
+│       └── plans/2026-07-{23,25}-tpr-platform-stage{1,-2}.md
+├── .claude/                       # Skills, agents, launch config
+├── .superpowers/sdd/              # Progress ledger + task artifacts
+├── docker-compose.yml             # postgres + backend + frontend
+└── CLAUDE.md                      # This file
+```
+
+### Container Boundaries
+
+| Service    | Build context | Port           | Runtime |
+|------------|---------------|----------------|---------|
+| `postgres` | image only    | 5432           | postgres:16-alpine |
+| `backend`  | `./backend`   | 8080           | eclipse-temurin:21-jre-alpine |
+| `frontend` | `./frontend`  | 4200 → 80      | nginx:1.27-alpine |
+
+nginx reverse-proxies `/api`, `/oauth2`, `/login`, and `/mcp` to `backend:8080`,
+so the browser sees a single origin and no CORS setup is required.
+
+The frontend image accepts `NG_CONFIGURATION` as a build arg: `docker` (default,
+same-origin + demo login) or `production` (no seed tokens).
+
+---
+
+## Contributing
+
+### Before Opening a PR
+1. Run full test suite locally and verify all pass
+2. Follow TDD: write test first, implement, verify pass
+3. Update this CLAUDE.md if behavior/architecture changes
+4. Include commit message: `feat/fix/test: description`
+5. Check Stage 1 design spec for constraints you might violate
+
+### Review Criteria
+- **Spec Compliance:** Does it match the design spec or a task brief?
+- **Test Coverage:** Are new features/fixes tested? Do all tests pass?
+- **Code Quality:** Is it clean, DRY, and well-structured? Are error cases handled?
+- **No Regressions:** Does the full suite still pass?
+
+---
+
+## References
+
+- **Design Spec:** `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md`
+- **Implementation Plan:** `docs/superpowers/plans/2026-07-23-tpr-platform-stage1.md`
+- **SDD Progress:** `.superpowers/sdd/progress.md`
+- **Spring AI MCP Server:** https://github.com/spring-projects/spring-ai
+- **Spring Boot 4.1.2:** https://spring.io/projects/spring-boot
+- **PostgreSQL Row-Level Security:** https://www.postgresql.org/docs/current/ddl-rowsecurity.html
+- **Java 21 Virtual Threads:** https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html
+
+---
+
+**Last Updated:** 2026-10-26  
+**Author:** Claude Code (Subagent-Driven Development)  
+**Status:** Stage 1 complete; Stage 2 in progress; hardening and feature rounds 2026-10-24/25 (see Recent Changes)
