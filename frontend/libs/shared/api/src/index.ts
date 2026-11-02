@@ -7,3 +7,4 @@ export * from './lib/services/subscription.service';
 export * from './lib/services/token.service';
 export * from './lib/services/project.service';
 export * from './lib/services/search.service';
+export * from './lib/services/member.service';
