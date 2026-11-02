@@ -27,6 +27,21 @@ export class ProjectService {
     return this.http.get<Project>(`${this.baseUrl(tenantSlug)}/${projectSlug}`);
   }
 
+  /** Creates a new project in the tenant. */
+  create(tenantSlug: string, project: { slug: string; name: string }): Observable<Project> {
+    return this.http.post<Project>(this.baseUrl(tenantSlug), project);
+  }
+
+  /** Renames an existing project. */
+  rename(tenantSlug: string, projectSlug: string, name: string): Observable<Project> {
+    return this.http.put<Project>(`${this.baseUrl(tenantSlug)}/${projectSlug}`, { name });
+  }
+
+  /** Deletes an empty project. */
+  delete(tenantSlug: string, projectSlug: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl(tenantSlug)}/${projectSlug}`);
+  }
+
   /**
    * Resolves the effective MCP item set (`USER > PROJECT > TENANT` precedence)
    * for the current user in the given optional project context.
