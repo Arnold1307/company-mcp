@@ -1,6 +1,9 @@
 package de.papplic.ccr.mcp;
 
 import de.papplic.ccr.iam.TprPrincipal;
+import de.papplic.ccr.models.DataClassification;
+import de.papplic.ccr.models.ModelComplianceResult;
+import de.papplic.ccr.models.ModelRegistryService;
 import de.papplic.ccr.resolution.ResolvedItem;
 import de.papplic.ccr.resolution.TprResolver;
 import de.papplic.ccr.telemetry.TelemetryService;
@@ -20,6 +23,7 @@ public class McpToolProvider {
     private final TprResolver resolver;
     private final McpAuthService authService;
     private final TelemetryService telemetryService;
+    private final ModelRegistryService modelRegistryService;
 
     @McpTool(name = "skill_search", description = "Search for available skills (tools, prompts, resources) by name, description, or type")
     public List<Map<String, String>> skillSearch(
@@ -114,6 +118,21 @@ public class McpToolProvider {
         }
     }
 
+    @McpTool(name = "check_model_compliance", description = "Validate whether an LLM model is approved for a given data classification (PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED)")
+    public Map<String, Object> checkModelCompliance(
+            @McpToolParam(description = "Model identifier, e.g. 'gpt-4o', 'azure/gpt-4o', 'claude-3-5-sonnet', 'ollama/llama3'", required = true) String modelId,
+            @McpToolParam(description = "Required data classification level: PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED", required = true) String classification) {
+        DataClassification dc = DataClassification.parse(classification);
+        ModelComplianceResult result = modelRegistryService.checkCompliance(modelId, dc);
+        return Map.of(
+                "approved", result.approved(),
+                "modelId", result.modelId(),
+                "requestedClassification", result.requestedClassification().name(),
+                "maxApprovedClassification", result.maxApprovedClassification() != null ? result.maxApprovedClassification().name() : "NONE",
+                "message", result.message()
+        );
+    }
+
     public Map<String, String> loadSkill(TprPrincipal principal, UUID tenantId, UUID projectId, String name) {
         List<ResolvedItem> effective = resolver.resolve(tenantId, principal.userId(), projectId);
         ResolvedItem item = effective.stream()
@@ -121,7 +140,40 @@ public class McpToolProvider {
                 .findFirst()
                 .orElseThrow(() -> new NoSuchElementException("Skill '" + name + "' not found in effective set"));
 
+        // Validate model compliance against corporate registry if skill declares metadata
+        modelRegistryService.validateContentCompliance(name, item.content());
+
         // Record LOAD telemetry
+        telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
+                item.versionId(), projectId, UsageAction.LOAD);
+
+        return Map.of(
+                "name", item.name(),
+                "displayName", item.displayName(),
+                "type", item.type().name(),
+                "contentType", item.contentType(),
+                "versionNumber", item.versionNumber(),
+                "content", item.content());
+    }
+
+    public Map<String, String> loadSkill(TprPrincipal principal, UUID tenantId, UUID projectId, String name, String targetModel) {
+        List<ResolvedItem> effective = resolver.resolve(tenantId, principal.userId(), projectId);
+        ResolvedItem item = effective.stream()
+                .filter(r -> r.name().equals(name))
+                .findFirst()
+                .orElseThrow(() -> new NoSuchElementException("Skill '" + name + "' not found in effective set"));
+
+        if (targetModel != null && !targetModel.isBlank()) {
+            DataClassification dc = modelRegistryService.extractClassification(item.content())
+                    .orElse(DataClassification.INTERNAL);
+            ModelComplianceResult compliance = modelRegistryService.checkCompliance(targetModel, dc);
+            if (!compliance.approved()) {
+                throw new IllegalArgumentException("Target model '" + targetModel + "' violates compliance for skill '" + name + "': " + compliance.message());
+            }
+        }
+
+        modelRegistryService.validateContentCompliance(name, item.content());
+
         telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
                 item.versionId(), projectId, UsageAction.LOAD);
 
