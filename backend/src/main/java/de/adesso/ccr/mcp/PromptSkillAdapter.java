@@ -4,6 +4,9 @@ import de.adesso.ccr.iam.TprPrincipal;
 import de.adesso.ccr.resolution.ResolvedItem;
 import de.adesso.ccr.telemetry.TelemetryService;
 import de.adesso.ccr.telemetry.UsageAction;
+import de.adesso.ccr.models.DataClassification;
+import de.adesso.ccr.models.ModelComplianceResult;
+import de.adesso.ccr.models.ModelRegistryService;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.spec.McpSchema;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +48,7 @@ public class PromptSkillAdapter {
     private final SkillRegistrationService registrationService;
     private final McpAuthService authService;
     private final TelemetryService telemetryService;
+    private final ModelRegistryService modelRegistryService;
 
     /**
      * Native MCP {@code prompts/get} handler. Resolves {@code name} against the caller's
@@ -86,6 +90,37 @@ public class PromptSkillAdapter {
      */
     public McpSchema.GetPromptResult getPrompt(TprPrincipal principal, UUID tenantId, UUID projectId, String name) {
         ResolvedItem item = registrationService.findPromptSkill(tenantId, principal.userId(), projectId, name);
+
+        // Validate model compliance against corporate registry if prompt declares metadata
+        modelRegistryService.validateContentCompliance(name, item.content());
+
+        telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
+                item.versionId(), projectId, UsageAction.LOAD);
+
+        return new McpSchema.GetPromptResult(
+                promptDescription(item),
+                List.of(new McpSchema.PromptMessage(
+                        McpSchema.Role.USER,
+                        new McpSchema.TextContent(item.content()))));
+    }
+
+    /**
+     * Overload supporting explicit target model validation against prompt data classification.
+     */
+    public McpSchema.GetPromptResult getPrompt(TprPrincipal principal, UUID tenantId, UUID projectId,
+                                               String name, String targetModel) {
+        ResolvedItem item = registrationService.findPromptSkill(tenantId, principal.userId(), projectId, name);
+
+        if (targetModel != null && !targetModel.isBlank()) {
+            DataClassification dc = modelRegistryService.extractClassification(item.content())
+                    .orElse(DataClassification.INTERNAL);
+            ModelComplianceResult compliance = modelRegistryService.checkCompliance(targetModel, dc);
+            if (!compliance.approved()) {
+                throw new IllegalArgumentException("Target model '" + targetModel + "' violates compliance for prompt '" + name + "': " + compliance.message());
+            }
+        }
+
+        modelRegistryService.validateContentCompliance(name, item.content());
 
         telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
                 item.versionId(), projectId, UsageAction.LOAD);

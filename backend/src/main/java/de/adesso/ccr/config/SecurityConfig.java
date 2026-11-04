@@ -36,6 +36,10 @@ public class SecurityConfig {
                         // Swagger UI and API docs are public
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**",
                                 "/api-docs", "/api-docs/**", "/webjars/**").permitAll()
+                        // Inbound webhook sync from KANON
+                        .pathMatchers("/api/v1/catalog/sync", "/api/v1/items/sync-from-kanon").permitAll()
+                        // Model registry queries for MCP clients & governance checks
+                        .pathMatchers("/api/v1/models/**").permitAll()
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 // OAuth2 / OIDC login (Entra ID). The reactive oauth2Login filter runs at
