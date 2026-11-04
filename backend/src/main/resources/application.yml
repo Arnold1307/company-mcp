@@ -84,6 +84,10 @@ search:
     # Hourly background backfill of missing embeddings.
     enabled: ${SEARCH_INDEXING_ENABLED:true}
 
+# Catalog sync and the model comparison log. An empty value rejects every caller.
+company-mcp:
+  service-token: ${COMPANY_MCP_SERVICE_TOKEN:}
+
 springdoc:
   api-docs:
     path: /api-docs
