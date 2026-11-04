@@ -14,6 +14,8 @@ Zentraler MCP-Server mit Web-Portal für **T**ools, **P**rompts und **R**esource
 - Anmeldung per Personal Access Token oder OAuth2; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
 - Nutzungsdaten und Analytics-Dashboard; Rate-Limits auf Token- und MCP-Endpunkten
 
+Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`) und die Vergleichsliste (`POST` und `GET /api/v1/models/comparisons`) verlangen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`. Fehlt der Wert oder passt der Header nicht, ist die Antwort 401 und der Fachservice wird nicht aufgerufen. `GET /api/v1/models/approved` und `GET /api/v1/models/check` bleiben ohne dieses Token. In `application.yml` steht nur der leere Platzhalter.
+
 ## Schnellstart
 
 ```bash

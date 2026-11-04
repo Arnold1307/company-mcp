@@ -21,15 +21,21 @@ public class CatalogSyncController {
 
     private final CatalogSyncService syncService;
     private final Scheduler virtualScheduler;
+    private final ServiceTokenGuard serviceTokenGuard;
 
     @Operation(summary = "Synchronize skill from KANON to TPR catalog", responses = {
-            @ApiResponse(responseCode = "200", description = "Skill synchronized successfully")
+            @ApiResponse(responseCode = "200", description = "Skill synchronized successfully"),
+            @ApiResponse(responseCode = "401", description = "Service token missing or invalid")
     })
     @PostMapping(value = {"/api/v1/catalog/sync", "/api/v1/items/sync-from-kanon"})
-    public Mono<ResponseEntity<KanonSyncResponse>> syncFromKanon(@Valid @RequestBody KanonSyncRequest request) {
-        return Mono.fromCallable(() -> {
-            KanonSyncResponse response = syncService.syncFromKanon(request);
-            return ResponseEntity.status(HttpStatus.OK).body(response);
-        }).subscribeOn(virtualScheduler);
+    public Mono<ResponseEntity<?>> syncFromKanon(
+            @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
+            @Valid @RequestBody KanonSyncRequest request) {
+        if (!serviceTokenGuard.matches(serviceToken)) {
+            return Mono.just(serviceTokenGuard.unauthorized());
+        }
+        return Mono.<ResponseEntity<?>>fromCallable(() ->
+                        ResponseEntity.status(HttpStatus.OK).body(syncService.syncFromKanon(request)))
+                .subscribeOn(virtualScheduler);
     }
 }
