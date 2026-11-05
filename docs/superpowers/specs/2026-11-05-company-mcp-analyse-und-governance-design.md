@@ -148,9 +148,14 @@ Der Markt für MCP-Server besteht heute fast ausschließlich aus einfachen Wrapp
 - Alle Prüfungen (REST, `check_model_compliance`, Skill- und Prompt-Prüfung, Kostenmeldung, Vergleich) laufen gegen den Mandanten. Ein Modell ohne Eintrag ist nicht freigegeben (fail-closed).
 - Pflege nur für ADMIN: `GET` und `PUT /api/v1/models/registry`. Sperren über `active=false`, ohne zu löschen.
 
+**Scheibe 3 (Vergleichslog), umgesetzt**
+
+- V15 legt `tpr_model_comparison` mit RLS an. Die Freigabe prüft den Mandanten. Gespeichert werden nur Kennzahlen.
+
 **Offen**
 
-- Vergleichslog ist noch In-Memory und nicht mandantengetrennt.
+- Frontend-Seiten für Modell-Register, Lauf-Protokoll und Vergleichslog. Die API ist vorhanden.
+- Dienst-Token pro Mandant, siehe oben.
 - Pro Mandant getrennte Dienst-Token. Heute gilt ein Token für alle Mandanten, und `tenantId` wird vom Aufrufer gesetzt. Das ist ein Restrisiko.
 - Der Sync-Service ordnet Änderungen dem Systemkonto `SYSTEM_USER_ID` zu. Das ist eine Vereinfachung.
 - Lauf-Protokoll ohne Paging (Obergrenze 500 Zeilen) und ohne Export.
