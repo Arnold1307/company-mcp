@@ -7,6 +7,8 @@ import de.papplic.ccr.catalog.TprItemRepository;
 import de.papplic.ccr.catalog.TprItemVersionRepository;
 import de.papplic.ccr.iam.ScopeType;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +40,23 @@ class CatalogSyncIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @BeforeEach
+    @AfterEach
+    void cleanUpSyncItems() {
+        new TransactionTemplate(transactionManager).execute(status -> {
+            entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :id, true)")
+                    .setParameter("id", TestSeeds.TENANT_PAPPLIC.toString())
+                    .getSingleResult();
+            entityManager.createNativeQuery(
+                    "DELETE FROM tpr_item_version WHERE item_id IN (SELECT id FROM tpr_item WHERE name LIKE 'kanon-sync-%')")
+                    .executeUpdate();
+            entityManager.createNativeQuery(
+                    "DELETE FROM tpr_item WHERE name LIKE 'kanon-sync-%'")
+                    .executeUpdate();
+            return null;
+        });
+    }
 
     @Test
     void syncSkillEndpointCreatesPublishedTprResource() {
