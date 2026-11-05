@@ -3,6 +3,9 @@ package de.adesso.ccr.portal;
 import de.adesso.ccr.analytics.AnalyticsService;
 import de.adesso.ccr.analytics.DailyActivity;
 import de.adesso.ccr.analytics.ItemUsageStat;
+import de.adesso.ccr.analytics.RunCost;
+import de.adesso.ccr.analytics.RunCostRequest;
+import de.adesso.ccr.analytics.RunCostService;
 import de.adesso.ccr.analytics.TotalStats;
 import de.adesso.ccr.iam.TprPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -12,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -40,6 +45,7 @@ import java.util.List;
 public class DashboardController {
 
     private final AnalyticsService analyticsService;
+    private final RunCostService runCostService;
     private final Scheduler virtualScheduler;
 
     /**
@@ -95,6 +101,36 @@ public class DashboardController {
     @GetMapping("/stats")
     public Mono<TotalStats> stats(@AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> analyticsService.getTotalStats(principal.tenantId()))
+                .subscribeOn(virtualScheduler);
+    }
+
+    /**
+     * {@code GET /api/v1/analytics/kosten?from=2026-01-01&to=2026-01-31}
+     *
+     * <p>Summiert vom Client gemeldete Kosten je Ticket- oder Lauf-Schlüssel.
+     * Der Mandant kommt aus der Anmeldung.
+     */
+    @Operation(summary = "Cost per ticket or agent run", responses = @ApiResponse(responseCode = "200"))
+    @GetMapping("/kosten")
+    public Mono<List<RunCost>> kosten(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @AuthenticationPrincipal TprPrincipal principal) {
+
+        return Mono.fromCallable(() -> runCostService.list(principal.tenantId(), from, to))
+                .subscribeOn(virtualScheduler);
+    }
+
+    /** {@code POST /api/v1/analytics/kosten} mit {@code laufRef} und {@code costEur}. */
+    @Operation(summary = "Report cost for a ticket or agent run", responses = @ApiResponse(responseCode = "200"))
+    @PostMapping("/kosten")
+    public Mono<RunCost> kostenMelden(
+            @RequestBody(required = false) RunCostRequest request,
+            @AuthenticationPrincipal TprPrincipal principal) {
+
+        RunCostRequest body = request == null ? new RunCostRequest(null, null) : request;
+        return Mono.fromCallable(() -> runCostService.record(
+                        principal.tenantId(), principal.userId(), body.laufRef(), body.costEur()))
                 .subscribeOn(virtualScheduler);
     }
 }
