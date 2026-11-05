@@ -53,7 +53,7 @@ class ModelComparisonControllerTest {
 
     @Test
     void getWithoutTokenIs401AndDoesNotCallService() {
-        client.get().uri("/api/v1/models/comparisons")
+        client.get().uri("/api/v1/models/comparisons?tenantId=" + TestSeeds.TENANT_PAPPLIC)
                 .exchange()
                 .expectStatus().isUnauthorized()
                 .expectBody(String.class)
@@ -76,7 +76,7 @@ class ModelComparisonControllerTest {
 
     @Test
     void differentLengthTokenDoesNotCallService() {
-        client.get().uri("/api/v1/models/comparisons")
+        client.get().uri("/api/v1/models/comparisons?tenantId=" + TestSeeds.TENANT_PAPPLIC)
                 .header(ServiceTokenGuard.HEADER, TOKEN.substring(0, TOKEN.length() - 1))
                 .exchange()
                 .expectStatus().isUnauthorized()
@@ -96,7 +96,7 @@ class ModelComparisonControllerTest {
     @ValueSource(strings = {" ", "   ", "\t"})
     void blankConfiguredTokenRejectsBothRoutes(String configured) {
         WebTestClient closed = client(configured);
-        closed.get().uri("/api/v1/models/comparisons")
+        closed.get().uri("/api/v1/models/comparisons?tenantId=" + TestSeeds.TENANT_PAPPLIC)
                 .header(ServiceTokenGuard.HEADER, TOKEN)
                 .exchange()
                 .expectStatus().isUnauthorized()
@@ -129,14 +129,14 @@ class ModelComparisonControllerTest {
                 .jsonPath("$.skillHash").isEqualTo(SKILL_HASH);
 
         verify(service).record(TestSeeds.TENANT_PAPPLIC, "ollama/llama3", "3.1", "RESTRICTED", "eval.v1", SKILL_HASH, 1.0, 0.0);
-        verify(service, never()).list();
+        verify(service, never()).list(any());
     }
 
     @Test
     void getWithTokenCallsList() {
-        when(service.list()).thenReturn(List.of(storedComparison()));
+        when(service.list(TestSeeds.TENANT_PAPPLIC)).thenReturn(List.of(storedComparison()));
 
-        client.get().uri("/api/v1/models/comparisons")
+        client.get().uri("/api/v1/models/comparisons?tenantId=" + TestSeeds.TENANT_PAPPLIC)
                 .header(ServiceTokenGuard.HEADER, TOKEN)
                 .exchange()
                 .expectStatus().isOk()
@@ -144,7 +144,7 @@ class ModelComparisonControllerTest {
                 .jsonPath("$[0].modelId").isEqualTo("ollama/llama3")
                 .jsonPath("$[0].costEur").isEqualTo(0.0);
 
-        verify(service).list();
+        verify(service).list(TestSeeds.TENANT_PAPPLIC);
         verify(service, never()).record(any(), any(), any(), any(), any(), any(), anyDouble(), anyDouble());
     }
 

@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit Web-Portal für **T**ools, **P**rompts und **R**esources. Unternehmen, Projekte und einzelne Personen pflegen ihre Agenten-Bausteine an einer Stelle; jeder Agent bekommt über MCP genau den Satz, der für ihn gilt (Vorrang USER > PROJECT > TENANT).
 
-**Stand 05.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Tests: Backend 268, Frontend 218 grün.
+**Stand 05.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Tests: Backend 269, Frontend 218 grün.
 
 ## Funktionen
 
@@ -14,7 +14,7 @@ Zentraler MCP-Server mit Web-Portal für **T**ools, **P**rompts und **R**esource
 - Anmeldung per Personal Access Token oder OAuth2; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
 - Nutzungsdaten und Analytics-Dashboard; Rate-Limits auf Token- und MCP-Endpunkten. Lauf-Kosten: `POST /api/v1/analytics/kosten` nimmt `tenantId`, `laufRef`, `costEur` und optional `skillHash`, `modelId`, `dataClassification` entgegen. Nur mit Dienst-Token (`X-Company-Mcp-Token`), ruft kein Modell auf. Ein Modell wird nur gespeichert, wenn das Register es für die Datenklasse freigibt. `GET /api/v1/analytics/kosten` (Summen je `laufRef`) und `GET /api/v1/analytics/laeufe` (einzelne Läufe) sind nur für ADMIN. Das Modell-Register ist mandantenspezifisch (`tpr_model_approval`): Lesen mit Anmeldung über `GET /api/v1/models/approved` und `/check`, Pflege über `GET`/`PUT /api/v1/models/registry` nur für ADMIN. Fehlt ein Eintrag, gilt das Modell als nicht freigegeben.
 
-Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`; Pflichtfeld `sha256` der Inhaltsprüfsumme, eine veröffentlichte Version mit anderem Inhalt gibt 409), Kostenmeldung (`POST /api/v1/analytics/kosten`) und die Vergleichsliste (`POST` und `GET /api/v1/models/comparisons`) verlangen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`. Fehlt der Wert oder passt der Header nicht, ist die Antwort 401 und der Fachservice wird nicht aufgerufen. `GET /api/v1/models/approved` und `GET /api/v1/models/check` bleiben ohne dieses Token. In `application.yml` steht nur der leere Platzhalter.
+Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`; Pflichtfeld `sha256` der Inhaltsprüfsumme, eine veröffentlichte Version mit anderem Inhalt gibt 409), Kostenmeldung (`POST /api/v1/analytics/kosten`) und die Vergleichsliste (`POST` und `GET /api/v1/models/comparisons?tenantId=`, mandantenspezifisch in der Datenbank) verlangen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`. Fehlt der Wert oder passt der Header nicht, ist die Antwort 401 und der Fachservice wird nicht aufgerufen. `GET /api/v1/models/approved` und `GET /api/v1/models/check` bleiben ohne dieses Token. In `application.yml` steht nur der leere Platzhalter.
 
 ## Schnellstart
 

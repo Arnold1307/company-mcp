@@ -19,7 +19,7 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 - `skill_search` returns item descriptions
 - Effective MCP Set Preview on `/admin/projects` (winning scope USER > PROJECT > TENANT)
 - Version Lifecycle Studio UI, cross-tenant slug validation
-- Test baseline after 2026-11-05: backend 268, frontend 218 green. Model registry is per tenant (V14, RLS, ADMIN maintenance API). Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
+- Test baseline after 2026-11-05: backend 269, frontend 218 green. Model registry is per tenant (V14, RLS, ADMIN maintenance API). Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
 
 Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
 
@@ -191,6 +191,7 @@ cd frontend && npx nx run-many --target=test --all
 - **V9__remove_enforcement.sql:** Drops `tpr_item.enforcement`
 - **V10__partial_unique_published_version.sql:** Unique index on `(item_id, channel)` WHERE `lifecycle = 'PUBLISHED'`
 - **V11__add_item_version_column.sql:** `opt_lock_version` on `tpr_item` for optimistic locking (HTTP 409)
+- **V15__model_comparison.sql:** `tpr_model_comparison` (RLS). Comparison log per tenant; only metrics are stored, no prompt, input or output. `GET /models/comparisons?tenantId=` lists up to 500 entries (service token).
 - **V14__tenant_model_registry.sql:** `tpr_model_approval` (RLS, seeded for tenant `papplic`). Missing entry = not approved.
 - **V12__run_cost.sql / V13__run_cost_lineage.sql:** `tpr_run_cost` (RLS) for reported cost per `laufRef`; V13 adds optional `skill_hash`, `model_id`, `data_classification` per run
 
