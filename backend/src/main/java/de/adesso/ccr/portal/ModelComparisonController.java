@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -51,11 +52,12 @@ public class ModelComparisonController {
 
     @GetMapping("/comparisons")
     public ResponseEntity<?> list(
-            @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken) {
+            @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
+            @RequestParam java.util.UUID tenantId) {
         if (!serviceTokenGuard.matches(serviceToken)) {
             return serviceTokenGuard.unauthorized();
         }
-        return ResponseEntity.ok(modelComparisonService.list());
+        return ResponseEntity.ok(modelComparisonService.list(tenantId));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
