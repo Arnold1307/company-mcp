@@ -28,6 +28,7 @@ public class ModelComparisonService {
     }
 
     public ModelComparison record(
+            UUID tenantId,
             String modelId,
             String modelVersion,
             String dataClassification,
@@ -35,6 +36,9 @@ public class ModelComparisonService {
             String skillHash,
             double qualityScore,
             double costEur) {
+        if (tenantId == null) {
+            throw new IllegalArgumentException("tenantId is required");
+        }
         if (modelId == null || modelId.isBlank()) {
             throw new IllegalArgumentException("modelId must not be blank");
         }
@@ -56,7 +60,7 @@ public class ModelComparisonService {
 
         String normalizedModelId = modelId.trim();
         DataClassification classification = DataClassification.parse(dataClassification);
-        ModelComplianceResult compliance = modelRegistryService.checkCompliance(normalizedModelId, classification);
+        ModelComplianceResult compliance = modelRegistryService.checkCompliance(tenantId, normalizedModelId, classification);
         if (!compliance.approved()) {
             throw new IllegalArgumentException(compliance.message());
         }
