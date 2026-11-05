@@ -9,8 +9,8 @@ Quelle: `C:\Develop\SDLC\Projektuebersicht.docx`, Kapitel 8 und 9. Die Nummern e
 ## 4. Gemeinsame Agenten-Evaluation und Kostensicht
 
 - [ ] Regressionsläufe bei Modell- und Skill-Wechsel auf Basis der Nutzungsdaten einrichten. Ein Vergleichsdatensatz wird nur nach Freigabe durch das Modellregister gespeichert. Es wird kein Modelllauf ausgeführt. Das Vergleichslog liegt nur im Speicher und übersteht keinen Neustart.
-- [x] Kosten pro Ticket oder Agentenlauf in der Nutzungsstatistik sichtbar machen. `GET /api/v1/analytics/kosten` summiert gemeldete Beträge je `laufRef`. Es wird kein Modell aufgerufen.
-- [ ] Modell-Register anlegen: welche Modelle für welche Datenklassen zugelassen sind.
+- [x] Kosten pro Ticket oder Agentenlauf in der Nutzungsstatistik sichtbar machen. `GET /api/v1/analytics/kosten` (nur ADMIN) summiert gemeldete Beträge je `laufRef`. `GET /api/v1/analytics/laeufe` zeigt einzelne Läufe mit Skill-Hash, Modell und Datenklasse. Es wird kein Modell aufgerufen.
+- [ ] Modell-Register anlegen: Derzeit In-Memory und fest im Code, ohne Mandantenbezug und ohne Pflege über API. Persistenz (Flyway, RLS) und Admin-API stehen aus. Die Prüfung beim Kostenmelden nutzt den Stand im Code.
 
 ## 5. Katalog- und Tool-Synchronisation
 

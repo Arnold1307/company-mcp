@@ -10,6 +10,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -41,6 +44,8 @@ public class CatalogSyncService {
         String description = req.description() != null ? req.description() : "";
         String versionNumber = req.version().trim();
         String content = req.content() != null ? req.content() : "";
+
+        verifySha256(content, req.sha256());
 
         tenantContext.activate(tenantId);
 
@@ -77,15 +82,23 @@ public class CatalogSyncService {
         TprItemVersion version;
         if (existingVer.isPresent()) {
             version = existingVer.get();
-            version.setContent(content);
-            version.setContentType(ContentType.SKILL_MARKDOWN);
-            if (version.getLifecycle() != Lifecycle.PUBLISHED) {
+            if (version.getLifecycle() == Lifecycle.PUBLISHED) {
+                // SEC-1: Content of a PUBLISHED version is immutable. Identical content is a
+                // no-op; different content needs a new version number (HTTP 409).
+                if (!content.equals(version.getContent())) {
+                    throw new IllegalStateException("Version " + versionNumber + " von "
+                            + item.getName() + " ist bereits veröffentlicht mit anderem Inhalt. "
+                            + "Bitte eine neue Versionsnummer verwenden.");
+                }
+                log.info("Version {} of item {} is already PUBLISHED with identical content.",
+                        versionNumber, item.getName());
+            } else {
+                version.setContent(content);
+                version.setContentType(ContentType.SKILL_MARKDOWN);
                 version = versionRepo.save(version);
                 version = versionService.publish(tenantId, version.getId());
-            } else {
-                version = versionRepo.save(version);
+                log.info("Updated and published version {} for item {}", versionNumber, item.getName());
             }
-            log.info("Updated version {} for item {}", versionNumber, item.getName());
         } else {
             version = versionService.create(
                     tenantId,
@@ -126,6 +139,29 @@ public class CatalogSyncService {
             return ItemType.valueOf(type.toUpperCase());
         } catch (IllegalArgumentException e) {
             return ItemType.RESOURCE;
+        }
+    }
+
+    private void verifySha256(String content, String expectedSha256) {
+        // SEC-2: The checksum is mandatory. Without it the content cannot be verified.
+        if (expectedSha256 == null || expectedSha256.isBlank()) {
+            throw new IllegalArgumentException("sha256 is required");
+        }
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(content.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hexString = new StringBuilder();
+            for (byte b : hash) {
+                String hex = Integer.toHexString(0xff & b);
+                if (hex.length() == 1) hexString.append('0');
+                hexString.append(hex);
+            }
+            if (!hexString.toString().equalsIgnoreCase(expectedSha256.trim())) {
+                throw new IllegalArgumentException(
+                        "SHA-256 mismatch: expected " + expectedSha256.trim() + " but got " + hexString);
+            }
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 algorithm not available", e);
         }
     }
 }

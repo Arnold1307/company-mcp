@@ -4,6 +4,7 @@ import de.papplic.ccr.iam.PatAuthenticationConverter;
 import de.papplic.ccr.iam.PatAuthenticationManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
@@ -38,8 +39,10 @@ public class SecurityConfig {
                                 "/api-docs", "/api-docs/**", "/webjars/**").permitAll()
                         // Inbound webhook sync from KANON
                         .pathMatchers("/api/v1/catalog/sync", "/api/v1/items/sync-from-kanon").permitAll()
-                        // Model registry queries for MCP clients & governance checks
-                        .pathMatchers("/api/v1/models/**").permitAll()
+                        // Comparisons endpoint is guarded by ServiceTokenGuard (X-Company-Mcp-Token)
+                        .pathMatchers("/api/v1/models/comparisons").permitAll()
+                        // Cost reporting is written by the agent runtime and guarded by ServiceTokenGuard
+                        .pathMatchers(HttpMethod.POST, "/api/v1/analytics/kosten").permitAll()
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 // OAuth2 / OIDC login (Entra ID). The reactive oauth2Login filter runs at

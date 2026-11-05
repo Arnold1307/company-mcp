@@ -78,7 +78,7 @@ class CatalogSyncServiceTest {
                 "TENANT",
                 tenantId,
                 tenantId,
-                "sha256-abc"
+                "88caf7300383c286cf933c08da8bb7b2a978fea6b7f6990c1e66476ee9a99265"
         );
 
         KanonSyncResponse resp = service.syncFromKanon(req);
@@ -143,7 +143,7 @@ class CatalogSyncServiceTest {
                 "TENANT",
                 tenantId,
                 tenantId,
-                "sha256-new"
+                "9d5a7bee466e4c3488b70d9640c48b885ee14821c0e5092aa051df8964ddefb5"
         );
 
         KanonSyncResponse resp = service.syncFromKanon(req);
