@@ -30,3 +30,9 @@ Portal: http://localhost:4200 (Demo-Login). Lokale Entwicklung ohne Docker-Stack
 - `CLAUDE.md` – Arbeitsanleitung für Agenten, letzte Änderungen, Architektur, Tests
 - `docs/superpowers/` – Specs und Pläne, u. a. der Verbesserungsplan vom 24.10.2026
 - `TODO.md` – offene Punkte aus der SDLC-Projektübersicht
+
+## Projektdokumente
+
+- `CHANGELOG.md` – Änderungen je Version
+- `USE-CASE.md` – Anwendungsfälle
+- `WORKFLOW.md` – Ablauf, Gates und offene Punkte
