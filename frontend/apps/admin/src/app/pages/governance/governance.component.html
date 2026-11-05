@@ -1,0 +1,175 @@
+<header class="governance-page__head">
+  <div>
+    <h1 class="governance-page__title">Governance</h1>
+    <p class="governance-page__sub">
+      Approved models per data classification and the run ledger with cost, skill version and model.
+      Visible to administrators only.
+    </p>
+  </div>
+</header>
+
+<!-- Model registry -->
+<section class="governance-section" aria-labelledby="registry-title">
+  <div class="governance-section__head">
+    <h2 id="registry-title" class="governance-section__title">Model registry</h2>
+    @if (!editing()) {
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="startNew()" data-testid="registry-new-btn">
+        Add model
+      </button>
+    }
+  </div>
+
+  @if (editing()) {
+    <form class="governance-form" (ngSubmit)="save()" data-testid="registry-form">
+      <div class="governance-form__grid">
+        <label class="form-label">
+          Model id
+          <input class="form-control" name="modelId" required
+                 [ngModel]="draft().modelId" (ngModelChange)="patch({ modelId: $event })" />
+        </label>
+        <label class="form-label">
+          Display name
+          <input class="form-control" name="displayName"
+                 [ngModel]="draft().displayName" (ngModelChange)="patch({ displayName: $event })" />
+        </label>
+        <label class="form-label">
+          Provider
+          <input class="form-control" name="provider"
+                 [ngModel]="draft().provider" (ngModelChange)="patch({ provider: $event })" />
+        </label>
+        <label class="form-label">
+          Hosting
+          <input class="form-control" name="hostingType"
+                 [ngModel]="draft().hostingType" (ngModelChange)="patch({ hostingType: $event })" />
+        </label>
+        <label class="form-label">
+          Highest approved classification
+          <select class="form-control" name="maxClassification"
+                  [ngModel]="draft().maxClassification"
+                  (ngModelChange)="patch({ maxClassification: $event })">
+            @for (c of classifications; track c) {
+              <option [value]="c">{{ c }}</option>
+            }
+          </select>
+        </label>
+        <label class="form-label governance-form__active">
+          <input type="checkbox" name="active"
+                 [ngModel]="draft().active" (ngModelChange)="patch({ active: $event })" />
+          Active
+        </label>
+      </div>
+      <label class="form-label">
+        Description
+        <input class="form-control" name="description"
+               [ngModel]="draft().description" (ngModelChange)="patch({ description: $event })" />
+      </label>
+
+      @if (saveError()) {
+        <p class="form-error" role="alert">{{ saveError() }}</p>
+      }
+
+      <div class="form-actions">
+        <button type="submit" class="tpr-btn tpr-btn--primary" [disabled]="saving()" data-testid="registry-save-btn">
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="cancelEdit()" [disabled]="saving()">
+          Cancel
+        </button>
+      </div>
+    </form>
+  }
+
+  @if (registryLoading()) {
+    <div class="tpr-state" aria-busy="true"><p>Loading registry…</p></div>
+  } @else if (registryError()) {
+    <div class="tpr-state tpr-state--error" role="alert">
+      <p>{{ registryError() }}</p>
+      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="loadRegistry()">Try again</button>
+    </div>
+  } @else if (registry().length === 0) {
+    <p class="governance-empty" data-testid="registry-empty">
+      No model is approved. Without an entry, a model is refused.
+    </p>
+  } @else {
+    <div class="table-container">
+      <table class="governance-table" aria-label="Model registry">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Provider</th>
+            <th>Hosting</th>
+            <th>Up to</th>
+            <th>Status</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (m of registry(); track m.modelId) {
+            <tr>
+              <td class="font-medium">{{ m.displayName || m.modelId }} <code>{{ m.modelId }}</code></td>
+              <td>{{ m.provider }}</td>
+              <td>{{ m.hostingType }}</td>
+              <td>{{ m.maxClassification }}</td>
+              <td>{{ m.active ? 'active' : 'inactive' }}</td>
+              <td class="text-right">
+                <button type="button" class="tpr-btn tpr-btn--ghost" (click)="startEdit(m)">Edit</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
+
+<!-- Run ledger -->
+<section class="governance-section" aria-labelledby="ledger-title">
+  <div class="governance-section__head">
+    <h2 id="ledger-title" class="governance-section__title">Run ledger</h2>
+    <div class="governance-filter">
+      <input type="date" class="form-control" aria-label="From" [ngModel]="from()"
+             (ngModelChange)="from.set($event)" />
+      <input type="date" class="form-control" aria-label="To" [ngModel]="to()"
+             (ngModelChange)="to.set($event)" />
+      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="loadRuns()">Apply</button>
+    </div>
+  </div>
+
+  @if (runsLoading()) {
+    <div class="tpr-state" aria-busy="true"><p>Loading runs…</p></div>
+  } @else if (runsError()) {
+    <div class="tpr-state tpr-state--error" role="alert"><p>{{ runsError() }}</p></div>
+  } @else if (runs().length === 0) {
+    <p class="governance-empty" data-testid="ledger-empty">No runs in this period.</p>
+  } @else {
+    <p class="governance-total" data-testid="ledger-total">
+      {{ runs().length }} runs, total {{ totalEur() | number: '1.2-4' }} EUR (at most 500 entries)
+    </p>
+    <div class="table-container">
+      <table class="governance-table" aria-label="Run ledger">
+        <thead>
+          <tr>
+            <th>Run</th>
+            <th>Skill hash</th>
+            <th>Model</th>
+            <th>Class</th>
+            <th class="text-right">Cost (EUR)</th>
+            <th>Reported</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (run of runs(); track run.laufRef + run.createdAt) {
+            <tr>
+              <td class="font-medium">{{ run.laufRef }}</td>
+              <td><code>{{ run.skillHash ? run.skillHash.slice(0, 12) + '…' : '—' }}</code></td>
+              <td>{{ run.modelId ?? '—' }}</td>
+              <td>{{ classificationLabel(run.dataClassification) }}</td>
+              <td class="text-right">{{ run.costEur | number: '1.2-4' }}</td>
+              <td>{{ run.createdAt | date: 'short' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>
