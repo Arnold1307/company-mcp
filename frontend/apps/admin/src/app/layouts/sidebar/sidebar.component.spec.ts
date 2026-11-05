@@ -31,6 +31,7 @@ describe('SidebarComponent', () => {
       'Subscriptions',
       'Tokens',
       'Projects',
+      'Governance',
     ]);
   });
 

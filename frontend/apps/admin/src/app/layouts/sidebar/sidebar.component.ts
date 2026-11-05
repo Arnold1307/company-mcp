@@ -54,6 +54,7 @@ export class SidebarComponent {
     { label: 'Subscriptions', path: '/admin/subscriptions', icon: '★' },
     { label: 'Tokens', path: '/admin/tokens', icon: '🔑' },
     { label: 'Projects', path: '/admin/projects', icon: '▦' },
+    { label: 'Governance', path: '/admin/governance', icon: '⚖' },
   ];
 
   readonly typeFilters: readonly { type: ItemType; label: string }[] =

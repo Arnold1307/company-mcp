@@ -8,11 +8,11 @@ Quelle: `C:\Develop\SDLC\Projektuebersicht.docx`, Kapitel 8 und 9. Die Nummern e
 
 ## 4. Gemeinsame Agenten-Evaluation und Kostensicht
 
-- [ ] Regressionsläufe bei Modell- und Skill-Wechsel auf Basis der Nutzungsdaten einrichten. Ein Vergleichsdatensatz wird nur nach Freigabe durch das Modellregister gespeichert. Es wird kein Modelllauf ausgeführt. Das Vergleichslog liegt nur im Speicher und übersteht keinen Neustart.
+- [ ] Regressionsläufe bei Modell- und Skill-Wechsel auf Basis der Nutzungsdaten einrichten. Ein Vergleichsdatensatz wird nur nach Freigabe durch das Modellregister gespeichert. Es wird kein Modelllauf ausgeführt. Das Vergleichslog ist persistent (V15), wird aber nicht im Frontend angezeigt.
 - [x] Kosten pro Ticket oder Agentenlauf in der Nutzungsstatistik sichtbar machen. `GET /api/v1/analytics/kosten` (nur ADMIN) summiert gemeldete Beträge je `laufRef`. `GET /api/v1/analytics/laeufe` zeigt einzelne Läufe mit Skill-Hash, Modell und Datenklasse. Es wird kein Modell aufgerufen.
 - [x] Modell-Register anlegen: mandantenspezifisch in der Datenbank (V14, RLS), Pflege über `PUT /api/v1/models/registry` (ADMIN). Die MCP-Prüfpfade und das Kostenmelden nutzen den Mandanten.
 - [x] Vergleichslog persistent und mandantenspezifisch (V15, RLS). Es werden nur Kennzahlen gespeichert.
-- [ ] Frontend-Seite für Modell-Register, Lauf-Protokoll und Vergleichslog (nur API vorhanden).
+- [x] Frontend-Seite `/admin/governance` für Modell-Register und Lauf-Protokoll (ADMIN). Das Vergleichslog fehlt absichtlich im Frontend, weil sein Endpunkt das Dienst-Token braucht und dieses nicht in den Browser gehört.
 
 ## 5. Katalog- und Tool-Synchronisation
 

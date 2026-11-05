@@ -49,7 +49,7 @@ Die Plattform verwaltet drei fundamentale MCP-Typen:
   - MCP Item-Katalog, Detailansicht, Versionierungs- und Veröffentlichungs-Workflow (`DRAFT` → `PUBLISHED`).
   - 1-Click Konfigurationsexport für Cursor (`mcpServers`) und Claude Desktop.
   - Benutzer-, Projekt- und Token-Verwaltung.
-  - Testabdeckung: 218 Tests grün across 5 Nx-Libs/Apps, Build sauber (~350 kB Initial Bundle).
+  - Testabdeckung: 228 Tests grün across 5 Nx-Libs/Apps, Build sauber (~350 kB Initial Bundle).
 - **Lücken / Usability-Potenziale:**
   - Das Dashboard zeigt bisher nur Nutzerdaten/Rollen; das **neue Kosten-Feature** (`/api/v1/analytics/kosten`) ist noch nicht visuell eingebunden.
   - Es fehlt ein **interaktiver MCP-Playground / Simulator** (Entwickler können Prompts und Tools vor der Aktivierung im Agenten nicht direkt im Portal ausprobieren).
@@ -154,7 +154,7 @@ Der Markt für MCP-Server besteht heute fast ausschließlich aus einfachen Wrapp
 
 **Offen**
 
-- Frontend-Seiten für Modell-Register, Lauf-Protokoll und Vergleichslog. Die API ist vorhanden.
+- Frontend-Seite `/admin/governance` für Modell-Register und Lauf-Protokoll ist umgesetzt. Das Vergleichslog fehlt im Frontend bewusst, da sein Endpunkt das Dienst-Token braucht.
 - Dienst-Token pro Mandant, siehe oben.
 - Pro Mandant getrennte Dienst-Token. Heute gilt ein Token für alle Mandanten, und `tenantId` wird vom Aufrufer gesetzt. Das ist ein Restrisiko.
 - Der Sync-Service ordnet Änderungen dem Systemkonto `SYSTEM_USER_ID` zu. Das ist eine Vereinfachung.
