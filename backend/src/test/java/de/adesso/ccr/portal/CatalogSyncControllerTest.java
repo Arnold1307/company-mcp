@@ -108,7 +108,8 @@ class CatalogSyncControllerTest {
                     "version": "1.0.0",
                     "content": "# skill",
                     "itemType": "RESOURCE",
-                    "scopeType": "TENANT"
+                    "scopeType": "TENANT",
+                    "sha256": "e77a53af658753c84228974d9286de863f7d4c667f576dc7f33dae1177718679"
                 }
                 """.formatted(skillName);
     }

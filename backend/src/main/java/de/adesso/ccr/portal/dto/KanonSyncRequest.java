@@ -13,5 +13,5 @@ public record KanonSyncRequest(
         String scopeType,
         UUID tenantId,
         UUID scopeId,
-        String sha256
+        @NotBlank String sha256
 ) {}

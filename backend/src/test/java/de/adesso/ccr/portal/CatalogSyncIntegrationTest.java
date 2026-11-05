@@ -19,12 +19,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "company-mcp.service-token=catalog-sync-it-token")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CatalogSyncIntegrationTest extends BaseIntegrationTest {
 
-    private static final String SERVICE_TOKEN = "catalog-sync-it-token";
+    // Shared with application-test.yml (company-mcp.service-token)
+    private static final String SERVICE_TOKEN = "test-service-token";
 
     @Autowired
     private WebTestClient client;
@@ -146,8 +145,20 @@ class CatalogSyncIntegrationTest extends BaseIntegrationTest {
                     "content": "%s",
                     "itemType": "RESOURCE",
                     "scopeType": "TENANT",
-                    "tenantId": "%s"
+                    "tenantId": "%s",
+                    "sha256": "%s"
                 }
-                """.formatted(skillName, displayName, version, content, TestSeeds.TENANT_ADESSO);
+                """.formatted(skillName, displayName, version, content, TestSeeds.TENANT_ADESSO,
+                sha256Hex(content));
+    }
+
+    private static String sha256Hex(String content) {
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

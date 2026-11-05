@@ -2,11 +2,16 @@ package de.adesso.ccr.portal;
 
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
+import de.adesso.ccr.catalog.TprItem;
 import de.adesso.ccr.catalog.TprItemRepository;
+import de.adesso.ccr.catalog.TprItemVersion;
 import de.adesso.ccr.catalog.TprItemVersionRepository;
 import de.adesso.ccr.iam.ScopeType;
 import de.adesso.ccr.iam.TenantContext;
-import org.junit.jupiter.api.Disabled;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,25 +20,22 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Reproduktionstests für die Security-Befunde aus
+ * Tests für die Security-Befunde SEC-1 bis SEC-5 aus
  * {@code docs/superpowers/specs/2026-11-05-company-mcp-analyse-und-governance-design.md}.
- *
- * <p>Jeder Test beschreibt das <em>gewünschte</em> Verhalten. Die Tests sind mit
- * {@link Disabled} markiert, weil sie den heutigen Stand (die Lücke) abbilden. Sie
- * werden aktiviert, sobald der jeweilige Befund behoben ist. Die Begründung steht
- * jeweils am Test.
  */
-@SpringBootTest(
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "company-mcp.service-token=security-findings-it-token")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
 
-    private static final String SERVICE_TOKEN = "security-findings-it-token";
+    // Shared with application-test.yml (company-mcp.service-token)
+    private static final String SERVICE_TOKEN = "test-service-token";
 
     @Autowired
     private WebTestClient client;
@@ -50,23 +52,39 @@ class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
+    @BeforeEach
+    @AfterEach
+    void cleanUpSecurityTestItems() {
+        new TransactionTemplate(transactionManager).execute(status -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            entityManager.createNativeQuery(
+                    "DELETE FROM tpr_item_version WHERE item_id IN (SELECT id FROM tpr_item WHERE name LIKE 'sec-%')")
+                    .executeUpdate();
+            entityManager.createNativeQuery(
+                    "DELETE FROM tpr_item WHERE name LIKE 'sec-%'")
+                    .executeUpdate();
+            return null;
+        });
+    }
+
     /**
-     * SEC-1 (hoch): Ein erneutes Senden derselben Version ändert den Inhalt einer
-     * bereits veröffentlichten Version in place. Der Inhalt einer PUBLISHED-Version
-     * ist unveränderlich (CLAUDE.md, Key Constraints). Ein Sync darf also weder
-     * den Inhalt noch die Version still verändern.
+     * SEC-1: Eine bereits veröffentlichte Version bleibt unverändert. Ein Sync mit
+     * abweichendem Inhalt und gleicher Versionsnummer wird mit 409 abgelehnt.
      */
     @Test
-    @Disabled("SEC-1: CatalogSyncService überschreibt den Inhalt einer PUBLISHED-Version. Aktivieren, wenn behoben.")
-    void sync_sameVersionTwice_doesNotChangePublishedContent() {
+    void sync_sameVersionWithDifferentContent_isConflictAndKeepsContent() {
         String name = "sec-1-immutable-skill";
-        sync(name, "1.0.0", "original-content-A", null);
+        sync(name, "1.0.0", "original-content-A");
 
         client.post().uri("/api/v1/catalog/sync")
                 .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
                 .header(ServiceTokenGuard.HEADER, SERVICE_TOKEN)
-                .bodyValue(payload(name, "1.0.0", "tampered-content-B", null))
-                .exchange();
+                .bodyValue(payload(name, "1.0.0", "tampered-content-B"))
+                .exchange()
+                .expectStatus().isEqualTo(409);
 
         assertThat(publishedContent(name, "1.0.0"))
                 .as("PUBLISHED content must stay unchanged; a change needs a new version")
@@ -74,62 +92,91 @@ class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
     }
 
     /**
-     * SEC-2 (hoch): Das Feld {@code sha256} wird angenommen, aber nie geprüft.
-     * Ein Inhalt mit falscher Prüfsumme muss abgelehnt werden (400), damit der
-     * Inhalt auf dem Weg von KANON unverändert ankommt.
+     * SEC-1 (Gegenprobe): Ein erneuter Sync mit identischem Inhalt ist ein No-op und liefert 200.
      */
     @Test
-    @Disabled("SEC-2: sha256 im KanonSyncRequest wird nicht verifiziert. Aktivieren, wenn behoben.")
-    void sync_wrongSha256_isRejected() {
-        String name = "sec-2-checksum-skill";
-        String wrongChecksum = "0".repeat(64);
+    void sync_sameVersionWithIdenticalContent_isIdempotent() {
+        String name = "sec-1-idempotent-skill";
+        sync(name, "1.0.0", "same-content");
 
+        sync(name, "1.0.0", "same-content");
+
+        assertThat(publishedContent(name, "1.0.0")).isEqualTo("same-content");
+    }
+
+    /**
+     * SEC-2: Ein Inhalt mit falscher Prüfsumme wird abgelehnt (400).
+     */
+    @Test
+    void sync_wrongSha256_isRejected() {
         client.post().uri("/api/v1/catalog/sync")
                 .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
                 .header(ServiceTokenGuard.HEADER, SERVICE_TOKEN)
-                .bodyValue(payload(name, "1.0.0", "content-X", wrongChecksum))
+                .bodyValue(payload("sec-2-checksum-skill", "1.0.0", "content-X", "0".repeat(64)))
                 .exchange()
                 .expectStatus().isBadRequest();
     }
 
     /**
-     * SEC-3 (hoch): {@code POST /api/v1/analytics/kosten} verlangt keine Rolle.
-     * Carol hat keine Projektrolle und keine TENANT-Rolle und darf trotzdem
-     * Kosten für beliebige Läufe melden. Die Summen sind dadurch manipulierbar.
-     * Erwartet wird 403 für Nutzer ohne Schreibrecht.
+     * SEC-2: Ohne Prüfsumme wird nicht synchronisiert (400).
      */
     @Test
-    @Disabled("SEC-3: Kosten-POST ohne RBAC. Aktivieren, nachdem die Schreibberechtigung festgelegt ist.")
-    void costReport_byUserWithoutWriteRole_isForbidden() {
-        client.post().uri("/api/v1/analytics/kosten")
-                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+    void sync_withoutSha256_isRejected() {
+        client.post().uri("/api/v1/catalog/sync")
                 .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                .bodyValue("{\"laufRef\":\"SEC-3-TICKET\",\"costEur\":1.25}")
+                .header(ServiceTokenGuard.HEADER, SERVICE_TOKEN)
+                .bodyValue(payload("sec-2-missing-skill", "1.0.0", "content-Y", null))
                 .exchange()
-                .expectStatus().isForbidden();
+                .expectStatus().isBadRequest();
     }
 
     /**
-     * SEC-4 (mittel): Die mandantenweiten Kostensummen sind für jeden angemeldeten
-     * Nutzer lesbar, auch für Nutzer ohne Rolle. Erwartet wird 403 für Carol.
+     * SEC-3: Kosten melden geht nur mit Dienst-Token. Ein Nutzer-PAT mit Schreibrolle
+     * reicht nicht (401).
      */
     @Test
-    @Disabled("SEC-4: Kosten-GET ohne RBAC. Aktivieren, nachdem die Leseberechtigung festgelegt ist.")
-    void costTotals_byUserWithoutRole_isForbidden() {
+    void costReport_withPatButWithoutServiceToken_isRejected() {
+        client.post().uri("/api/v1/analytics/kosten")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .bodyValue("{\"tenantId\":\"" + TestSeeds.TENANT_ADESSO + "\",\"laufRef\":\"SEC-3-TICKET\",\"costEur\":1.25}")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    /**
+     * SEC-3: Ohne Anmeldung und ohne Dienst-Token wird nichts gespeichert (401).
+     */
+    @Test
+    void costReport_withoutAnyCredential_isRejected() {
+        client.post().uri("/api/v1/analytics/kosten")
+                .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
+                .bodyValue("{\"tenantId\":\"" + TestSeeds.TENANT_ADESSO + "\",\"laufRef\":\"SEC-3-TICKET\",\"costEur\":1.25}")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    /**
+     * SEC-4: Die mandantenweite Kostensicht ist nur für ADMIN lesbar. Carol (keine Rolle)
+     * und Bob (EDITOR) bekommen 403.
+     */
+    @Test
+    void costTotals_forUserWithoutAdminRole_isForbidden() {
         client.get().uri("/api/v1/analytics/kosten")
                 .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
                 .exchange()
                 .expectStatus().isForbidden();
+
+        client.get().uri("/api/v1/analytics/kosten")
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .exchange()
+                .expectStatus().isForbidden();
     }
 
     /**
-     * SEC-5 (mittel): {@code /api/v1/models/**} ist per {@code permitAll} öffentlich.
-     * Das Freigabe-Register (welche Modelle für welche Datenklasse zugelassen sind)
-     * sollte nur mit gültigem Token lesbar sein. Die Prüfung
-     * {@code /models/check} bleibt dabei ebenfalls geschützt.
+     * SEC-5: Das Modell-Register ist nur mit gültigem Token lesbar.
      */
     @Test
-    @Disabled("SEC-5: Modell-Register ist ohne Anmeldung lesbar. Aktivieren, wenn die Entscheidung umgesetzt ist.")
     void approvedModels_withoutAuthentication_isUnauthorized() {
         client.get().uri("/api/v1/models/approved")
                 .exchange()
@@ -137,9 +184,7 @@ class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
     }
 
     /**
-     * Gegenprobe, läuft heute schon grün: Ein gültiger Token liefert die Kosten
-     * (Alice ist ADMIN). Sichert ab, dass die Sperre aus SEC-3 und SEC-4 nicht
-     * die Admin-Sicht mit abschneidet.
+     * Gegenprobe: Der ADMIN sieht die Kostensicht weiterhin.
      */
     @Test
     void costTotals_byAdmin_stillWorks() {
@@ -149,11 +194,11 @@ class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isOk();
     }
 
-    private void sync(String name, String version, String content, String sha256) {
+    private void sync(String name, String version, String content) {
         client.post().uri("/api/v1/catalog/sync")
                 .header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
                 .header(ServiceTokenGuard.HEADER, SERVICE_TOKEN)
-                .bodyValue(payload(name, version, content, sha256))
+                .bodyValue(payload(name, version, content))
                 .exchange()
                 .expectStatus().isOk();
     }
@@ -161,14 +206,18 @@ class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
     private String publishedContent(String name, String versionNumber) {
         return new TransactionTemplate(transactionManager).execute(status -> {
             tenantContext.activate(TestSeeds.TENANT_ADESSO);
-            Optional<de.adesso.ccr.catalog.TprItem> item = itemRepository
-                    .findByTenantIdAndNameAndScopeTypeAndScopeId(
-                            TestSeeds.TENANT_ADESSO, name, ScopeType.TENANT, TestSeeds.TENANT_ADESSO);
+            Optional<TprItem> item = itemRepository.findByTenantIdAndNameAndScopeTypeAndScopeId(
+                    TestSeeds.TENANT_ADESSO, name, ScopeType.TENANT, TestSeeds.TENANT_ADESSO);
             assertThat(item).as("synced item").isPresent();
             return versionRepository.findByItemIdAndVersionNumber(item.get().getId(), versionNumber)
-                    .map(de.adesso.ccr.catalog.TprItemVersion::getContent)
+                    .map(TprItemVersion::getContent)
                     .orElseThrow();
         });
+    }
+
+    /** Payload mit echter SHA-256-Prüfsumme des Inhalts, sofern nicht ausdrücklich überschrieben. */
+    private static String payload(String name, String version, String content) {
+        return payload(name, version, content, sha256Hex(content));
     }
 
     private static String payload(String name, String version, String content, String sha256) {
@@ -185,5 +234,14 @@ class SecurityFindingsIntegrationTest extends BaseIntegrationTest {
                     "tenantId": "%s"%s
                 }
                 """.formatted(name, name, version, content, TestSeeds.TENANT_ADESSO, shaField);
+    }
+
+    private static String sha256Hex(String content) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 }

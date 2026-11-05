@@ -142,6 +142,9 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | `GET` | `/api/v1/analytics/top-items?limit=10&from=2026-01-01&to=2026-12-31` | Top used items |
 | `GET` | `/api/v1/analytics/daily-activity?from=2026-07-01&to=2026-07-31` | Events per day |
 | `GET` | `/api/v1/analytics/user-activity?limit=10` | Current user's top items |
+| `GET` | `/api/v1/analytics/kosten?from=&to=` | Cost sum per run reference (ADMIN) |
+| `GET` | `/api/v1/analytics/laeufe?from=&to=` | Single runs with skill, model and class (ADMIN) |
+| `POST` | `/api/v1/analytics/kosten` | Report a run (service token only) |
 
 ### Tokens (PAT)
 

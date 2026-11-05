@@ -6,6 +6,12 @@ spring:
   flyway:
     enabled: true
 
+# One shared service token for all integration tests. Per-class @SpringBootTest properties
+# would create a new application context (and a new Hikari pool) per class and exhaust
+# the Testcontainers Postgres connection slots.
+company-mcp:
+  service-token: test-service-token
+
 # The hourly reindex must not fire on its own during integration tests --
 # SearchIntegrationTest drives SearchIndexScheduler#reindexPending() directly.
 search:
