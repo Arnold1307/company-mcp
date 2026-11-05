@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit Web-Portal für **T**ools, **P**rompts und **R**esources. Unternehmen, Projekte und einzelne Personen pflegen ihre Agenten-Bausteine an einer Stelle; jeder Agent bekommt über MCP genau den Satz, der für ihn gilt (Vorrang USER > PROJECT > TENANT).
 
-**Stand 05.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Tests: Backend 269, Frontend 218 grün.
+**Stand 05.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Tests: Backend 269, Frontend 228 grün.
 
 ## Funktionen
 
