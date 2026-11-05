@@ -1,11 +1,16 @@
 package de.papplic.ccr.portal;
 
 import de.papplic.ccr.analytics.AnalyticsService;
+import de.papplic.ccr.catalog.CatalogSyncService;
+import de.papplic.ccr.config.RBACAuthorizer;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.RequestHeader;
 import de.papplic.ccr.analytics.DailyActivity;
 import de.papplic.ccr.analytics.ItemUsageStat;
 import de.papplic.ccr.analytics.RunCost;
 import de.papplic.ccr.analytics.RunCostRequest;
 import de.papplic.ccr.analytics.RunCostService;
+import de.papplic.ccr.analytics.RunLedgerEntry;
 import de.papplic.ccr.analytics.TotalStats;
 import de.papplic.ccr.iam.TprPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
@@ -46,6 +51,8 @@ public class DashboardController {
 
     private final AnalyticsService analyticsService;
     private final RunCostService runCostService;
+    private final ServiceTokenGuard serviceTokenGuard;
+    private final de.papplic.ccr.config.RBACAuthorizer rbacAuthorizer;
     private final Scheduler virtualScheduler;
 
     /**
@@ -117,20 +124,52 @@ public class DashboardController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @AuthenticationPrincipal TprPrincipal principal) {
 
-        return Mono.fromCallable(() -> runCostService.list(principal.tenantId(), from, to))
-                .subscribeOn(virtualScheduler);
+        return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+            return runCostService.list(principal.tenantId(), from, to);
+        }).subscribeOn(virtualScheduler);
+    }
+
+    /**
+     * {@code GET /api/v1/analytics/laeufe?from=...&to=...}: einzelne Läufe mit Skill-Version,
+     * Modell und Datenklasse. Nur ADMIN, weil die Liste Nutzungs- und Kostendetails enthält.
+     */
+    @Operation(summary = "Run ledger: single runs with skill, model and cost (ADMIN)",
+            responses = @ApiResponse(responseCode = "200"))
+    @GetMapping("/laeufe")
+    public Mono<List<RunLedgerEntry>> laeufe(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @AuthenticationPrincipal TprPrincipal principal) {
+
+        return Mono.fromCallable(() -> {
+            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+            return runCostService.ledger(principal.tenantId(), from, to);
+        }).subscribeOn(virtualScheduler);
     }
 
     /** {@code POST /api/v1/analytics/kosten} mit {@code laufRef} und {@code costEur}. */
     @Operation(summary = "Report cost for a ticket or agent run", responses = @ApiResponse(responseCode = "200"))
     @PostMapping("/kosten")
-    public Mono<RunCost> kostenMelden(
-            @RequestBody(required = false) RunCostRequest request,
-            @AuthenticationPrincipal TprPrincipal principal) {
+    public Mono<ResponseEntity<?>> kostenMelden(
+            @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
+            @RequestBody(required = false) RunCostRequest request) {
 
-        RunCostRequest body = request == null ? new RunCostRequest(null, null) : request;
-        return Mono.fromCallable(() -> runCostService.record(
-                        principal.tenantId(), principal.userId(), body.laufRef(), body.costEur()))
-                .subscribeOn(virtualScheduler);
+        // Nur die Agenten-Runtime meldet Kosten, mit dem Dienst-Token. Nutzer-PATs reichen nicht.
+        if (!serviceTokenGuard.matches(serviceToken)) {
+            return Mono.just(serviceTokenGuard.unauthorized());
+        }
+        return Mono.<ResponseEntity<?>>fromCallable(() -> {
+            RunCostRequest body = request == null
+                    ? new RunCostRequest(null, null, null, null, null, null)
+                    : request;
+            if (body.tenantId() == null) {
+                throw new IllegalArgumentException("tenantId is required");
+            }
+            // Dienst-Meldungen werden dem Systemkonto zugeordnet, wie beim KANON-Sync.
+            return ResponseEntity.ok(runCostService.record(
+                    body.tenantId(), CatalogSyncService.SYSTEM_USER_ID, body.laufRef(), body.costEur(),
+                    body.skillHash(), body.modelId(), body.dataClassification()));
+        }).subscribeOn(virtualScheduler);
     }
 }

@@ -40,10 +40,10 @@ Die Plattform verwaltet drei fundamentale MCP-Typen:
   - Testabdeckung: 254 Tests grün (Unit-, Integration- und RLS-Tests).
 - **Lücken / Verbesserungspotenziale:**
   - Security-Härtung beim externen Sync (SEC-1 bis SEC-5).
-  - Modell-Register (Freigabematrix: Welches KI-Modell ist für welche Datenklassifikation freigegeben?).
+  - Modell-Register nur als In-Memory-Stand im Code: Freigaben sind fest einprogrammiert, nicht mandantenspezifisch, nicht über API oder UI pflegbar und beim Neustart auf den Code-Stand zurückgesetzt (siehe Meilenstein 2).
   - Fehlende RBAC-Einschränkung beim Reporting von Ticketkosten.
 
-### 2.2 Frontend (Angular 19 + TailwindCSS + Nx)
+### 2.2 Frontend (Angular 22 + Nx 24)
 - **Erledigt:**
   - Responsive Admin-Oberfläche (`apps/admin`) mit Navigation, Scope-Filtern und Rollensteuerung.
   - MCP Item-Katalog, Detailansicht, Versionierungs- und Veröffentlichungs-Workflow (`DRAFT` → `PUBLISHED`).
@@ -59,14 +59,14 @@ Die Plattform verwaltet drei fundamentale MCP-Typen:
 
 ## 3. Security Audit: Befunde & Behebungsplan (SEC-1 bis SEC-5)
 
-In [`SecurityFindingsIntegrationTest.java`](file:///C:/Develop/SDLC/company-mcp/backend/src/test/java/de/papplic/ccr/portal/SecurityFindingsIntegrationTest.java) wurden die folgenden 5 zentralen Befunde als Reproduktionstests hinterlegt:
+In [`SecurityFindingsIntegrationTest.java`](file:///C:/Develop/SDLC/company-mcp/backend/src/test/java/de/papplic/ccr/portal/SecurityFindingsIntegrationTest.java) wurden die folgenden 5 zentralen Befunde als Reproduktionstests hinterlegt. **Stand 05.11.2026 (uncommitted):** SEC-1, SEC-2, SEC-3 und SEC-5 sind im Code umgesetzt, die Tests sind aktiv und die Backend-Suite ist grün (254 Tests). SEC-1 ignoriert einen abweichenden Inhalt einer PUBLISHED-Version stillschweigend und antwortet mit 200. Ein Hinweis an den Aufrufer (409) fehlt noch. SEC-2 prüft nur, wenn `sha256` gesendet wird. Ein Pflichtfeld ist noch offen. SEC-4 ist nur teilweise geschlossen (siehe unten).
 
 | ID | Schweregrad | Befund | Maßnahme |
 |---|---|---|---|
 | **SEC-1** | **Hoch** | **In-Place Mutation veröffentlichter Versionen:** Ein erneuter Sync derselben Version (`1.0.0`) über den KANON-Sync überschreibt den Inhalt einer bereits `PUBLISHED` Version. | `PUBLISHED`-Inhalte müssen unveränderlich (immutable) sein. Bei identischer Versionsnummer mit abweichendem Inhalt muss der Sync ablehnen (409 Conflict) oder eine Folgerevision erzwingen. |
 | **SEC-2** | **Hoch** | **Fehlende Prüfsummen-Validierung:** Das Request-Feld `sha256` wird im `KanonSyncRequest` entgegengenommen, aber nicht mit dem berechneten SHA-256-Hash des Inhalts verglichen. | Verifikation von `sha256` im `CatalogSyncService`; bei Diskrepanz HTTP 400 Bad Request. |
 | **SEC-3** | **Hoch** | **Fehlendes RBAC bei Kosten-Meldung:** `POST /api/v1/analytics/kosten` prüft nur Authentifizierung, aber keine Mindestrolle (`EDITOR` oder `ADMIN`). | RBAC-Guard: Nur autorisierte Agenten/Nutzer mit Projekt- oder Tenant-Schreibrechten dürfen Kosten erfassen. |
-| **SEC-4** | **Mittel** | **Kosten-Transparenz ohne Rollenbeschränkung:** `GET /api/v1/analytics/kosten` liefert aggregierte Mandantenkosten auch an reine `VIEWER` ohne explizite Rollenbindung. | Beschränkung der FinOps-/Kostensicht auf `ADMIN` und `PROJECT_LEAD`. |
+| **SEC-4** | **Mittel** | **Kosten-Transparenz ohne Rollenbeschränkung:** `GET /api/v1/analytics/kosten` lieferte aggregierte Mandantenkosten an Nutzer ohne jede Rolle (z. B. Carol). | Stand: Ohne Rolle gesperrt. **Offene Entscheidung:** Soll die Mandantensicht nur `ADMIN` sehen (Empfehlung) oder jede Rolle? Die Rollen sind `ADMIN`, `EDITOR`, `VIEWER`; `PROJECT_LEAD` existiert nicht. |
 | **SEC-5** | **Mittel** | **Unauthentifizierte Modell-Endpunkte:** `/api/v1/models/**` war per `permitAll` konfiguriert. | Schützen der Compliance- und Freigabe-Endpunkte via Authentifizierungstoken. |
 
 ---
@@ -121,3 +121,31 @@ Der Markt für MCP-Server besteht heute fast ausschließlich aus einfachen Wrapp
 - Integration des `/api/v1/analytics/kosten` Endpunkts in das Admin-Dashboard.
 - Balkendiagramm / Tabelle der Top-Tickets nach Kosten (`laufRef`, kumulierte Euro, Event-Anzahl).
 - Datumsbereichs-Filter (`from` - `to`).
+
+---
+
+## 7. Umsetzungsstand (05.11.2026)
+
+**Entschieden und umgesetzt**
+
+| Befund | Entscheidung | Stand |
+|---|---|---|
+| SEC-1 | Abweichender Inhalt einer PUBLISHED-Version → 409. Gleicher Inhalt → No-op (200). | umgesetzt, getestet |
+| SEC-2 | `sha256` ist Pflicht und wird gegen den Inhalt geprüft (400 bei Abweichung oder Fehlen). | umgesetzt, getestet |
+| SEC-3 | Kosten melden nur mit Dienst-Token (`X-Company-Mcp-Token`). Ein Nutzer-PAT reicht nicht (401). | umgesetzt, getestet |
+| SEC-4 | Kostensicht (`GET /analytics/kosten`) nur für ADMIN (403 für EDITOR und VIEWER). | umgesetzt, getestet |
+| SEC-5 | `/api/v1/models/**` braucht Authentifizierung. Ausnahme: `/models/comparisons` mit Dienst-Token. | umgesetzt, getestet |
+
+**Governance-Schicht, Scheibe 1 (Lauf-Protokoll)**
+
+- V13 erweitert `tpr_run_cost` um `skill_hash` (SHA-256), `model_id` und `data_classification`, jeweils mit CHECK-Constraints.
+- Melden prüft das Modell gegen das Register für die angegebene Datenklasse. Nicht freigegebene Kombinationen werden abgelehnt (400).
+- `GET /api/v1/analytics/laeufe` liefert einzelne Läufe (ADMIN, höchstens 500).
+
+**Offen (Scheibe 2)**
+
+- Modell-Register persistent und mandantenspezifisch (Flyway, RLS), Pflege über Admin-API.
+- Die MCP-Pfade (`check_model_compliance`, Prompt- und Skill-Prüfung) nutzen weiterhin den Code-Stand des Registers. Sie müssen nach der Mandantenisierung auf die Mandanten-Tabelle umgestellt werden.
+- Pro Mandant getrennte Dienst-Token. Heute gilt ein Token für alle Mandanten, und `tenantId` wird vom Aufrufer gesetzt. Das ist ein Restrisiko.
+- Der Sync-Service ordnet Änderungen dem Systemkonto `SYSTEM_USER_ID` zu. Das ist eine Vereinfachung.
+- Lauf-Protokoll ohne Paging (Obergrenze 500 Zeilen) und ohne Export.
