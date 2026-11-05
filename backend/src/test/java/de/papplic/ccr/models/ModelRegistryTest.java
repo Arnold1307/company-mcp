@@ -1,23 +1,30 @@
 package de.papplic.ccr.models;
 
-import org.junit.jupiter.api.BeforeEach;
+import de.papplic.ccr.BaseIntegrationTest;
+import de.papplic.ccr.TestSeeds;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class ModelRegistryTest {
+/**
+ * Modell-Register gegen die Datenbank. Der Seed-Mandant {@code papplic} hat die Startfreigaben
+ * aus V14. Ein fremder Mandant sieht diese Freigaben nicht.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class ModelRegistryTest extends BaseIntegrationTest {
 
+    private static final UUID TENANT = TestSeeds.TENANT_PAPPLIC;
+
+    @Autowired
     private ModelRegistryService registry;
-
-    @BeforeEach
-    void setUp() {
-        registry = new ModelRegistryService();
-    }
 
     @Test
     void dataClassification_hierarchyRules() {
@@ -40,7 +47,7 @@ class ModelRegistryTest {
 
     @Test
     void getAllApprovedModels_returnsActiveModels() {
-        List<ApprovedModel> all = registry.getAllApprovedModels();
+        List<ApprovedModel> all = registry.getAllApprovedModels(TENANT);
         assertThat(all).isNotEmpty();
         assertThat(all).extracting(ApprovedModel::modelId)
                 .contains("ollama/llama3", "deepseek-r1-local", "azure/gpt-4o", "aws/claude-3-5-sonnet", "gpt-4o", "claude-3-5-sonnet");
@@ -48,7 +55,7 @@ class ModelRegistryTest {
 
     @Test
     void getApprovedModelsForRestricted_returnsOnlyRestrictedModels() {
-        List<ApprovedModel> restrictedModels = registry.getApprovedModelsForClassification(DataClassification.RESTRICTED);
+        List<ApprovedModel> restrictedModels = registry.getApprovedModelsForClassification(TENANT, DataClassification.RESTRICTED);
         assertThat(restrictedModels).extracting(ApprovedModel::modelId)
                 .contains("ollama/llama3", "deepseek-r1-local", "ollama/mistral")
                 .doesNotContain("azure/gpt-4o", "aws/claude-3-5-sonnet", "gpt-4o", "claude-3-5-sonnet");
@@ -56,7 +63,7 @@ class ModelRegistryTest {
 
     @Test
     void getApprovedModelsForConfidential_includesRestrictedAndConfidential() {
-        List<ApprovedModel> confidentialModels = registry.getApprovedModelsForClassification(DataClassification.CONFIDENTIAL);
+        List<ApprovedModel> confidentialModels = registry.getApprovedModelsForClassification(TENANT, DataClassification.CONFIDENTIAL);
         assertThat(confidentialModels).extracting(ApprovedModel::modelId)
                 .contains("azure/gpt-4o", "aws/claude-3-5-sonnet", "ollama/llama3", "deepseek-r1-local")
                 .doesNotContain("gpt-4o", "claude-3-5-sonnet");
@@ -64,7 +71,7 @@ class ModelRegistryTest {
 
     @Test
     void getApprovedModelsForInternal_includesInternalAndHigher() {
-        List<ApprovedModel> internalModels = registry.getApprovedModelsForClassification(DataClassification.INTERNAL);
+        List<ApprovedModel> internalModels = registry.getApprovedModelsForClassification(TENANT, DataClassification.INTERNAL);
         assertThat(internalModels).extracting(ApprovedModel::modelId)
                 .contains("gpt-4o", "claude-3-5-sonnet", "azure/gpt-4o", "aws/claude-3-5-sonnet", "ollama/llama3");
     }
@@ -83,8 +90,15 @@ class ModelRegistryTest {
     })
     void checkCompliance_validatesCorrectly(String modelId, String classificationStr, boolean expectedApproved) {
         DataClassification classification = DataClassification.parse(classificationStr);
-        ModelComplianceResult result = registry.checkCompliance(modelId, classification);
+        ModelComplianceResult result = registry.checkCompliance(TENANT, modelId, classification);
         assertThat(result.approved()).isEqualTo(expectedApproved);
+    }
+
+    @Test
+    void unknownTenant_seesNoApprovals_failClosed() {
+        UUID otherTenant = UUID.fromString("a1a1a1a1-0000-4000-8000-0000000000ff");
+        assertThat(registry.getAllApprovedModels(otherTenant)).isEmpty();
+        assertThat(registry.checkCompliance(otherTenant, "gpt-4o", DataClassification.PUBLIC).approved()).isFalse();
     }
 
     @Test
@@ -111,7 +125,7 @@ class ModelRegistryTest {
                 Analyze document...
                 """;
 
-        registry.validateContentCompliance("test-item", validContent);
+        registry.validateContentCompliance(TENANT, "test-item", validContent);
     }
 
     @Test
@@ -124,7 +138,7 @@ class ModelRegistryTest {
                 Secret code analysis...
                 """;
 
-        assertThatThrownBy(() -> registry.validateContentCompliance("secret-audit", violatingContent))
+        assertThatThrownBy(() -> registry.validateContentCompliance(TENANT, "secret-audit", violatingContent))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Model compliance violation in 'secret-audit'")
                 .hasMessageContaining("zugelassen");

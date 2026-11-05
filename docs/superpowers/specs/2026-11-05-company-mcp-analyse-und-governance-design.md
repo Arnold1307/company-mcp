@@ -142,10 +142,15 @@ Der Markt für MCP-Server besteht heute fast ausschließlich aus einfachen Wrapp
 - Melden prüft das Modell gegen das Register für die angegebene Datenklasse. Nicht freigegebene Kombinationen werden abgelehnt (400).
 - `GET /api/v1/analytics/laeufe` liefert einzelne Läufe (ADMIN, höchstens 500).
 
-**Offen (Scheibe 2)**
+**Scheibe 2 (Modell-Register je Mandant), umgesetzt**
 
-- Modell-Register persistent und mandantenspezifisch (Flyway, RLS), Pflege über Admin-API.
-- Die MCP-Pfade (`check_model_compliance`, Prompt- und Skill-Prüfung) nutzen weiterhin den Code-Stand des Registers. Sie müssen nach der Mandantenisierung auf die Mandanten-Tabelle umgestellt werden.
+- V14 legt `tpr_model_approval` mit RLS an. Der Startbestand für `papplic` entspricht dem bisherigen Code-Stand.
+- Alle Prüfungen (REST, `check_model_compliance`, Skill- und Prompt-Prüfung, Kostenmeldung, Vergleich) laufen gegen den Mandanten. Ein Modell ohne Eintrag ist nicht freigegeben (fail-closed).
+- Pflege nur für ADMIN: `GET` und `PUT /api/v1/models/registry`. Sperren über `active=false`, ohne zu löschen.
+
+**Offen**
+
+- Vergleichslog ist noch In-Memory und nicht mandantengetrennt.
 - Pro Mandant getrennte Dienst-Token. Heute gilt ein Token für alle Mandanten, und `tenantId` wird vom Aufrufer gesetzt. Das ist ein Restrisiko.
 - Der Sync-Service ordnet Änderungen dem Systemkonto `SYSTEM_USER_ID` zu. Das ist eine Vereinfachung.
 - Lauf-Protokoll ohne Paging (Obergrenze 500 Zeilen) und ohne Export.

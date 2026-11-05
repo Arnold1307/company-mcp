@@ -1,5 +1,6 @@
 package de.papplic.ccr.portal;
 
+import de.papplic.ccr.TestSeeds;
 import de.papplic.ccr.models.DataClassification;
 import de.papplic.ccr.models.ModelComparison;
 import de.papplic.ccr.models.ModelComparisonService;
@@ -115,7 +116,7 @@ class ModelComparisonControllerTest {
     @Test
     void postWithTokenCallsRecord() {
         ModelComparison stored = storedComparison();
-        when(service.record(any(), any(), any(), any(), any(), anyDouble(), anyDouble())).thenReturn(stored);
+        when(service.record(any(), any(), any(), any(), any(), any(), anyDouble(), anyDouble())).thenReturn(stored);
 
         client.post().uri("/api/v1/models/comparisons")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -127,7 +128,7 @@ class ModelComparisonControllerTest {
                 .jsonPath("$.modelId").isEqualTo("ollama/llama3")
                 .jsonPath("$.skillHash").isEqualTo(SKILL_HASH);
 
-        verify(service).record("ollama/llama3", "3.1", "RESTRICTED", "eval.v1", SKILL_HASH, 1.0, 0.0);
+        verify(service).record(TestSeeds.TENANT_PAPPLIC, "ollama/llama3", "3.1", "RESTRICTED", "eval.v1", SKILL_HASH, 1.0, 0.0);
         verify(service, never()).list();
     }
 
@@ -144,7 +145,7 @@ class ModelComparisonControllerTest {
                 .jsonPath("$[0].costEur").isEqualTo(0.0);
 
         verify(service).list();
-        verify(service, never()).record(any(), any(), any(), any(), any(), anyDouble(), anyDouble());
+        verify(service, never()).record(any(), any(), any(), any(), any(), any(), anyDouble(), anyDouble());
     }
 
     private WebTestClient client(String configuredToken) {
@@ -169,6 +170,7 @@ class ModelComparisonControllerTest {
     private static String comparisonJson() {
         return """
                 {
+                    "tenantId": "%s",
                     "modelId": "ollama/llama3",
                     "modelVersion": "3.1",
                     "dataClassification": "RESTRICTED",
@@ -177,6 +179,6 @@ class ModelComparisonControllerTest {
                     "qualityScore": 1.0,
                     "costEur": 0.0
                 }
-                """.formatted(SKILL_HASH);
+                """.formatted(TestSeeds.TENANT_PAPPLIC, SKILL_HASH);
     }
 }

@@ -15,19 +15,55 @@ class ModelComparisonServiceTest {
 
     private static final String SKILL_HASH = "a".repeat(64);
     private static final String DATASET_VERSION = "eval.v1";
+    private static final java.util.UUID TENANT = de.papplic.ccr.TestSeeds.TENANT_PAPPLIC;
 
-    private ModelRegistryService registry;
+    private FakeRegistry registry;
     private ModelComparisonService service;
+
+    /**
+     * In-Test-Freigabetabelle. Die Datenbank-Registry ist in {@link ModelRegistryTest} geprüft.
+     * Hier geht es nur um die Vergleichslogik.
+     */
+    static class FakeRegistry extends ModelRegistryService {
+        private final java.util.Map<String, ApprovedModel> models = new java.util.HashMap<>();
+
+        FakeRegistry() {
+            super(null, null, null);
+            models.put("ollama/llama3", new ApprovedModel("ollama/llama3", "Llama 3", "Ollama",
+                    DataClassification.RESTRICTED, "ON_PREMISE_LOCAL", "", true));
+            models.put("deepseek-r1-local", new ApprovedModel("deepseek-r1-local", "DeepSeek", "Local",
+                    DataClassification.RESTRICTED, "ON_PREMISE_LOCAL", "", true));
+            models.put("gpt-4o", new ApprovedModel("gpt-4o", "GPT-4o", "OpenAI",
+                    DataClassification.INTERNAL, "PUBLIC_CLOUD", "", true));
+        }
+
+        @Override
+        public ModelComplianceResult checkCompliance(java.util.UUID tenantId, String modelId,
+                                                     DataClassification required) {
+            ApprovedModel m = models.get(modelId);
+            if (m == null) {
+                return new ModelComplianceResult(false, modelId, required, null,
+                        "Modell '" + modelId + "' ist im Unternehmens-Modellregister nicht registriert oder nicht freigegeben.");
+            }
+            if (!m.maxClassification().allows(required)) {
+                return new ModelComplianceResult(false, modelId, required, m.maxClassification(),
+                        "Modell '" + modelId + "' ist nur bis zur Datenklasse '" + m.maxClassification()
+                                + "' zugelassen, angefordert ist jedoch '" + required + "'.");
+            }
+            return new ModelComplianceResult(true, modelId, required, m.maxClassification(),
+                    "Modell '" + modelId + "' ist für Datenklasse '" + required + "' freigegeben.");
+        }
+    }
 
     @BeforeEach
     void setUp() {
-        registry = new ModelRegistryService();
+        registry = new FakeRegistry();
         service = new ModelComparisonService(registry);
     }
 
     @Test
     void record_ollamaLlama3Restricted_isStoredAndSecondListReturnsIt() {
-        ModelComparison stored = service.record(
+        ModelComparison stored = service.record(TENANT, 
                 "ollama/llama3",
                 "3.1",
                 "RESTRICTED",
@@ -51,10 +87,10 @@ class ModelComparisonServiceTest {
 
     @Test
     void record_gpt4oRestricted_isRejectedAndListStaysEmpty() {
-        ModelComplianceResult compliance = registry.checkCompliance("gpt-4o", DataClassification.RESTRICTED);
+        ModelComplianceResult compliance = registry.checkCompliance(TENANT, "gpt-4o", DataClassification.RESTRICTED);
         assertThat(compliance.approved()).isFalse();
 
-        assertThatThrownBy(() -> service.record(
+        assertThatThrownBy(() -> service.record(TENANT, 
                 "gpt-4o",
                 null,
                 "RESTRICTED",
@@ -70,7 +106,7 @@ class ModelComparisonServiceTest {
 
     @Test
     void record_rejectsInvalidScoreCostAndSkillHashWithoutStoring() {
-        assertThatThrownBy(() -> service.record(
+        assertThatThrownBy(() -> service.record(TENANT, 
                 "ollama/llama3",
                 null,
                 "RESTRICTED",
@@ -81,7 +117,7 @@ class ModelComparisonServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(service.list()).isEmpty();
 
-        assertThatThrownBy(() -> service.record(
+        assertThatThrownBy(() -> service.record(TENANT, 
                 "ollama/llama3",
                 null,
                 "RESTRICTED",
@@ -92,7 +128,7 @@ class ModelComparisonServiceTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(service.list()).isEmpty();
 
-        assertThatThrownBy(() -> service.record(
+        assertThatThrownBy(() -> service.record(TENANT, 
                 "ollama/llama3",
                 null,
                 "RESTRICTED",
@@ -106,7 +142,7 @@ class ModelComparisonServiceTest {
 
     @Test
     void record_blankModelId_isRejectedAndStoresNothing() {
-        assertThatThrownBy(() -> service.record(
+        assertThatThrownBy(() -> service.record(TENANT, 
                 "  ",
                 null,
                 "RESTRICTED",
@@ -121,9 +157,9 @@ class ModelComparisonServiceTest {
 
     @Test
     void list_returnsRecordsInInsertionOrder() {
-        ModelComparison first = service.record(
+        ModelComparison first = service.record(TENANT, 
                 "ollama/llama3", null, "RESTRICTED", DATASET_VERSION, SKILL_HASH, 0.0, 0.0);
-        ModelComparison second = service.record(
+        ModelComparison second = service.record(TENANT, 
                 "deepseek-r1-local", null, "RESTRICTED", "set/v2", "b".repeat(64), 0.25, 1.5);
         assertThat(service.list()).containsExactly(first, second);
     }
