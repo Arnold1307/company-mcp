@@ -1,146 +1,78 @@
 package de.adesso.ccr.models;
 
+import de.adesso.ccr.iam.TenantContext;
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
- * Service managing corporate LLM model approvals and data classification compliance.
+ * Mandantenspezifisches Modell-Register. Freigaben stehen in {@code tpr_model_approval}
+ * und sind per RLS vom Mandanten getrennt. Ein Modell ohne Eintrag gilt als nicht
+ * freigegeben (fail-closed).
  */
 @Service
+@RequiredArgsConstructor
 public class ModelRegistryService {
 
-    private final Map<String, ApprovedModel> models = new ConcurrentHashMap<>();
+    private static final Comparator<ApprovedModel> ORDER =
+            Comparator.comparing(ApprovedModel::maxClassification).reversed()
+                    .thenComparing(ApprovedModel::modelId);
 
-    public ModelRegistryService() {
-        seedDefaultModels();
+    private final EntityManager entityManager;
+    private final TenantContext tenantContext;
+    private final TransactionTemplate transactionTemplate;
+
+    /** Alle Einträge des Mandanten, auch deaktivierte (für die Pflege). */
+    public List<ApprovedModel> listAll(UUID tenantId) {
+        return loadAll(tenantId).stream().sorted(ORDER).toList();
     }
 
-    private void seedDefaultModels() {
-        // RESTRICTED: On-Premise / Local air-gapped models
-        register(new ApprovedModel(
-                "ollama/llama3",
-                "Ollama Llama 3",
-                "Ollama (Local)",
-                DataClassification.RESTRICTED,
-                "ON_PREMISE_LOCAL",
-                "Lokales On-Premise LLM ohne externen Datenabfluss, zugelassen bis RESTRICTED.",
-                true
-        ));
-        register(new ApprovedModel(
-                "deepseek-r1-local",
-                "DeepSeek R1 (Local)",
-                "Local Cluster",
-                DataClassification.RESTRICTED,
-                "ON_PREMISE_LOCAL",
-                "Lokales Reasoning-Modell auf internem GPU-Cluster für streng vertrauliche Code- und Architekturanalysen.",
-                true
-        ));
-        register(new ApprovedModel(
-                "ollama/mistral",
-                "Mistral 7B (Local)",
-                "Ollama (Local)",
-                DataClassification.RESTRICTED,
-                "ON_PREMISE_LOCAL",
-                "Lokales Open-Source-Modell für On-Premise Ausführung.",
-                true
-        ));
-
-        // CONFIDENTIAL: Dedicated Enterprise Cloud with Zero Data Retention & EU Data Boundary
-        register(new ApprovedModel(
-                "azure/gpt-4o",
-                "GPT-4o (Azure Enterprise)",
-                "Azure OpenAI",
-                DataClassification.CONFIDENTIAL,
-                "ENTERPRISE_CLOUD",
-                "Azure OpenAI Instanz mit Zero-Data-Retention und EU Data Boundary, freigegeben bis CONFIDENTIAL.",
-                true
-        ));
-        register(new ApprovedModel(
-                "aws/claude-3-5-sonnet",
-                "Claude 3.5 Sonnet (AWS Bedrock EU)",
-                "AWS Bedrock",
-                DataClassification.CONFIDENTIAL,
-                "ENTERPRISE_CLOUD",
-                "AWS Bedrock in Region Frankfurt mit DPA und Verschlüsselung, freigegeben bis CONFIDENTIAL.",
-                true
-        ));
-
-        // INTERNAL: Public Cloud APIs (standard tenant endpoints)
-        register(new ApprovedModel(
-                "gpt-4o",
-                "GPT-4o (Public API)",
-                "OpenAI",
-                DataClassification.INTERNAL,
-                "PUBLIC_CLOUD",
-                "Direkte OpenAI Cloud API, nur für PUBLIC und unkritische INTERNAL Daten freigegeben.",
-                true
-        ));
-        register(new ApprovedModel(
-                "claude-3-5-sonnet",
-                "Claude 3.5 Sonnet (Public API)",
-                "Anthropic",
-                DataClassification.INTERNAL,
-                "PUBLIC_CLOUD",
-                "Anthropic Cloud API, nur für PUBLIC und INTERNAL Daten freigegeben.",
-                true
-        ));
-    }
-
-    public void register(ApprovedModel model) {
-        models.put(model.modelId().toLowerCase(Locale.ROOT), model);
-    }
-
-    public List<ApprovedModel> getAllApprovedModels() {
-        return models.values().stream()
+    public List<ApprovedModel> getAllApprovedModels(UUID tenantId) {
+        return loadAll(tenantId).stream()
                 .filter(ApprovedModel::active)
-                .sorted(Comparator.comparing(ApprovedModel::maxClassification).reversed()
-                        .thenComparing(ApprovedModel::modelId))
+                .sorted(ORDER)
                 .toList();
     }
 
-    public List<ApprovedModel> getApprovedModelsForClassification(DataClassification classification) {
+    public List<ApprovedModel> getApprovedModelsForClassification(UUID tenantId, DataClassification classification) {
         if (classification == null) {
-            return getAllApprovedModels();
+            return getAllApprovedModels(tenantId);
         }
-        return models.values().stream()
+        return loadAll(tenantId).stream()
                 .filter(ApprovedModel::active)
                 .filter(m -> m.maxClassification().allows(classification))
-                .sorted(Comparator.comparing(ApprovedModel::maxClassification).reversed()
-                        .thenComparing(ApprovedModel::modelId))
+                .sorted(ORDER)
                 .toList();
     }
 
-    public Optional<ApprovedModel> findModel(String modelId) {
+    public Optional<ApprovedModel> findModel(UUID tenantId, String modelId) {
         if (modelId == null || modelId.isBlank()) {
             return Optional.empty();
         }
         String normalized = modelId.trim().toLowerCase(Locale.ROOT);
-        ApprovedModel exact = models.get(normalized);
-        if (exact != null) {
-            return Optional.of(exact);
-        }
-        return models.values().stream()
-                .filter(m -> m.modelId().equalsIgnoreCase(normalized)
-                        || m.displayName().equalsIgnoreCase(modelId.trim()))
-                .findFirst();
+        List<ApprovedModel> all = loadAll(tenantId);
+        return all.stream().filter(m -> m.modelId().equals(normalized)).findFirst()
+                .or(() -> all.stream()
+                        .filter(m -> m.displayName().equalsIgnoreCase(modelId.trim()))
+                        .findFirst());
     }
 
-    public boolean isModelApproved(String modelId, DataClassification classification) {
-        return findModel(modelId)
-                .map(m -> m.allowsClassification(classification))
-                .orElse(false);
-    }
-
-    public ModelComplianceResult checkCompliance(String modelId, DataClassification requiredClassification) {
-        DataClassification targetClassification = requiredClassification != null ? requiredClassification : DataClassification.INTERNAL;
-        Optional<ApprovedModel> modelOpt = findModel(modelId);
+    public ModelComplianceResult checkCompliance(UUID tenantId, String modelId, DataClassification requiredClassification) {
+        DataClassification target = requiredClassification != null ? requiredClassification : DataClassification.INTERNAL;
+        Optional<ApprovedModel> modelOpt = findModel(tenantId, modelId);
         if (modelOpt.isEmpty()) {
             return new ModelComplianceResult(
                     false,
                     modelId,
-                    targetClassification,
+                    target,
                     null,
                     "Modell '" + modelId + "' ist im Unternehmens-Modellregister nicht registriert oder nicht freigegeben."
             );
@@ -150,35 +82,70 @@ public class ModelRegistryService {
             return new ModelComplianceResult(
                     false,
                     model.modelId(),
-                    targetClassification,
+                    target,
                     model.maxClassification(),
                     "Modell '" + model.modelId() + "' ist derzeit deaktiviert."
             );
         }
-        if (!model.maxClassification().allows(targetClassification)) {
+        if (!model.maxClassification().allows(target)) {
             return new ModelComplianceResult(
                     false,
                     model.modelId(),
-                    targetClassification,
+                    target,
                     model.maxClassification(),
                     "Modell '" + model.modelId() + "' ist nur bis zur Datenklasse '" + model.maxClassification() +
-                            "' zugelassen, angefordert ist jedoch '" + targetClassification + "'."
+                            "' zugelassen, angefordert ist jedoch '" + target + "'."
             );
         }
         return new ModelComplianceResult(
                 true,
                 model.modelId(),
-                targetClassification,
+                target,
                 model.maxClassification(),
-                "Modell '" + model.modelId() + "' ist für Datenklasse '" + targetClassification + "' freigegeben."
+                "Modell '" + model.modelId() + "' ist für Datenklasse '" + target + "' freigegeben."
         );
     }
 
-    private static final java.util.regex.Pattern CLASSIFICATION_PATTERN =
-            java.util.regex.Pattern.compile("(?i)^[#\\s\\-*]*(?:data[-_]?)?classification\\s*[:=]\\s*[\"']?([a-zA-Z]+)[\"']?", java.util.regex.Pattern.MULTILINE);
+    /** Legt einen Eintrag an oder ändert ihn (Upsert je Mandant und Modell-ID). */
+    public ApprovedModel save(UUID tenantId, ApprovedModel model) {
+        String id = model.modelId().trim().toLowerCase(Locale.ROOT);
+        transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            entityManager.createNativeQuery("""
+                            INSERT INTO tpr_model_approval
+                                (tenant_id, model_id, display_name, provider, max_classification,
+                                 hosting_type, description, active, updated_at)
+                            VALUES (:tenantId, :modelId, :displayName, :provider, :maxClass,
+                                    :hosting, :description, :active, now())
+                            ON CONFLICT (tenant_id, model_id) DO UPDATE SET
+                                display_name = EXCLUDED.display_name,
+                                provider = EXCLUDED.provider,
+                                max_classification = EXCLUDED.max_classification,
+                                hosting_type = EXCLUDED.hosting_type,
+                                description = EXCLUDED.description,
+                                active = EXCLUDED.active,
+                                updated_at = now()
+                            """)
+                    .setParameter("tenantId", tenantId)
+                    .setParameter("modelId", id)
+                    .setParameter("displayName", model.displayName())
+                    .setParameter("provider", model.provider())
+                    .setParameter("maxClass", model.maxClassification().name())
+                    .setParameter("hosting", model.hostingType())
+                    .setParameter("description", model.description() == null ? "" : model.description())
+                    .setParameter("active", model.active())
+                    .executeUpdate();
+            return null;
+        });
+        return new ApprovedModel(id, model.displayName(), model.provider(), model.maxClassification(),
+                model.hostingType(), model.description() == null ? "" : model.description(), model.active());
+    }
 
-    private static final java.util.regex.Pattern MODEL_PATTERN =
-            java.util.regex.Pattern.compile("(?i)^[#\\s\\-*]*(?:target[-_]?)?model(?:[-_]?id)?\\s*[:=]\\s*[\"']?([a-zA-Z0-9_/.-]+)[\"']?", java.util.regex.Pattern.MULTILINE);
+    private static final Pattern CLASSIFICATION_PATTERN =
+            Pattern.compile("(?i)^[#\\s\\-*]*(?:data[-_]?)?classification\\s*[:=]\\s*[\"']?([a-zA-Z]+)[\"']?", Pattern.MULTILINE);
+
+    private static final Pattern MODEL_PATTERN =
+            Pattern.compile("(?i)^[#\\s\\-*]*(?:target[-_]?)?model(?:[-_]?id)?\\s*[:=]\\s*[\"']?([a-zA-Z0-9_/.-]+)[\"']?", Pattern.MULTILINE);
 
     public Optional<DataClassification> extractClassification(String content) {
         if (content == null || content.isBlank()) {
@@ -205,7 +172,7 @@ public class ModelRegistryService {
         return Optional.empty();
     }
 
-    public void validateContentCompliance(String itemName, String content) {
+    public void validateContentCompliance(UUID tenantId, String itemName, String content) {
         if (content == null || content.isBlank()) {
             return;
         }
@@ -215,10 +182,36 @@ public class ModelRegistryService {
         if (modelOpt.isPresent()) {
             String model = modelOpt.get();
             DataClassification classification = classOpt.orElse(DataClassification.INTERNAL);
-            ModelComplianceResult result = checkCompliance(model, classification);
+            ModelComplianceResult result = checkCompliance(tenantId, model, classification);
             if (!result.approved()) {
                 throw new IllegalArgumentException("Model compliance violation in '" + itemName + "': " + result.message());
             }
         }
+    }
+
+    private List<ApprovedModel> loadAll(UUID tenantId) {
+        if (tenantId == null) {
+            return List.of();
+        }
+        return transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows = entityManager.createNativeQuery("""
+                            SELECT model_id, display_name, provider, max_classification,
+                                   hosting_type, description, active
+                            FROM tpr_model_approval
+                            """)
+                    .getResultList();
+            return rows.stream()
+                    .map(r -> new ApprovedModel(
+                            (String) r[0],
+                            (String) r[1],
+                            (String) r[2],
+                            DataClassification.valueOf((String) r[3]),
+                            (String) r[4],
+                            (String) r[5],
+                            (Boolean) r[6]))
+                    .toList();
+        });
     }
 }

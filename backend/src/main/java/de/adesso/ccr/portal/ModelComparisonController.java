@@ -35,7 +35,11 @@ public class ModelComparisonController {
         if (request == null || request.qualityScore() == null || request.costEur() == null) {
             throw new IllegalArgumentException("qualityScore and costEur are required");
         }
+        if (request.tenantId() == null) {
+            throw new IllegalArgumentException("tenantId is required");
+        }
         return ResponseEntity.ok(modelComparisonService.record(
+                request.tenantId(),
                 request.modelId(),
                 request.modelVersion(),
                 request.dataClassification(),

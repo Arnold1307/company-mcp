@@ -58,7 +58,7 @@ public class RunCostService {
         DataClassification classification = RunCostRules.classification(model, dataClassification);
 
         if (model != null) {
-            ModelComplianceResult compliance = modelRegistryService.checkCompliance(model, classification);
+            ModelComplianceResult compliance = modelRegistryService.checkCompliance(tenantId, model, classification);
             if (!compliance.approved()) {
                 throw new IllegalArgumentException(compliance.message());
             }

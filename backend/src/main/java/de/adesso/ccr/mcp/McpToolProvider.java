@@ -120,10 +120,16 @@ public class McpToolProvider {
 
     @McpTool(name = "check_model_compliance", description = "Validate whether an LLM model is approved for a given data classification (PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED)")
     public Map<String, Object> checkModelCompliance(
+            McpTransportContext ctx,
             @McpToolParam(description = "Model identifier, e.g. 'gpt-4o', 'azure/gpt-4o', 'claude-3-5-sonnet', 'ollama/llama3'", required = true) String modelId,
             @McpToolParam(description = "Required data classification level: PUBLIC, INTERNAL, CONFIDENTIAL, RESTRICTED", required = true) String classification) {
+        String authHeader = (String) ctx.get("authorization");
+        if (authHeader == null || authHeader.isEmpty()) {
+            throw new IllegalArgumentException("Missing Authorization header in MCP context");
+        }
+        TprPrincipal principal = authService.authenticate(authHeader);
         DataClassification dc = DataClassification.parse(classification);
-        ModelComplianceResult result = modelRegistryService.checkCompliance(modelId, dc);
+        ModelComplianceResult result = modelRegistryService.checkCompliance(principal.tenantId(), modelId, dc);
         return Map.of(
                 "approved", result.approved(),
                 "modelId", result.modelId(),
@@ -141,7 +147,7 @@ public class McpToolProvider {
                 .orElseThrow(() -> new NoSuchElementException("Skill '" + name + "' not found in effective set"));
 
         // Validate model compliance against corporate registry if skill declares metadata
-        modelRegistryService.validateContentCompliance(name, item.content());
+        modelRegistryService.validateContentCompliance(tenantId, name, item.content());
 
         // Record LOAD telemetry
         telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
@@ -166,13 +172,13 @@ public class McpToolProvider {
         if (targetModel != null && !targetModel.isBlank()) {
             DataClassification dc = modelRegistryService.extractClassification(item.content())
                     .orElse(DataClassification.INTERNAL);
-            ModelComplianceResult compliance = modelRegistryService.checkCompliance(targetModel, dc);
+            ModelComplianceResult compliance = modelRegistryService.checkCompliance(tenantId, targetModel, dc);
             if (!compliance.approved()) {
                 throw new IllegalArgumentException("Target model '" + targetModel + "' violates compliance for skill '" + name + "': " + compliance.message());
             }
         }
 
-        modelRegistryService.validateContentCompliance(name, item.content());
+        modelRegistryService.validateContentCompliance(tenantId, name, item.content());
 
         telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
                 item.versionId(), projectId, UsageAction.LOAD);

@@ -92,7 +92,7 @@ public class PromptSkillAdapter {
         ResolvedItem item = registrationService.findPromptSkill(tenantId, principal.userId(), projectId, name);
 
         // Validate model compliance against corporate registry if prompt declares metadata
-        modelRegistryService.validateContentCompliance(name, item.content());
+        modelRegistryService.validateContentCompliance(tenantId, name, item.content());
 
         telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
                 item.versionId(), projectId, UsageAction.LOAD);
@@ -114,13 +114,13 @@ public class PromptSkillAdapter {
         if (targetModel != null && !targetModel.isBlank()) {
             DataClassification dc = modelRegistryService.extractClassification(item.content())
                     .orElse(DataClassification.INTERNAL);
-            ModelComplianceResult compliance = modelRegistryService.checkCompliance(targetModel, dc);
+            ModelComplianceResult compliance = modelRegistryService.checkCompliance(tenantId, targetModel, dc);
             if (!compliance.approved()) {
                 throw new IllegalArgumentException("Target model '" + targetModel + "' violates compliance for prompt '" + name + "': " + compliance.message());
             }
         }
 
-        modelRegistryService.validateContentCompliance(name, item.content());
+        modelRegistryService.validateContentCompliance(tenantId, name, item.content());
 
         telemetryService.recordAsync(tenantId, principal.userId(), item.itemId(),
                 item.versionId(), projectId, UsageAction.LOAD);

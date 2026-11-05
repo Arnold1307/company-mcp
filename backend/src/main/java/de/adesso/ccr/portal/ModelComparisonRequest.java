@@ -8,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ModelComparisonRequest(
+        java.util.UUID tenantId,
         String modelId,
         String modelVersion,
         String dataClassification,

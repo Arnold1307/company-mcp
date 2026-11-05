@@ -19,7 +19,7 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 - `skill_search` returns item descriptions
 - Effective MCP Set Preview on `/admin/projects` (winning scope USER > PROJECT > TENANT)
 - Version Lifecycle Studio UI, cross-tenant slug validation
-- Test baseline after 2026-11-05: backend 263, frontend 218 green. Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
+- Test baseline after 2026-11-05: backend 268, frontend 218 green. Model registry is per tenant (V14, RLS, ADMIN maintenance API). Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
 
 Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
 
@@ -191,6 +191,7 @@ cd frontend && npx nx run-many --target=test --all
 - **V9__remove_enforcement.sql:** Drops `tpr_item.enforcement`
 - **V10__partial_unique_published_version.sql:** Unique index on `(item_id, channel)` WHERE `lifecycle = 'PUBLISHED'`
 - **V11__add_item_version_column.sql:** `opt_lock_version` on `tpr_item` for optimistic locking (HTTP 409)
+- **V14__tenant_model_registry.sql:** `tpr_model_approval` (RLS, seeded for tenant `adesso`). Missing entry = not approved.
 - **V12__run_cost.sql / V13__run_cost_lineage.sql:** `tpr_run_cost` (RLS) for reported cost per `laufRef`; V13 adds optional `skill_hash`, `model_id`, `data_classification` per run
 
 ### RLS Policies
@@ -281,6 +282,7 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 - `GET /analytics/user-activity?limit=10` — per-item usage for the authenticated user (always self-scoped; no `userId` parameter)
 - `GET /analytics/stats` — tenant roll-up (items, versions, users, events, active subscriptions)
 - `GET /analytics/kosten?from=&to=` — cost sum per `laufRef` (ADMIN only). `POST /analytics/kosten` — report a run (service token `X-Company-Mcp-Token`; body `tenantId`, `laufRef`, `costEur`, optional `skillHash`, `modelId`, `dataClassification`)
+- `GET /models/approved?classification=` and `GET /models/check?model=&classification=` — any signed-in user. `GET /models/registry` and `PUT /models/registry` (body: modelId, displayName, provider, maxClassification, hostingType, description, active) — ADMIN only
 - `GET /analytics/laeufe?from=&to=` — single runs with skill, model and class (ADMIN only, max 500)
 
 All analytics queries are aggregate SQL executed under an active RLS tenant context, so a caller only ever sees its own tenant.
