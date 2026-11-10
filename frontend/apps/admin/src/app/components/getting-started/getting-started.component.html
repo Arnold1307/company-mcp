@@ -1,0 +1,39 @@
+@if (!dismissed()) {
+  <section class="getting-started" data-testid="getting-started" aria-labelledby="getting-started-title">
+    <header class="getting-started__head">
+      <div>
+        <h2 id="getting-started-title">Getting started</h2>
+        <p>Connect your first project to an MCP client in three steps.</p>
+      </div>
+      <button type="button" class="getting-started__dismiss" aria-label="Dismiss getting started" (click)="dismiss()">×</button>
+    </header>
+
+    <ol class="getting-started__steps">
+      <li [class.getting-started__step--done]="hasToken()">
+        <span class="getting-started__check" aria-hidden="true">{{ hasToken() ? '✓' : '1' }}</span>
+        <div><strong>Generate an access token</strong><p>{{ hasToken() ? 'Token created' : 'Create a personal access token to authenticate your client.' }}</p>
+          @if (!hasToken()) { <a routerLink="/admin/tokens">Open Tokens</a> }
+        </div>
+      </li>
+      <li [class.getting-started__step--done]="!!selectedProject()">
+        <span class="getting-started__check" aria-hidden="true">{{ selectedProject() ? '✓' : '2' }}</span>
+        <div class="getting-started__project-step">
+          <strong>Choose a project and copy its config</strong>
+          @if (projects().length) {
+            <select aria-label="Choose project" [value]="selectedProjectId()" (change)="selectedProjectId.set($any($event.target).value)">
+              @for (project of projects(); track project.id) { <option [value]="project.id">{{ project.name }}</option> }
+            </select>
+            <pre><code>{{ snippet() }}</code></pre>
+            <button type="button" class="tpr-btn tpr-btn--primary" (click)="copySnippet()">{{ copied() ? 'Copied!' : 'Copy configuration' }}</button>
+          } @else {
+            <p>No projects are available yet. Ask an admin to create one.</p>
+          }
+        </div>
+      </li>
+      <li>
+        <span class="getting-started__check" aria-hidden="true">3</span>
+        <div><strong>Try it in your assistant</strong><p>Ask Claude: <code>skill_search code review</code></p></div>
+      </li>
+    </ol>
+  </section>
+}

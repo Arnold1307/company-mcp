@@ -1,42 +1,38 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Member, SetRoleRequest, UserSummary } from '@tpr/shared/types';
+import { Member, MemberScopeType, SetRoleRequest, UserSummary } from '@tpr/shared/types';
 import { API_CONFIG } from '../api.config';
 
+/** REST client for tenant member and role management (tenant ADMIN only). */
 @Injectable({ providedIn: 'root' })
 export class MemberService {
   private readonly http = inject(HttpClient);
   private readonly config = inject(API_CONFIG);
 
-  private get baseUrl(): string {
+  private get apiUrl(): string {
     return `${this.config.backendUrl}/api/v1`;
   }
 
-  /** Lists all role bindings in the current tenant. */
+  /** Lists every role binding in the caller's tenant. */
   list(): Observable<Member[]> {
-    return this.http.get<Member[]>(`${this.baseUrl}/members`);
+    return this.http.get<Member[]>(`${this.apiUrl}/members`);
   }
 
-  /** Searches users within the tenant for invitation / role binding. */
-  searchUsers(query?: string): Observable<UserSummary[]> {
-    let params = new HttpParams();
-    if (query) {
-      params = params.set('q', query);
-    }
-    return this.http.get<UserSummary[]>(`${this.baseUrl}/users`, { params });
-  }
-
-  /** Assigns or updates a role binding for a user. */
+  /** Grants or changes a member's role on a scope (idempotent). */
   setRole(userId: string, req: SetRoleRequest): Observable<Member> {
-    return this.http.put<Member>(`${this.baseUrl}/members/${userId}/roles`, req);
+    return this.http.put<Member>(`${this.apiUrl}/members/${userId}/roles`, req);
   }
 
-  /** Removes a role binding for a user. */
-  removeRole(userId: string, scopeType: 'TENANT' | 'PROJECT', scopeId: string): Observable<void> {
-    const params = new HttpParams()
-      .set('scopeType', scopeType)
-      .set('scopeId', scopeId);
-    return this.http.delete<void>(`${this.baseUrl}/members/${userId}/roles`, { params });
+  /** Removes a member's role binding on a scope. */
+  removeRole(userId: string, scopeType: MemberScopeType, scopeId: string): Observable<void> {
+    const params = new HttpParams().set('scopeType', scopeType).set('scopeId', scopeId);
+    return this.http.delete<void>(`${this.apiUrl}/members/${userId}/roles`, { params });
+  }
+
+  /** Searches tenant users by name or email. */
+  searchUsers(q: string): Observable<UserSummary[]> {
+    const params = new HttpParams().set('q', q);
+    return this.http.get<UserSummary[]>(`${this.apiUrl}/users`, { params });
   }
 }

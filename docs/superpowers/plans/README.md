@@ -13,3 +13,8 @@
 | 2026-07-27 | UX Redesign Plan (Enforcement Removal & RBAC) | done | [`2026-07-27-tpr-ux-redesign.md`](2026-07-27-tpr-ux-redesign.md) |
 | 2026-10-24 | Verbesserungsplan (Ist-Analyse, Runden 1–7) | done | [`2026-10-24-tpr-improvement-plan.md`](2026-10-24-tpr-improvement-plan.md) |
 | 2026-10-27 | Nächste Schritte (Bestandsaufnahme + Roadmap) | active | [`2026-10-27-tpr-next-steps-roadmap.md`](2026-10-27-tpr-next-steps-roadmap.md) |
+| 2026-10-27 | Audit Log | done | [`2026-10-27-tpr-audit-log.md`](2026-10-27-tpr-audit-log.md) |
+| 2026-10-27 | Bundle API | done | [`2026-10-27-tpr-bundle-api.md`](2026-10-27-tpr-bundle-api.md) |
+| 2026-10-27 | Item Workflow 2.1 Draft Edit/Delete | done | [`2026-10-27-tpr-item-workflow-2-1-draft-edit-delete.md`](2026-10-27-tpr-item-workflow-2-1-draft-edit-delete.md) |
+| 2026-10-27 | Item Workflow 2.2 Rollback | done | [`2026-10-27-tpr-item-workflow-2-2-rollback.md`](2026-10-27-tpr-item-workflow-2-2-rollback.md) |
+| 2026-10-27 | Publish Preview | done | [`2026-10-27-tpr-publish-preview.md`](2026-10-27-tpr-publish-preview.md) |

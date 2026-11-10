@@ -1,5 +1,6 @@
 package de.papplic.ccr.catalog;
 
+import de.papplic.ccr.audit.AuditEventService;
 import de.papplic.ccr.iam.ScopeType;
 import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.resolution.ResolutionCache;
@@ -32,12 +33,14 @@ class ItemServiceTest {
     private TenantContext tenantContext;
     @Mock
     private ResolutionCache cache;
+    @Mock
+    private AuditEventService auditEventService;
 
     private ItemService service;
 
     @BeforeEach
     void setUp() {
-        service = new ItemService(itemRepo, subscriptionRepo, tenantContext, cache);
+        service = new ItemService(itemRepo, subscriptionRepo, tenantContext, cache, auditEventService);
     }
 
     @Test
