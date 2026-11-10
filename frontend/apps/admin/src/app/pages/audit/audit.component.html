@@ -1,0 +1,35 @@
+<header class="audit-head">
+  <div><h1>Audit Log</h1><p>Recent changes made in this tenant. Results are limited to the newest 500 events.</p></div>
+</header>
+
+<form class="audit-filters" (ngSubmit)="search()">
+  <label>From <input type="date" name="fromDate" [(ngModel)]="fromDate" /></label>
+  <label>To <input type="date" name="toDate" [(ngModel)]="toDate" /></label>
+  <label>Actor ID <input name="actorId" [(ngModel)]="actorId" placeholder="User UUID" /></label>
+  <button type="submit" class="tpr-btn tpr-btn--primary" [disabled]="loading()">Filter</button>
+</form>
+
+@if (error()) { <p class="audit-error" role="alert">{{ error() }}</p> }
+@if (loading()) { <p aria-busy="true">Loading audit events…</p> }
+@else if (events().length === 0) { <p class="audit-empty">No audit events match these filters.</p> }
+@else {
+  <div class="audit-table-wrap">
+    <table>
+      <thead><tr><th>When</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
+      <tbody>
+        @for (event of events(); track event.id) {
+          <tr>
+            <td>{{ event.occurredAt | date:'medium' }}</td>
+            <td><code>{{ event.actorId }}</code></td>
+            <td><span class="audit-action">{{ event.action }}</span></td>
+            <td>
+              @if (event.targetType === 'ITEM') { <a [routerLink]="['/admin/items', event.targetId]">{{ event.targetType }} · {{ event.targetId }}</a> }
+              @else { {{ event.targetType }} · <code>{{ event.targetId }}</code> }
+            </td>
+            <td><details><summary>View</summary><pre>{{ details(event) }}</pre></details></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

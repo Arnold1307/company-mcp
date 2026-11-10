@@ -1,10 +1,8 @@
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
-import { of, switchMap } from 'rxjs';
-import { ItemService, VersionService } from '@tpr/shared/api';
-import { AuthService } from '@tpr/shared/auth';
-import { CreateItemPayload, ItemBundle } from '@tpr/shared/types';
+import { ItemService } from '@tpr/shared/api';
+import { ItemBundle } from '@tpr/shared/types';
 import { SkillBrowserComponent } from '../../components/skill-browser/skill-browser.component';
 
 /**
@@ -142,8 +140,6 @@ import { SkillBrowserComponent } from '../../components/skill-browser/skill-brow
 })
 export class ItemsComponent {
   private readonly itemService = inject(ItemService);
-  private readonly versionService = inject(VersionService);
-  private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
   readonly importing = signal(false);
@@ -179,104 +175,19 @@ export class ItemsComponent {
   }
 
   processImport(bundle: ItemBundle): void {
-    if (
-      !bundle?.item?.name ||
-      !bundle?.item?.displayName ||
-      !bundle?.item?.type ||
-      !bundle?.item?.scopeType
-    ) {
-      this.importError.set(
-        'Bundle is missing required item fields (name, displayName, type, scopeType).'
-      );
-      this.importing.set(false);
-      return;
-    }
-
-    const user = this.authService.currentUser();
-    let scopeId = bundle.item.scopeId;
-    if (!scopeId) {
-      if (bundle.item.scopeType === 'TENANT') {
-        scopeId = user?.tenantId;
-      } else if (bundle.item.scopeType === 'USER') {
-        scopeId = user?.userId;
-      }
-    }
-
-    if (!scopeId) {
-      this.importError.set('Cannot determine scopeId for this bundle.');
-      this.importing.set(false);
-      return;
-    }
-
-    const createPayload: CreateItemPayload = {
-      name: bundle.item.name,
-      displayName: bundle.item.displayName,
-      description: bundle.item.description || '',
-      type: bundle.item.type,
-      scopeType: bundle.item.scopeType,
-      scopeId,
-    };
-
-    this.itemService.create(createPayload).subscribe({
-      next: (createdItem) => {
-        const versions = bundle.versions ?? [];
-        if (versions.length === 0) {
-          this.importing.set(false);
-          this.importSuccess.set(
-            `Successfully imported "${createdItem.displayName || createdItem.name}"!`
-          );
-          this.router.navigate(['/admin/items', createdItem.id]);
+    this.itemService.importBundle(bundle).subscribe({
+      next: (result) => {
+        this.importing.set(false);
+        if (!result.imported || !result.itemId) {
+          this.importError.set(result.conflicts.join('; ') || 'The bundle could not be imported.');
           return;
         }
-
-        this.importVersions(createdItem.id, versions);
+        this.importSuccess.set('Bundle imported successfully.');
+        this.router.navigate(['/admin/items', result.itemId]);
       },
       error: (err: { error?: { message?: string } }) => {
-        this.importError.set(err?.error?.message || 'Failed to create item from bundle.');
+        this.importError.set(err?.error?.message || 'Failed to import bundle.');
         this.importing.set(false);
-      },
-    });
-  }
-
-  private importVersions(
-    itemId: string,
-    versions: NonNullable<ItemBundle['versions']>
-  ): void {
-    let chain = of<unknown>(null);
-
-    for (const v of versions) {
-      chain = chain.pipe(
-        switchMap(() =>
-          this.versionService
-            .create(itemId, {
-              versionNumber: v.versionNumber,
-              contentType: v.contentType,
-              content: v.content,
-            })
-            .pipe(
-              switchMap((createdVer) => {
-                if (v.lifecycle === 'PUBLISHED') {
-                  return this.versionService.publish(itemId, createdVer.id);
-                }
-                return of(createdVer);
-              })
-            )
-        )
-      );
-    }
-
-    chain.subscribe({
-      next: () => {
-        this.importing.set(false);
-        this.importSuccess.set('Successfully imported MCP item with versions!');
-        this.router.navigate(['/admin/items', itemId]);
-      },
-      error: (err: { error?: { message?: string } }) => {
-        this.importError.set(
-          err?.error?.message || 'Item created, but some versions failed to import.'
-        );
-        this.importing.set(false);
-        this.router.navigate(['/admin/items', itemId]);
       },
     });
   }

@@ -1,16 +1,15 @@
 package de.papplic.ccr.portal;
 
-import de.papplic.ccr.config.RBACAuthorizer;
 import de.papplic.ccr.iam.*;
 import de.papplic.ccr.portal.dto.CreateProjectRequest;
 import de.papplic.ccr.portal.dto.ProjectResponse;
-import de.papplic.ccr.portal.dto.UpdateProjectRequest;
+import de.papplic.ccr.portal.dto.RenameProjectRequest;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
@@ -29,11 +28,10 @@ public class TenantController {
 
     private final TenantRepository tenantRepo;
     private final ProjectRepository projectRepo;
-    private final ProjectService projectService;
-    private final RBACAuthorizer rbacAuthorizer;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
+    private final ProjectService projectService;
 
     @Operation(summary = "Get tenant by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}")
@@ -52,7 +50,7 @@ public class TenantController {
     @Operation(summary = "List projects for a tenant", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{slug}/projects")
     public Mono<List<ProjectResponse>> listProjects(@PathVariable String slug,
-                                                     @AuthenticationPrincipal TprPrincipal principal) {
+                                                         @AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(slug, principal);
@@ -65,8 +63,8 @@ public class TenantController {
     @Operation(summary = "Get project by slug", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{tenantSlug}/projects/{projectSlug}")
     public Mono<ProjectResponse> getProject(@PathVariable String tenantSlug,
-                                            @PathVariable String projectSlug,
-                                            @AuthenticationPrincipal TprPrincipal principal) {
+                                                 @PathVariable String projectSlug,
+                                                 @AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(tenantSlug, principal);
@@ -75,7 +73,7 @@ public class TenantController {
         })).subscribeOn(virtualScheduler);
     }
 
-    @Operation(summary = "Create project for a tenant", responses = @ApiResponse(responseCode = "201"))
+    @Operation(summary = "Create a project (ADMIN)", responses = @ApiResponse(responseCode = "201"))
     @PostMapping("/{slug}/projects")
     @ResponseStatus(HttpStatus.CREATED)
     public Mono<ProjectResponse> createProject(@PathVariable String slug,
@@ -84,39 +82,40 @@ public class TenantController {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
             requireCallerTenant(slug, principal);
-            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
-            var project = projectService.create(principal.tenantId(), request.slug(), request.name());
-            return ProjectResponse.from(project);
+            projectService.requireTenantAdmin(principal);
+            return ProjectResponse.from(projectService.create(principal.tenantId(), request.slug(), request.name()));
         })).subscribeOn(virtualScheduler);
     }
 
-    @Operation(summary = "Rename project", responses = @ApiResponse(responseCode = "200"))
-    @PutMapping("/{tenantSlug}/projects/{projectSlug}")
-    public Mono<ProjectResponse> renameProject(@PathVariable String tenantSlug,
+    @Operation(summary = "Rename a project (ADMIN)", responses = @ApiResponse(responseCode = "200"))
+    @PutMapping("/{slug}/projects/{projectSlug}")
+    public Mono<ProjectResponse> renameProject(@PathVariable String slug,
                                                @PathVariable String projectSlug,
-                                               @Valid @RequestBody UpdateProjectRequest request,
+                                               @Valid @RequestBody RenameProjectRequest request,
                                                @AuthenticationPrincipal TprPrincipal principal) {
         return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
             tenantContext.activate(principal.tenantId());
-            requireCallerTenant(tenantSlug, principal);
-            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
-            var project = projectService.rename(principal.tenantId(), projectSlug, request.name());
-            return ProjectResponse.from(project);
+            requireCallerTenant(slug, principal);
+            projectService.requireTenantAdmin(principal);
+            return ProjectResponse.from(projectService.rename(principal.tenantId(), projectSlug, request.name()));
         })).subscribeOn(virtualScheduler);
     }
 
-    @Operation(summary = "Delete project", responses = @ApiResponse(responseCode = "204"))
-    @DeleteMapping("/{tenantSlug}/projects/{projectSlug}")
+    @Operation(summary = "Delete a project (ADMIN)", responses = @ApiResponse(responseCode = "204"))
+    @DeleteMapping("/{slug}/projects/{projectSlug}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Mono<Void> deleteProject(@PathVariable String tenantSlug,
+    public Mono<Void> deleteProject(@PathVariable String slug,
                                     @PathVariable String projectSlug,
                                     @AuthenticationPrincipal TprPrincipal principal) {
-        return Mono.fromRunnable(() -> transactionTemplate.executeWithoutResult(status -> {
-            tenantContext.activate(principal.tenantId());
-            requireCallerTenant(tenantSlug, principal);
-            rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
-            projectService.delete(principal.tenantId(), projectSlug);
-        })).subscribeOn(virtualScheduler).then();
+        return Mono.<Void>fromCallable(() -> {
+            transactionTemplate.executeWithoutResult(status -> {
+                tenantContext.activate(principal.tenantId());
+                requireCallerTenant(slug, principal);
+                projectService.requireTenantAdmin(principal);
+                projectService.delete(principal.tenantId(), projectSlug);
+            });
+            return null;
+        }).subscribeOn(virtualScheduler);
     }
 
     /**

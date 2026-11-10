@@ -2,18 +2,29 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, ParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { BehaviorSubject } from 'rxjs';
+import { signal } from '@angular/core';
+import { AuthService } from '@tpr/shared/auth';
+import { UserProfile } from '@tpr/shared/types';
 import { SidebarComponent } from './sidebar.component';
 
 describe('SidebarComponent', () => {
   let fixture: ComponentFixture<SidebarComponent>;
   let component: SidebarComponent;
   let queryParamMap: BehaviorSubject<ParamMap>;
+  let currentUser: ReturnType<typeof signal<UserProfile | null>>;
 
   beforeEach(async () => {
     queryParamMap = new BehaviorSubject<ParamMap>(convertToParamMap({}));
+    currentUser = signal<UserProfile | null>({
+      userId: 'user-1', tenantId: 'tenant-1', username: 'alice', authType: 'oauth2',
+      role: 'ADMIN', projects: [],
+    });
     await TestBed.configureTestingModule({
       imports: [SidebarComponent, RouterTestingModule],
-      providers: [{ provide: ActivatedRoute, useValue: { queryParamMap } }],
+      providers: [
+        { provide: ActivatedRoute, useValue: { queryParamMap } },
+        { provide: AuthService, useValue: { currentUser } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(SidebarComponent);
@@ -32,26 +43,42 @@ describe('SidebarComponent', () => {
       'Tokens',
       'Projects',
       'Governance',
+      'Members',
+      'Audit Log',
     ]);
   });
 
+  it('shows Members only when the current user has the tenant ADMIN role', () => {
+    expect(component.navItems().some((i) => i.label === 'Members')).toBe(true);
+    expect(component.adminNavItems().some((i) => i.label === 'Audit Log')).toBe(true);
+
+    currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', role: 'EDITOR', projects: [] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Members');
+    expect(fixture.nativeElement.textContent).not.toContain('Audit Log');
+
+    currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', projects: [] });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Members');
+    expect(fixture.nativeElement.textContent).not.toContain('Audit Log');
+  });
+
   it('does not show a Settings entry', () => {
-    const settingsEntry = component.navItems.find((i) => i.path.includes('settings'));
-    expect(settingsEntry).toBeUndefined();
+    expect(component.navItems().some((i) => i.path.endsWith('settings'))).toBe(false);
   });
 
   it('points the MCP nav item at /admin/items', () => {
-    const entry = component.navItems.find((i) => i.label === 'MCP');
+    const entry = component.navItems().find((i) => i.label === 'MCP');
     expect(entry?.path).toBe('/admin/items');
   });
 
   it('points the Subscriptions nav item at /admin/subscriptions', () => {
-    const entry = component.navItems.find((i) => i.label === 'Subscriptions');
+    const entry = component.navItems().find((i) => i.label === 'Subscriptions');
     expect(entry?.path).toBe('/admin/subscriptions');
   });
 
   it('points the Tokens nav item at /admin/tokens', () => {
-    const entry = component.navItems.find((i) => i.label === 'Tokens');
+    const entry = component.navItems().find((i) => i.label === 'Tokens');
     expect(entry?.path).toBe('/admin/tokens');
   });
 

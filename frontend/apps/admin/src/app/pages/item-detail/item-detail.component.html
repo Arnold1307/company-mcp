@@ -50,6 +50,15 @@
         </div>
       </header>
 
+      @if (canViewAudit()) {
+        <nav class="detail-tabs" aria-label="Item detail sections" role="tablist">
+          <button type="button" role="tab" [attr.aria-selected]="selectedTab() === 'details'" (click)="showDetails()">Details</button>
+          <button type="button" role="tab" data-testid="item-history-tab" [attr.aria-selected]="selectedTab() === 'history'" (click)="showAuditHistory()">History</button>
+        </nav>
+      }
+
+      @if (!canViewAudit() || selectedTab() === 'details') {
+
       <!-- Inline delete confirmation -->
       @if (canEdit() && confirmingDelete()) {
         <div class="confirm" role="alertdialog" aria-label="Confirm delete">
@@ -343,7 +352,7 @@
                         <button
                           type="button"
                           class="tpr-btn tpr-btn--primary tpr-btn--sm"
-                          (click)="transitionVersion(v.id, 'publish')"
+                          (click)="openPublishPreview(v.id)"
                           [disabled]="versionActionLoading()"
                           data-testid="publish-version-btn"
                         >
@@ -418,6 +427,122 @@
           }
         }
       </section>
+      } @else {
+        <section class="audit-history" role="tabpanel" aria-label="Item audit history" data-testid="item-audit-history">
+          <h2>History</h2>
+          @if (auditError()) { <p role="alert">{{ auditError() }}</p> }
+          @if (auditLoading()) { <p aria-busy="true">Loading history…</p> }
+          @else if (!auditError() && auditEvents().length === 0) { <p>No recorded changes for this item.</p> }
+          @else {
+            <ol>
+              @for (event of auditEvents(); track event.id) {
+                <li>
+                  <time>{{ event.occurredAt | date:'medium' }}</time>
+                  <strong>{{ event.action }}</strong>
+                  <span>by <code>{{ event.actorId }}</code></span>
+                  <details><summary>Details</summary><pre>{{ event.details | json }}</pre></details>
+                </li>
+              }
+            </ol>
+          }
+        </section>
+      }
     </article>
   }
+}
+
+
+<!-- Publish Preview Modal -->
+@if (showPublishPreviewModal()) {
+  <div class="publish-preview-backdrop" role="dialog" aria-modal="true" aria-labelledby="publish-preview-title">
+    <div class="publish-preview-modal" data-testid="publish-preview-dialog">
+      <header class="publish-preview-modal__header">
+        <h3 id="publish-preview-title">Publish-Vorschau: Auswirkung auf den MCP-Katalog</h3>
+        <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="closePublishPreview()" aria-label="Schließen">✕</button>
+      </header>
+
+      <div class="publish-preview-modal__body">
+        @if (publishPreviewLoading()) {
+          <div class="publish-preview__loading" data-testid="publish-preview-loading">
+            Berechne Ist/Soll-Katalogauflösung...
+          </div>
+        } @else if (publishPreviewError()) {
+          <div class="tpr-alert tpr-alert--danger">
+            {{ publishPreviewError() }}
+          </div>
+        } @else if (publishImpact(); as impact) {
+          <div class="impact-card" [attr.data-impact]="impact.action">
+            <div class="impact-card__badge">
+              @if (impact.action === 'NEW') {
+                <span class="badge badge--success">NEU</span>
+              } @else if (impact.action === 'UPDATE') {
+                <span class="badge badge--primary">UPDATE</span>
+              } @else {
+                <span class="badge badge--warning">ÜBERSCHATTET</span>
+              }
+            </div>
+            <div class="impact-card__description">
+              @if (impact.action === 'NEW') {
+                <p>Das Element <strong>{{ impact.itemName }}</strong> wird neu im aktiven Katalog veröffentlicht (Version <code>{{ impact.newVersion }}</code>).</p>
+              } @else if (impact.action === 'UPDATE') {
+                <p>Das Element <strong>{{ impact.itemName }}</strong> wird von Version <code>{{ impact.previousVersion }}</code> auf <code>{{ impact.newVersion }}</code> aktualisiert.</p>
+              } @else {
+                <p>Das Element <strong>{{ impact.itemName }}</strong> wird auf Version <code>{{ impact.newVersion }}</code> veröffentlicht, ist aber im aktuellen Resolver-Kontext durch eine höhere Scope-Ebene überschattet.</p>
+              }
+            </div>
+          </div>
+
+          <div class="catalog-diff-summary">
+            <div class="catalog-diff-summary__stat">
+              <span class="label">Aktiver Katalog (Ist):</span>
+              <span class="value" data-testid="preview-current-count">{{ impact.currentCount }} Elemente</span>
+            </div>
+            <div class="catalog-diff-summary__arrow">➔</div>
+            <div class="catalog-diff-summary__stat">
+              <span class="label">Nach Publish (Soll):</span>
+              <span class="value" data-testid="preview-simulated-count">{{ impact.simulatedCount }} Elemente</span>
+            </div>
+          </div>
+
+          @if (simulatedEffectiveCatalog().length > 0) {
+            <h4 class="preview-subtitle">Vorschau des resultierenden Katalogs:</h4>
+            <ul class="preview-item-list">
+              @for (entry of simulatedEffectiveCatalog(); track entry.itemId) {
+                <li [class.preview-item-list__item--highlighted]="entry.itemId === item()?.id || entry.name === item()?.name">
+                  <div class="preview-item__name">
+                    <strong>{{ entry.displayName || entry.name }}</strong>
+                    <span class="preview-item__type">{{ entry.type }}</span>
+                  </div>
+                  <div class="preview-item__meta">
+                    <span class="badge badge--sm">{{ entry.scopeType }}</span>
+                    <code>v{{ entry.versionNumber }}</code>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
+
+      <footer class="publish-preview-modal__footer">
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--ghost"
+          (click)="closePublishPreview()"
+          data-testid="cancel-publish-preview-btn"
+        >
+          Abbrechen
+        </button>
+        <button
+          type="button"
+          class="tpr-btn tpr-btn--primary"
+          (click)="confirmPublish()"
+          [disabled]="publishPreviewLoading() || !!publishPreviewError()"
+          data-testid="confirm-publish-btn"
+        >
+          Jetzt Veröffentlichen
+        </button>
+      </footer>
+    </div>
+  </div>
 }

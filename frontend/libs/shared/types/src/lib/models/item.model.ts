@@ -62,6 +62,13 @@ export interface ItemBundle {
   }>;
 }
 
+export interface BundleImportResult {
+  imported: boolean;
+  dryRun: boolean;
+  itemId: string | null;
+  conflicts: string[];
+}
+
 /**
  * Request body for `POST /api/v1/items`. Mirrors backend
  * {@code de.papplic.ccr.portal.dto.CreateItemRequest}: every field except

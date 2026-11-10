@@ -31,10 +31,11 @@ public class ResolveController {
     private final TransactionTemplate transactionTemplate;
     private final Scheduler virtualScheduler;
 
-    @Operation(summary = "Resolve effective item set for the authenticated user", responses = @ApiResponse(responseCode = "200"))
+    @Operation(summary = "Resolve effective item set for the authenticated user, optionally simulating a draft version publish", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
     public Mono<List<Map<String, Object>>> resolve(
             @RequestParam(required = false) String projectSlug,
+            @RequestParam(required = false) UUID simulateVersionId,
             @AuthenticationPrincipal TprPrincipal p) {
         return Mono.fromCallable(() -> {
             UUID projectId = null;
@@ -45,7 +46,7 @@ public class ResolveController {
                             .orElseThrow().getId();
                 });
             }
-            List<ResolvedItem> resolved = resolver.resolve(p.tenantId(), p.userId(), projectId);
+            List<ResolvedItem> resolved = resolver.resolve(p.tenantId(), p.userId(), projectId, simulateVersionId);
             return resolved.stream()
                     .map(r -> Map.<String, Object>of(
                             "itemId", r.itemId().toString(),
@@ -55,7 +56,8 @@ public class ResolveController {
                             "type", r.type().name(),
                             "scopeType", r.scopeType().name(),
                             "versionNumber", r.versionNumber(),
-                            "contentType", r.contentType()))
+                            "contentType", r.contentType(),
+                            "versionId", r.versionId().toString()))
                     .toList();
         }).subscribeOn(virtualScheduler);
     }

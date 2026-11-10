@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, Output, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ITEM_TYPES, ItemType, SCOPE_TYPES, ScopeType } from '@tpr/shared/types';
+import { AuthService } from '@tpr/shared/auth';
 
 interface NavItem {
   label: string;
@@ -43,12 +44,13 @@ const SCOPE_LABELS: Record<ScopeType, string> = {
 })
 export class SidebarComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly authService = inject(AuthService);
 
   @Output() readonly navigate = new EventEmitter<void>();
 
   readonly browsePath = '/admin/items';
 
-  readonly navItems: readonly NavItem[] = [
+  private readonly baseNavItems: readonly NavItem[] = [
     { label: 'Dashboard', path: '/admin/dashboard', icon: '▤', exact: false },
     { label: 'MCP', path: '/admin/items', icon: '◆' },
     { label: 'Subscriptions', path: '/admin/subscriptions', icon: '★' },
@@ -56,6 +58,14 @@ export class SidebarComponent {
     { label: 'Projects', path: '/admin/projects', icon: '▦' },
     { label: 'Governance', path: '/admin/governance', icon: '⚖' },
   ];
+
+  readonly navItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
+    ? [...this.baseNavItems, { label: 'Members', path: '/admin/members', icon: '♙' }]
+    : this.baseNavItems);
+
+  readonly adminNavItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
+    ? [{ label: 'Audit Log', path: '/admin/audit', icon: 'A' }]
+    : []);
 
   readonly typeFilters: readonly { type: ItemType; label: string }[] =
     ITEM_TYPES.map((type) => ({ type, label: TYPE_LABELS[type] }));
