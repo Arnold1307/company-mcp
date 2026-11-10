@@ -4,12 +4,14 @@ import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
-import { ItemService, SubscriptionService, VersionService } from '@tpr/shared/api';
+import { AuditService, ItemService, ProjectService, SubscriptionService, VersionService } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import {
   Subscription,
   TprItem,
   TprItemVersion,
+  AuditEvent,
+  ResolvedMcpItem,
   UserProfile,
 } from '@tpr/shared/types';
 import { ItemDetailComponent } from './item-detail.component';
@@ -50,6 +52,8 @@ interface Options {
   item?: Partial<TprItem>;
   versionService?: Partial<Record<keyof VersionService, jest.Mock>>;
   subscriptionService?: Partial<Record<keyof SubscriptionService, jest.Mock>>;
+  auditService?: Partial<Record<keyof AuditService, jest.Mock>>;
+  projectService?: Partial<Record<keyof ProjectService, jest.Mock>>;
   /** The authenticated user, or null for unauthenticated. */
   currentUser?: UserProfile | null;
 }
@@ -70,9 +74,23 @@ function setup(service: Mocks, options: Options = {}) {
     remove: jest.fn().mockReturnValue(of(void 0)),
     ...options.subscriptionService,
   };
+  const auditService = {
+    list: jest.fn().mockReturnValue(of([])),
+    ...options.auditService,
+  };
+  const projectService = {
+    resolveEffectiveSet: jest.fn().mockReturnValue(of([])),
+    ...options.projectService,
+  };
   const resolved: TprItem = { ...item, ...options.item };
   const itemService: Mocks = {
     get: jest.fn().mockReturnValue(of(resolved)),
+    exportBundle: jest.fn().mockReturnValue(of({
+      formatVersion: '1.0', exportedAt: '2026-10-27T00:00:00Z',
+      item: { name: resolved.name, displayName: resolved.displayName, type: resolved.type,
+        scopeType: resolved.scopeType },
+      versions: [],
+    })),
     ...service,
   };
   const currentUserSignal = signal<UserProfile | null>(
@@ -85,6 +103,8 @@ function setup(service: Mocks, options: Options = {}) {
       { provide: ItemService, useValue: itemService },
       { provide: VersionService, useValue: versionService },
       { provide: SubscriptionService, useValue: subscriptionService },
+      { provide: AuditService, useValue: auditService },
+      { provide: ProjectService, useValue: projectService },
       { provide: AuthService, useValue: { currentUser: currentUserSignal } },
       {
         provide: ActivatedRoute,
@@ -102,6 +122,8 @@ function setup(service: Mocks, options: Options = {}) {
     router: { navigate },
     versionService,
     subscriptionService,
+    auditService,
+    projectService,
     currentUserSignal,
   };
 }
@@ -128,6 +150,24 @@ function loggedInAs(userId: string): UserProfile {
 }
 
 describe('ItemDetailComponent', () => {
+  it('shows item audit history in the admin-only History tab', () => {
+    const event: AuditEvent = {
+      id: 'e1', actorId: USER_ID, action: 'ITEM_UPDATED', targetType: 'ITEM', targetId: item.id,
+      details: { displayName: 'Updated name' }, occurredAt: '2026-10-27T10:00:00Z',
+    };
+    const result = setup({}, {
+      currentUser: { ...loggedInAs(USER_ID), role: 'ADMIN' },
+      auditService: { list: jest.fn().mockReturnValue(of([event])) },
+    });
+
+    (result.fixture.nativeElement.querySelector('[data-testid="item-history-tab"]') as HTMLButtonElement).click();
+    result.fixture.detectChanges();
+
+    expect(result.auditService.list).toHaveBeenCalledWith({ targetId: item.id });
+    expect(result.fixture.nativeElement.textContent).toContain('ITEM_UPDATED');
+    expect(result.fixture.nativeElement.querySelector('[data-testid="item-audit-history"]')).not.toBeNull();
+  });
+
   it('loads the item for the route id', () => {
     const get = jest.fn().mockReturnValue(of(item));
     const { component } = setup({ get });
@@ -419,8 +459,138 @@ describe('ItemDetailComponent', () => {
     expect(versionService.list).toHaveBeenCalledTimes(2);
   });
 
+  it('opens publish preview modal and displays simulated impact before publishing', () => {
+    const currentCatalog: ResolvedMcpItem[] = [
+      {
+        itemId: item.id,
+        name: item.name,
+        displayName: item.displayName,
+        description: item.description,
+        type: item.type,
+        scopeType: item.scopeType,
+        versionNumber: '1.0.0',
+        contentType: 'MARKDOWN',
+      },
+    ];
+    const simulatedCatalog: ResolvedMcpItem[] = [
+      {
+        ...currentCatalog[0],
+        versionNumber: '2.0.0',
+      },
+    ];
+
+    const resolveEffectiveSet = jest.fn().mockImplementation((projSlug, simVerId) => {
+      if (simVerId === draftVersion.id) {
+        return of(simulatedCatalog);
+      }
+      return of(currentCatalog);
+    });
+
+    const { fixture, component } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+        versionService: {
+          list: jest.fn().mockReturnValue(of([draftVersion, publishedVersion])),
+        },
+        projectService: { resolveEffectiveSet },
+      },
+    );
+
+    component.inspectVersion(draftVersion.id);
+    fixture.detectChanges();
+
+    const publishBtn = fixture.nativeElement.querySelector('[data-testid="publish-version-btn"]');
+    expect(publishBtn).toBeTruthy();
+    publishBtn.click();
+    fixture.detectChanges();
+
+    expect(component.showPublishPreviewModal()).toBe(true);
+    expect(resolveEffectiveSet).toHaveBeenCalledWith();
+    expect(resolveEffectiveSet).toHaveBeenCalledWith(null, draftVersion.id);
+
+    const modal = fixture.nativeElement.querySelector('[data-testid="publish-preview-dialog"]');
+    expect(modal).toBeTruthy();
+
+    expect(component.publishImpact()).toEqual({
+      action: 'UPDATE',
+      previousVersion: '1.0.0',
+      newVersion: '2.0.0',
+      itemName: 'Code Review',
+      scopeType: 'USER',
+      currentCount: 1,
+      simulatedCount: 1,
+    });
+
+    const currCountEl = fixture.nativeElement.querySelector('[data-testid="preview-current-count"]');
+    const simCountEl = fixture.nativeElement.querySelector('[data-testid="preview-simulated-count"]');
+    expect(currCountEl.textContent).toContain('1 Elemente');
+    expect(simCountEl.textContent).toContain('1 Elemente');
+  });
+
+  it('confirms publish from preview modal and invokes versionService.publish', () => {
+    const resolveEffectiveSet = jest.fn().mockReturnValue(of([]));
+    const { fixture, component, versionService } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+        versionService: {
+          list: jest.fn().mockReturnValue(of([draftVersion])),
+          publish: jest.fn().mockReturnValue(of({ ...draftVersion, lifecycle: 'PUBLISHED' })),
+        },
+        projectService: { resolveEffectiveSet },
+      },
+    );
+
+    component.openPublishPreview(draftVersion.id);
+    fixture.detectChanges();
+    expect(component.showPublishPreviewModal()).toBe(true);
+
+    const confirmBtn = fixture.nativeElement.querySelector('[data-testid="confirm-publish-btn"]');
+    expect(confirmBtn).toBeTruthy();
+    confirmBtn.click();
+    fixture.detectChanges();
+
+    expect(versionService.publish).toHaveBeenCalledWith(item.id, draftVersion.id);
+    expect(component.showPublishPreviewModal()).toBe(false);
+  });
+
+  it('cancels publish preview modal without publishing', () => {
+    const resolveEffectiveSet = jest.fn().mockReturnValue(of([]));
+    const { fixture, component, versionService } = setup(
+      {},
+      {
+        item: { scopeType: 'USER', scopeId: USER_ID },
+        currentUser: loggedInAs(USER_ID),
+        versionService: {
+          list: jest.fn().mockReturnValue(of([draftVersion])),
+          publish: jest.fn(),
+        },
+        projectService: { resolveEffectiveSet },
+      },
+    );
+
+    component.openPublishPreview(draftVersion.id);
+    fixture.detectChanges();
+    expect(component.showPublishPreviewModal()).toBe(true);
+
+    const cancelBtn = fixture.nativeElement.querySelector('[data-testid="cancel-publish-preview-btn"]');
+    expect(cancelBtn).toBeTruthy();
+    cancelBtn.click();
+    fixture.detectChanges();
+
+    expect(versionService.publish).not.toHaveBeenCalled();
+    expect(component.showPublishPreviewModal()).toBe(false);
+  });
   it('triggers export bundle download', () => {
-    const { component } = setup({});
+    const exportBundle = jest.fn().mockReturnValue(of({
+      formatVersion: '1.0', exportedAt: '2026-10-27T00:00:00Z',
+      item: { name: item.name, displayName: item.displayName, type: item.type, scopeType: item.scopeType },
+      versions: [],
+    }));
+    const { component } = setup({ exportBundle });
     const origCreate = window.URL.createObjectURL;
     const origRevoke = window.URL.revokeObjectURL;
 
@@ -431,6 +601,7 @@ describe('ItemDetailComponent', () => {
 
     try {
       component.exportBundle();
+      expect(exportBundle).toHaveBeenCalledWith(item.id);
       expect(mockCreate).toHaveBeenCalled();
       expect(mockRevoke).toHaveBeenCalledWith('blob:test');
     } finally {

@@ -1,14 +1,15 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { ProjectService, toApiError } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
-import { Project, ResolvedMcpItem } from '@tpr/shared/types';
+import { createProjectSnippet, Project, ResolvedMcpItem } from '@tpr/shared/types';
 
 @Component({
   selector: 'app-projects',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, FormsModule],
   templateUrl: './projects.component.html',
   styleUrls: ['./projects.component.scss'],
 })
@@ -19,6 +20,11 @@ export class ProjectsComponent implements OnInit {
   readonly projects = signal<Project[]>([]);
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
+  readonly createFormOpen = signal(false);
+  readonly creating = signal(false);
+  readonly createError = signal<string | null>(null);
+  newProjectSlug = '';
+  newProjectName = '';
 
   // Selected project for MCP snippet
   readonly selectedProjectForSnippet = signal<Project | null>(null);
@@ -72,6 +78,31 @@ export class ProjectsComponent implements OnInit {
     return match?.role ?? null;
   }
 
+  isTenantAdmin(): boolean {
+    return this.authService.currentUser()?.role === 'ADMIN';
+  }
+
+  createProject(): void {
+    const slug = this.newProjectSlug.trim();
+    const name = this.newProjectName.trim();
+    if (!slug || !name || this.creating()) return;
+    this.creating.set(true);
+    this.createError.set(null);
+    this.projectService.create('adesso', { slug, name }).subscribe({
+      next: () => {
+        this.createFormOpen.set(false);
+        this.newProjectSlug = '';
+        this.newProjectName = '';
+        this.creating.set(false);
+        this.loadProjects();
+      },
+      error: (err) => {
+        this.createError.set(toApiError(err).message);
+        this.creating.set(false);
+      },
+    });
+  }
+
   openMcpSnippet(project: Project): void {
     this.selectedProjectForSnippet.set(project);
     this.snippetCopied.set(false);
@@ -106,19 +137,7 @@ export class ProjectsComponent implements OnInit {
   }
 
   getSnippet(project: Project): string {
-    const config = {
-      mcpServers: {
-        [`tpr-${project.slug}`]: {
-          command: 'npx',
-          args: ['-y', '@tpr/client', '--project', project.slug],
-          env: {
-            TPR_SERVER_URL: 'http://localhost:8080',
-            TPR_API_KEY: 'ccr_live_YOUR_TOKEN_HERE',
-          },
-        },
-      },
-    };
-    return JSON.stringify(config, null, 2);
+    return createProjectSnippet(project.slug);
   }
 
   copySnippet(project: Project): void {

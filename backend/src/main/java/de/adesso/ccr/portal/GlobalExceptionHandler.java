@@ -86,8 +86,9 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "CONFLICT", "message", e.getMessage()));
     }
 
-    @ExceptionHandler(DataIntegrityViolationException.class)
+@ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleDataIntegrityViolation(DataIntegrityViolationException e) {
+        log.warn("Data integrity violation: {}", e.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "CONFLICT", "message", "A resource with these attributes already exists or violates a data integrity constraint"));
     }

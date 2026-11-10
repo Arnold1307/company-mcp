@@ -41,26 +41,31 @@ class ResolutionCacheTest {
     @Test
     void invalidateUser_dropsOnlyThatUsersEntries() {
         ResolutionCache cache = new ResolutionCache();
-        UUID tenant = UUID.randomUUID();
-        UUID userA = UUID.randomUUID();
-        UUID userB = UUID.randomUUID();
+        UUID tenantA = UUID.randomUUID();
+        UUID tenantB = UUID.randomUUID();
+        UUID user = UUID.randomUUID();
+        UUID otherUser = UUID.randomUUID();
+        UUID project = UUID.randomUUID();
 
         ResolvedItem item = new ResolvedItem(
                 UUID.randomUUID(), "skill-a", "Skill A", "Desc A",
                 ItemType.TOOL, ScopeType.TENANT, "content-a", "SKILL_MARKDOWN", "1.0.0", UUID.randomUUID());
 
-        var keyA1 = new ResolutionCache.CacheKey(tenant, userA, null);
-        var keyA2 = new ResolutionCache.CacheKey(tenant, userA, UUID.randomUUID());
-        var keyB = new ResolutionCache.CacheKey(tenant, userB, null);
+        var userTenantOnly = new ResolutionCache.CacheKey(tenantA, user, null);
+        var userProject = new ResolutionCache.CacheKey(tenantA, user, project);
+        var otherUserSameTenant = new ResolutionCache.CacheKey(tenantA, otherUser, project);
+        var sameUserIdOtherTenant = new ResolutionCache.CacheKey(tenantB, user, project);
 
-        cache.put(keyA1, List.of(item));
-        cache.put(keyA2, List.of(item));
-        cache.put(keyB, List.of(item));
+        cache.put(userTenantOnly, List.of(item));
+        cache.put(userProject, List.of(item));
+        cache.put(otherUserSameTenant, List.of(item));
+        cache.put(sameUserIdOtherTenant, List.of(item));
 
-        cache.invalidateUser(tenant, userA);
+        cache.invalidateUser(tenantA, user);
 
-        assertThat(cache.get(keyA1)).isNull();
-        assertThat(cache.get(keyA2)).isNull();
-        assertThat(cache.get(keyB)).containsExactly(item);
+        assertThat(cache.get(userTenantOnly)).isNull();
+        assertThat(cache.get(userProject)).isNull();
+        assertThat(cache.get(otherUserSameTenant)).containsExactly(item);
+        assertThat(cache.get(sameUserIdOtherTenant)).containsExactly(item);
     }
 }

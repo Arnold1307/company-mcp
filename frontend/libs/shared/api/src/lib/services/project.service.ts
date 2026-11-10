@@ -27,29 +27,36 @@ export class ProjectService {
     return this.http.get<Project>(`${this.baseUrl(tenantSlug)}/${projectSlug}`);
   }
 
-  /** Creates a new project in the tenant. */
-  create(tenantSlug: string, project: { slug: string; name: string }): Observable<Project> {
-    return this.http.post<Project>(this.baseUrl(tenantSlug), project);
+  /** Creates a project in the tenant (tenant ADMIN only). */
+  create(tenantSlug: string, req: { slug: string; name: string }): Observable<Project> {
+    return this.http.post<Project>(this.baseUrl(tenantSlug), req);
   }
 
-  /** Renames an existing project. */
+  /** Renames a project (tenant ADMIN only). */
   rename(tenantSlug: string, projectSlug: string, name: string): Observable<Project> {
     return this.http.put<Project>(`${this.baseUrl(tenantSlug)}/${projectSlug}`, { name });
   }
 
-  /** Deletes an empty project. */
+  /** Deletes a project; the backend answers 409 if it still has items or usage history. */
   delete(tenantSlug: string, projectSlug: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl(tenantSlug)}/${projectSlug}`);
   }
 
   /**
    * Resolves the effective MCP item set (`USER > PROJECT > TENANT` precedence)
-   * for the current user in the given optional project context.
+   * for the current user in the given optional project context, optionally
+   * simulating how publishing a draft item version would affect the catalog.
    */
-  resolveEffectiveSet(projectSlug?: string | null): Observable<ResolvedMcpItem[]> {
+  resolveEffectiveSet(
+    projectSlug?: string | null,
+    simulateVersionId?: string | null,
+  ): Observable<ResolvedMcpItem[]> {
     let params = new HttpParams();
     if (projectSlug) {
       params = params.set('projectSlug', projectSlug);
+    }
+    if (simulateVersionId) {
+      params = params.set('simulateVersionId', simulateVersionId);
     }
     return this.http.get<ResolvedMcpItem[]>(`${this.config.backendUrl}/api/v1/resolve`, {
       params,

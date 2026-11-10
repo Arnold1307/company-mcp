@@ -1,18 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
-import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { ItemService, VersionService } from '@tpr/shared/api';
-import { AuthService } from '@tpr/shared/auth';
-import { ItemBundle, TprItem, UserProfile } from '@tpr/shared/types';
+import { ItemService } from '@tpr/shared/api';
+import { ItemBundle, TprItem } from '@tpr/shared/types';
 import { ItemsComponent } from './items.component';
 
 describe('ItemsComponent', () => {
-  let itemService: { list: jest.Mock; create: jest.Mock };
-  let versionService: { create: jest.Mock; publish: jest.Mock };
+  let itemService: { list: jest.Mock; create: jest.Mock; importBundle: jest.Mock };
   let router: Router;
-  let currentUser: ReturnType<typeof signal<UserProfile | null>>;
 
   const mockItem: TprItem = {
     id: 'item-123',
@@ -28,43 +24,13 @@ describe('ItemsComponent', () => {
     itemService = {
       list: jest.fn().mockReturnValue(of([])),
       create: jest.fn().mockReturnValue(of(mockItem)),
+      importBundle: jest.fn().mockReturnValue(of({ imported: true, dryRun: false, itemId: mockItem.id, conflicts: [] })),
     };
-    versionService = {
-      create: jest.fn().mockReturnValue(
-        of({
-          id: 'ver-1',
-          versionNumber: '1.0.0',
-          channel: 'STABLE',
-          lifecycle: 'DRAFT',
-          contentType: 'MARKDOWN',
-          content: '# Docs',
-        })
-      ),
-      publish: jest.fn().mockReturnValue(
-        of({
-          id: 'ver-1',
-          versionNumber: '1.0.0',
-          channel: 'STABLE',
-          lifecycle: 'PUBLISHED',
-          contentType: 'MARKDOWN',
-          content: '# Docs',
-        })
-      ),
-    };
-    currentUser = signal<UserProfile | null>({
-      userId: 'user-1',
-      tenantId: 'tenant-123',
-      username: 'alice',
-      authType: 'PAT',
-      projects: [],
-    });
 
     await TestBed.configureTestingModule({
       imports: [ItemsComponent, RouterTestingModule],
       providers: [
         { provide: ItemService, useValue: itemService },
-        { provide: VersionService, useValue: versionService },
-        { provide: AuthService, useValue: { currentUser } },
         { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
       ],
     }).compileComponents();
@@ -81,14 +47,14 @@ describe('ItemsComponent', () => {
     expect(el.querySelector('.page-head__import')).not.toBeNull();
   });
 
-  it('shows error if bundle is missing required fields', () => {
+  it('shows a server-reported conflict', () => {
     const fixture = TestBed.createComponent(ItemsComponent);
     const component = fixture.componentInstance;
     fixture.detectChanges();
-
+    itemService.importBundle.mockReturnValue(of({ imported: false, dryRun: false, itemId: null, conflicts: ['INVALID_BUNDLE'] }));
     component.processImport({} as unknown as ItemBundle);
-    expect(component.importError()).toContain('missing required item fields');
-    expect(itemService.create).not.toHaveBeenCalled();
+    expect(component.importError()).toContain('INVALID_BUNDLE');
+    expect(itemService.importBundle).toHaveBeenCalled();
   });
 
   it('imports valid bundle with versions and navigates to item detail', () => {
@@ -120,22 +86,7 @@ describe('ItemsComponent', () => {
 
     component.processImport(bundle);
 
-    expect(itemService.create).toHaveBeenCalledWith({
-      name: 'imported-tool',
-      displayName: 'Imported Tool',
-      description: 'Imported description',
-      type: 'TOOL',
-      scopeType: 'TENANT',
-      scopeId: 'tenant-123',
-    });
-
-    expect(versionService.create).toHaveBeenCalledWith('item-123', {
-      versionNumber: '1.0.0',
-      contentType: 'MARKDOWN',
-      content: '# Documentation',
-    });
-
-    expect(versionService.publish).toHaveBeenCalledWith('item-123', 'ver-1');
+    expect(itemService.importBundle).toHaveBeenCalledWith(bundle);
     expect(navigateSpy).toHaveBeenCalledWith(['/admin/items', 'item-123']);
   });
 });

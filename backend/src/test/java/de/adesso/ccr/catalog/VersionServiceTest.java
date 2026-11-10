@@ -1,5 +1,6 @@
 package de.adesso.ccr.catalog;
 
+import de.adesso.ccr.audit.AuditEventService;
 import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.iam.exception.ForbiddenException;
 import de.adesso.ccr.resolution.ResolutionCache;
@@ -23,9 +24,10 @@ class VersionServiceTest {
     private final TprItemVersionRepository versionRepo = mock(TprItemVersionRepository.class);
     private final TenantContext tenantContext = mock(TenantContext.class);
     private final ResolutionCache cache = mock(ResolutionCache.class);
+    private final AuditEventService auditEventService = mock(AuditEventService.class);
 
     private final VersionService service =
-            new VersionService(versionRepo, tenantContext, cache);
+            new VersionService(versionRepo, tenantContext, cache, auditEventService);
 
     @Test
     void findByIdReturnsVersionWhenTenantMatches() {

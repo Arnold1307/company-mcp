@@ -4,7 +4,7 @@ import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { of } from 'rxjs';
-import { ItemService, API_CONFIG } from '@tpr/shared/api';
+import { ItemService, API_CONFIG, ProjectService, TokenService } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import { DashboardComponent } from './dashboard.component';
 
@@ -33,6 +33,8 @@ describe('DashboardComponent', () => {
           provide: ItemService,
           useValue: { list: jest.fn().mockReturnValue(of([])) },
         },
+        { provide: TokenService, useValue: { list: jest.fn().mockReturnValue(of([])) } },
+        { provide: ProjectService, useValue: { list: jest.fn().mockReturnValue(of([])) } },
         {
           provide: AuthService,
           useValue: { currentUser: signal(mockUser) },

@@ -1,5 +1,6 @@
 package de.adesso.ccr.catalog;
 
+import de.adesso.ccr.audit.AuditEventService;
 import de.adesso.ccr.iam.ScopeType;
 import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.resolution.ResolutionCache;
@@ -32,12 +33,14 @@ class ItemServiceTest {
     private TenantContext tenantContext;
     @Mock
     private ResolutionCache cache;
+    @Mock
+    private AuditEventService auditEventService;
 
     private ItemService service;
 
     @BeforeEach
     void setUp() {
-        service = new ItemService(itemRepo, subscriptionRepo, tenantContext, cache);
+        service = new ItemService(itemRepo, subscriptionRepo, tenantContext, cache, auditEventService);
     }
 
     @Test

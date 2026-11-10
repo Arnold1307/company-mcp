@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { of } from 'rxjs';
+import { signal } from '@angular/core';
 import { AuthService } from '@tpr/shared/auth';
 import { DashboardLayoutComponent } from './dashboard-layout.component';
 import { ThemeService } from '../../services/theme.service';
@@ -14,7 +15,7 @@ describe('DashboardLayoutComponent', () => {
     await TestBed.configureTestingModule({
       imports: [DashboardLayoutComponent, RouterTestingModule],
       providers: [
-        { provide: AuthService, useValue: { logout: jest.fn().mockReturnValue(of(void 0)) } },
+        { provide: AuthService, useValue: { logout: jest.fn().mockReturnValue(of(void 0)), currentUser: signal(null) } },
         { provide: ThemeService, useValue: { isDark: () => false, toggle: jest.fn() } },
         { provide: ActivatedRoute, useValue: { queryParamMap: of(convertToParamMap({})) } },
       ],

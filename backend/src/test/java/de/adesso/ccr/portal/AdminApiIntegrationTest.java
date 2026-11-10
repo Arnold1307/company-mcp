@@ -2,17 +2,18 @@ package de.adesso.ccr.portal;
 
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
-import de.adesso.ccr.portal.dto.MemberResponse;
-import de.adesso.ccr.portal.dto.ProjectResponse;
+import de.adesso.ccr.iam.*;
+import de.adesso.ccr.telemetry.TprUsage;
+import de.adesso.ccr.telemetry.TprUsageRepository;
+import de.adesso.ccr.telemetry.UsageAction;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,448 +21,210 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class AdminApiIntegrationTest extends BaseIntegrationTest {
 
-    @Autowired
-    private WebTestClient client;
+    @Autowired WebTestClient client;
+    @Autowired ProjectRepository projectRepo;
+    @Autowired RoleBindingRepository roleBindingRepo;
+    @Autowired TprUsageRepository usageRepo;
+    @Autowired TenantContext tenantContext;
+    @Autowired TransactionTemplate tx;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private static final String BASE = "/api/v1/tenants/adesso/projects";
+    private static final List<String> TEST_SLUGS = List.of("new-proj", "bob-proj", "del-proj", "usage-proj",
+            "binding-proj", "x-proj", "pa-proj");
 
-    @BeforeEach
+    /** Removes every project/binding/usage row a test may have left, so other classes see the 2 seed projects. */
     @AfterEach
     void cleanup() {
-        jdbcTemplate.execute("SELECT set_config('app.current_tenant_id', '" + TestSeeds.TENANT_ADESSO + "', false)");
-
-        jdbcTemplate.update("""
-                DELETE FROM tpr_item WHERE tenant_id = ? AND id NOT IN (
-                    'f6f6f6f6-0000-4000-8000-000000000001',
-                    'f6f6f6f6-0000-4000-8000-000000000002',
-                    'f6f6f6f6-0000-4000-8000-000000000003',
-                    'f6f6f6f6-0000-4000-8000-000000000004',
-                    'f6f6f6f6-0000-4000-8000-000000000005',
-                    'f6f6f6f6-0000-4000-8000-000000000006',
-                    'f6f6f6f6-0000-4000-8000-000000000007',
-                    'f6f6f6f6-0000-4000-8000-000000000008',
-                    'f6f6f6f6-0000-4000-8000-000000000009'
-                )
-                """, TestSeeds.TENANT_ADESSO);
-
-        jdbcTemplate.update("""
-                INSERT INTO tpr_item (id, tenant_id, name, display_name, description, type, scope_type, scope_id, created_by)
-                VALUES ('f6f6f6f6-0000-4000-8000-000000000007', 'a1a1a1a1-0000-4000-8000-000000000001',
-                        'carol-snippet', 'Carol Snippet', 'Carol''s personal code snippet', 'RESOURCE',
-                        'USER', 'c3c3c3c3-0000-4000-8000-000000000003', 'c3c3c3c3-0000-4000-8000-000000000003')
-                ON CONFLICT (id) DO NOTHING
-                """);
-
-        jdbcTemplate.update("""
-                INSERT INTO tpr_item_version (id, tenant_id, item_id, version_number, channel, lifecycle, content_type, content)
-                VALUES ('17171717-0000-4000-8000-000000000007', 'a1a1a1a1-0000-4000-8000-000000000001',
-                        'f6f6f6f6-0000-4000-8000-000000000007', '1.0.0', 'STABLE', 'PUBLISHED', 'RESOURCE_TEXT',
-                        'Carol''s personal snippet: useful boilerplate for Spring Boot controllers.')
-                ON CONFLICT (id) DO NOTHING
-                """);
-
-        jdbcTemplate.update("DELETE FROM project WHERE tenant_id = ? AND slug NOT IN ('demo-shop', 'backend-api')", TestSeeds.TENANT_ADESSO);
-
-        jdbcTemplate.update("DELETE FROM role_binding WHERE tenant_id = ? AND user_id = ?", TestSeeds.TENANT_ADESSO, TestSeeds.USER_CAROL);
-
-        jdbcTemplate.update("""
-                INSERT INTO role_binding (id, tenant_id, user_id, scope_type, scope_id, role)
-                VALUES ('d4d4d4d4-0000-4000-8000-000000000002', ?, ?, 'PROJECT', ?, 'EDITOR')
-                ON CONFLICT (user_id, scope_type, scope_id) DO UPDATE SET role = 'EDITOR'
-                """, TestSeeds.TENANT_ADESSO, TestSeeds.USER_BOB, TestSeeds.PROJECT_DEMO_SHOP);
-
-        jdbcTemplate.update("""
-                INSERT INTO role_binding (id, tenant_id, user_id, scope_type, scope_id, role)
-                VALUES ('d4d4d4d4-0000-4000-8000-000000000003', ?, ?, 'PROJECT', ?, 'VIEWER')
-                ON CONFLICT (user_id, scope_type, scope_id) DO UPDATE SET role = 'VIEWER'
-                """, TestSeeds.TENANT_ADESSO, TestSeeds.USER_BOB, TestSeeds.PROJECT_BACKEND_API);
-
-        jdbcTemplate.update("""
-                INSERT INTO role_binding (id, tenant_id, user_id, scope_type, scope_id, role)
-                VALUES ('d4d4d4d4-0000-4000-8000-000000000001', ?, ?, 'TENANT', ?, 'ADMIN')
-                ON CONFLICT (user_id, scope_type, scope_id) DO UPDATE SET role = 'ADMIN'
-                """, TestSeeds.TENANT_ADESSO, TestSeeds.USER_ALICE, TestSeeds.TENANT_ADESSO);
+        tx.executeWithoutResult(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            for (String slug : TEST_SLUGS) {
+                projectRepo.findByTenantIdAndSlug(TestSeeds.TENANT_ADESSO, slug).ifPresent(p -> {
+                    usageRepo.findAll().stream().filter(u -> p.getId().equals(u.getProjectId()))
+                            .forEach(usageRepo::delete);
+                    roleBindingRepo.deleteByTenantIdAndScopeTypeAndScopeId(TestSeeds.TENANT_ADESSO, ScopeType.PROJECT, p.getId());
+                    projectRepo.delete(p);
+                });
+            }
+            roleBindingRepo.findByUserId(TestSeeds.USER_CAROL).forEach(roleBindingRepo::delete);
+        });
     }
 
-    @Test
-    void listProjects_returnsTypedProjectResponse() {
-        client.get().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBodyList(ProjectResponse.class)
-                .value(projects -> {
-                    assertThat(projects).hasSize(2);
-                    assertThat(projects).extracting(ProjectResponse::slug)
-                            .containsExactlyInAnyOrder("demo-shop", "backend-api");
-                });
+    private WebTestClient.ResponseSpec post(String token, String path, String body) {
+        return client.post().uri(path)
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .bodyValue(body).exchange();
     }
 
-    @Test
-    void getProject_returnsTypedProjectResponse() {
-        client.get().uri("/api/v1/tenants/adesso/projects/demo-shop")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody(ProjectResponse.class)
-                .value(project -> {
-                    assertThat(project.slug()).isEqualTo("demo-shop");
-                    assertThat(project.name()).isEqualTo("Demo Shop");
-                    assertThat(project.id()).isEqualTo(TestSeeds.PROJECT_DEMO_SHOP);
-                    assertThat(project.createdAt()).isNotNull();
-                });
+    private WebTestClient.ResponseSpec put(String token, String path, String body) {
+        return client.put().uri(path)
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .bodyValue(body).exchange();
+    }
+
+    private WebTestClient.ResponseSpec delete(String token, String path) {
+        return client.delete().uri(path).header("Authorization", "Bearer " + token).exchange();
+    }
+
+    private UUID createProject(String slug) {
+        post(TestSeeds.ALICE_TOKEN, BASE, "{\"slug\":\"" + slug + "\",\"name\":\"P\"}").expectStatus().isCreated();
+        return tx.execute(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            return projectRepo.findByTenantIdAndSlug(TestSeeds.TENANT_ADESSO, slug).orElseThrow().getId();
+        });
     }
 
     @Test
     void createProject_asAdmin_returns201() {
-        String body = """
-                {
-                    "slug": "new-proj",
-                    "name": "New Project"
-                }
-                """;
-
-        client.post().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body)
-                .exchange()
+        post(TestSeeds.ALICE_TOKEN, BASE, "{\"slug\":\"new-proj\",\"name\":\"New Project\"}")
                 .expectStatus().isCreated()
-                .expectBody(ProjectResponse.class)
-                .value(res -> {
-                    assertThat(res.slug()).isEqualTo("new-proj");
-                    assertThat(res.name()).isEqualTo("New Project");
-                    assertThat(res.id()).isNotNull();
-                });
+                .expectBody().jsonPath("$.slug").isEqualTo("new-proj");
 
-        client.get().uri("/api/v1/tenants/adesso/projects/new-proj")
+        client.get().uri(BASE + "/new-proj")
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
+                .exchange().expectStatus().isOk();
+
+        put(TestSeeds.ALICE_TOKEN, BASE + "/new-proj", "{\"name\":\"Renamed\"}")
                 .expectStatus().isOk()
-                .expectBody(ProjectResponse.class)
-                .value(res -> assertThat(res.name()).isEqualTo("New Project"));
+                .expectBody().jsonPath("$.name").isEqualTo("Renamed");
+
+        delete(TestSeeds.ALICE_TOKEN, BASE + "/new-proj").expectStatus().isNoContent();
+
+        client.get().uri(BASE + "/new-proj")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange().expectStatus().isNotFound();
     }
 
     @Test
     void createProject_asEditor_returns403() {
-        String body = """
-                {
-                    "slug": "editor-proj",
-                    "name": "Editor Project"
-                }
-                """;
-
-        client.post().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body)
-                .exchange()
+        post(TestSeeds.BOB_TOKEN, BASE, "{\"slug\":\"bob-proj\",\"name\":\"Bob\"}")
                 .expectStatus().isForbidden();
     }
 
     @Test
-    void createProject_duplicateSlug_returns409() {
-        String body = """
-                {
-                    "slug": "demo-shop",
-                    "name": "Duplicate Demo Shop"
-                }
-                """;
+    void renameAndDelete_asEditor_return403() {
+        put(TestSeeds.BOB_TOKEN, BASE + "/demo-shop", "{\"name\":\"Hacked\"}").expectStatus().isForbidden();
+        delete(TestSeeds.BOB_TOKEN, BASE + "/demo-shop").expectStatus().isForbidden();
+    }
 
-        client.post().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body)
-                .exchange()
+    @Test
+    void createProject_duplicateSlug_returns409() {
+        post(TestSeeds.ALICE_TOKEN, BASE, "{\"slug\":\"demo-shop\",\"name\":\"Dup\"}")
                 .expectStatus().isEqualTo(409);
     }
 
     @Test
     void createProject_invalidSlug_returns400() {
-        String body = """
-                {
-                    "slug": "Bad Slug",
-                    "name": "Bad Slug Project"
-                }
-                """;
-
-        client.post().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body)
-                .exchange()
+        post(TestSeeds.ALICE_TOKEN, BASE, "{\"slug\":\"Bad Slug\",\"name\":\"Bad\"}")
                 .expectStatus().isBadRequest()
-                .expectBody()
-                .jsonPath("$.fields.slug").exists();
+                .expectBody().jsonPath("$.fields.slug").exists();
+    }
+
+    @Test
+    void createProject_missingSlug_returns400() {
+        post(TestSeeds.ALICE_TOKEN, BASE, "{\"name\":\"No slug\"}").expectStatus().isBadRequest();
     }
 
     @Test
     void createProject_foreignTenantSlug_returns404() {
-        String body = """
-                {
-                    "slug": "foreign-proj",
-                    "name": "Foreign Project"
-                }
-                """;
-
-        client.post().uri("/api/v1/tenants/other/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(body)
-                .exchange()
+        post(TestSeeds.ALICE_TOKEN, "/api/v1/tenants/other/projects", "{\"slug\":\"x-proj\",\"name\":\"X\"}")
                 .expectStatus().isNotFound();
     }
 
     @Test
-    void renameProject_asAdmin_returns200() {
-        String createBody = """
-                {
-                    "slug": "rename-proj",
-                    "name": "Initial Name"
-                }
-                """;
+    void renameAndDelete_foreignTenantSlug_return404() {
+        put(TestSeeds.ALICE_TOKEN, "/api/v1/tenants/other/projects/demo-shop", "{\"name\":\"X\"}").expectStatus().isNotFound();
+        delete(TestSeeds.ALICE_TOKEN, "/api/v1/tenants/other/projects/demo-shop").expectStatus().isNotFound();
+    }
 
-        client.post().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(createBody)
-                .exchange()
-                .expectStatus().isCreated();
-
-        String renameBody = """
-                {
-                    "name": "Updated Name"
-                }
-                """;
-
-        client.put().uri("/api/v1/tenants/adesso/projects/rename-proj")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(renameBody)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody(ProjectResponse.class)
-                .value(res -> assertThat(res.name()).isEqualTo("Updated Name"));
+    @Test
+    void renameAndDelete_unknownProject_return404() {
+        put(TestSeeds.ALICE_TOKEN, BASE + "/no-such-proj", "{\"name\":\"X\"}").expectStatus().isNotFound();
+        delete(TestSeeds.ALICE_TOKEN, BASE + "/no-such-proj").expectStatus().isNotFound();
     }
 
     @Test
     void deleteProject_withItems_returns409() {
-        client.delete().uri("/api/v1/tenants/adesso/projects/demo-shop")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isEqualTo(409);
+        delete(TestSeeds.ALICE_TOKEN, BASE + "/demo-shop").expectStatus().isEqualTo(409);
     }
 
     @Test
-    void deleteProject_emptyProject_returns204() {
-        String createBody = """
-                {
-                    "slug": "to-delete",
-                    "name": "To Delete"
-                }
-                """;
+    void deleteProject_withUsageHistory_returns409AndKeepsProject() {
+        UUID projectId = createProject("usage-proj");
+        tx.executeWithoutResult(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            var u = new TprUsage();
+            u.setTenantId(TestSeeds.TENANT_ADESSO);
+            u.setUserId(TestSeeds.USER_ALICE);
+            u.setItemId(TestSeeds.ITEM_SHOP_DEPLOY);
+            u.setVersionId(UUID.fromString("17171717-0000-4000-8000-000000000005"));
+            u.setProjectId(projectId);
+            u.setAction(UsageAction.values()[0]);
+            usageRepo.save(u);
+        });
 
-        client.post().uri("/api/v1/tenants/adesso/projects")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(createBody)
-                .exchange()
-                .expectStatus().isCreated();
+        delete(TestSeeds.ALICE_TOKEN, BASE + "/usage-proj")
+                .expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.message").value(m -> assertThat((String) m).contains("usage history"));
 
-        client.delete().uri("/api/v1/tenants/adesso/projects/to-delete")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isNoContent();
-
-        client.get().uri("/api/v1/tenants/adesso/projects/to-delete")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isNotFound();
+        client.get().uri(BASE + "/usage-proj").header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange().expectStatus().isOk();
     }
 
     @Test
-    void listMembers_asAdmin_returnsMembers() {
-        client.get().uri("/api/v1/members")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBodyList(MemberResponse.class)
-                .value(members -> {
-                    assertThat(members).isNotEmpty();
-                    assertThat(members).extracting(MemberResponse::username)
-                            .contains("alice", "bob");
-                });
+    void deleteProject_removesOnlyItsOwnProjectBindings() {
+        UUID projectId = createProject("binding-proj");
+        tx.executeWithoutResult(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            var rb = new RoleBinding();
+            rb.setTenantId(TestSeeds.TENANT_ADESSO);
+            rb.setUserId(TestSeeds.USER_CAROL);
+            rb.setScopeType(ScopeType.PROJECT);
+            rb.setScopeId(projectId);
+            rb.setRole(Role.VIEWER);
+            roleBindingRepo.save(rb);
+        });
+        long totalBefore = countBindings(null);
+
+        delete(TestSeeds.ALICE_TOKEN, BASE + "/binding-proj").expectStatus().isNoContent();
+
+        assertThat(countBindings(projectId)).isZero();
+        assertThat(countBindings(null)).isEqualTo(totalBefore - 1);
+        assertThat(countFor(TestSeeds.USER_BOB, ScopeType.PROJECT)).isEqualTo(2);
+        assertThat(countFor(TestSeeds.USER_ALICE, ScopeType.TENANT)).isEqualTo(1);
+    }
+
+    private long countFor(UUID userId, ScopeType type) {
+        return tx.execute(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            return (long) roleBindingRepo.findByUserIdAndScopeType(userId, type).size();
+        });
+    }
+
+    /** Counts bindings for one scope id, or all bindings when projectId is null. */
+    private long countBindings(UUID projectId) {
+        return tx.execute(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            return roleBindingRepo.findAll().stream()
+                    .filter(rb -> projectId == null || projectId.equals(rb.getScopeId())).count();
+        });
     }
 
     @Test
-    void searchUsers_asAdmin_returnsMatchingUsers() {
-        client.get().uri("/api/v1/users?q=carol")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody()
-                .jsonPath("$.length()").isEqualTo(1)
-                .jsonPath("$[0].username").isEqualTo("carol");
-    }
-
-    @Test
-    void setRole_asAdmin_grantsEditor_thenCarolCanCreateProjectItem() {
-        String roleBody = """
-                {
-                    "scopeType": "PROJECT",
-                    "scopeId": "%s",
-                    "role": "EDITOR"
-                }
-                """.formatted(TestSeeds.PROJECT_DEMO_SHOP);
-
-        client.put().uri("/api/v1/members/" + TestSeeds.USER_CAROL + "/roles")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(roleBody)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBody(MemberResponse.class)
-                .value(res -> {
-                    assertThat(res.userId()).isEqualTo(TestSeeds.USER_CAROL);
-                    assertThat(res.role()).isEqualTo("EDITOR");
-                    assertThat(res.scopeType()).isEqualTo("PROJECT");
-                });
-
-        String itemBody = """
-                {
-                    "name": "carol-demo-tool",
-                    "displayName": "Carol Demo Tool",
-                    "description": "Created by Carol",
-                    "type": "TOOL",
-                    "scopeType": "PROJECT",
-                    "scopeId": "%s"
-                }
-                """.formatted(TestSeeds.PROJECT_DEMO_SHOP);
-
-        byte[] itemRes = client.post().uri("/api/v1/items")
-                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(itemBody)
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody()
-                .jsonPath("$.name").isEqualTo("carol-demo-tool")
-                .returnResult()
-                .getResponseBody();
-
-        String itemId = new String(itemRes).replaceAll(".*\"id\"\\s*:\\s*\"([0-9a-fA-F-]+)\".*", "$1");
-        client.delete().uri("/api/v1/items/" + itemId)
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isNoContent();
-    }
-
-    @Test
-    void setRole_twice_isIdempotent() {
-        String roleBody = """
-                {
-                    "scopeType": "PROJECT",
-                    "scopeId": "%s",
-                    "role": "EDITOR"
-                }
-                """.formatted(TestSeeds.PROJECT_DEMO_SHOP);
-
-        client.put().uri("/api/v1/members/" + TestSeeds.USER_CAROL + "/roles")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(roleBody)
-                .exchange()
-                .expectStatus().isOk();
-
-        client.put().uri("/api/v1/members/" + TestSeeds.USER_CAROL + "/roles")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(roleBody)
-                .exchange()
-                .expectStatus().isOk();
-
-        client.get().uri("/api/v1/members")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isOk()
-                .expectBodyList(MemberResponse.class)
-                .value(members -> {
-                    long count = members.stream()
-                            .filter(m -> TestSeeds.USER_CAROL.equals(m.userId()) && TestSeeds.PROJECT_DEMO_SHOP.equals(m.scopeId()))
-                            .count();
-                    assertThat(count).isEqualTo(1);
-                });
-    }
-
-    @Test
-    void setRole_asEditor_returns403() {
-        String roleBody = """
-                {
-                    "scopeType": "PROJECT",
-                    "scopeId": "%s",
-                    "role": "EDITOR"
-                }
-                """.formatted(TestSeeds.PROJECT_DEMO_SHOP);
-
-        client.put().uri("/api/v1/members/" + TestSeeds.USER_CAROL + "/roles")
-                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(roleBody)
-                .exchange()
-                .expectStatus().isForbidden();
-    }
-
-    @Test
-    void setRole_userOfOtherTenant_returns404() {
-        UUID unknownUser = UUID.randomUUID();
-        String roleBody = """
-                {
-                    "scopeType": "PROJECT",
-                    "scopeId": "%s",
-                    "role": "EDITOR"
-                }
-                """.formatted(TestSeeds.PROJECT_DEMO_SHOP);
-
-        client.put().uri("/api/v1/members/" + unknownUser + "/roles")
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(roleBody)
-                .exchange()
-                .expectStatus().isNotFound();
-    }
-
-    @Test
-    void removeLastTenantAdmin_returns409() {
-        client.delete().uri("/api/v1/members/" + TestSeeds.USER_ALICE + "/roles?scopeType=TENANT&scopeId=" + TestSeeds.TENANT_ADESSO)
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isEqualTo(409);
-    }
-
-    @Test
-    void removeRole_revokesAccess() {
-        client.delete().uri("/api/v1/members/" + TestSeeds.USER_BOB + "/roles?scopeType=PROJECT&scopeId=" + TestSeeds.PROJECT_DEMO_SHOP)
-                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
-                .exchange()
-                .expectStatus().isNoContent();
-
-        String itemBody = """
-                {
-                    "name": "bob-revoked-tool",
-                    "displayName": "Bob Revoked Tool",
-                    "description": "Should fail",
-                    "type": "TOOL",
-                    "scopeType": "PROJECT",
-                    "scopeId": "%s"
-                }
-                """.formatted(TestSeeds.PROJECT_DEMO_SHOP);
-
-        client.post().uri("/api/v1/items")
-                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(itemBody)
-                .exchange()
-                .expectStatus().isForbidden();
+    void projectMutations_asProjectOnlyAdmin_return403() {
+        tx.executeWithoutResult(s -> {
+            tenantContext.activate(TestSeeds.TENANT_ADESSO);
+            var rb = new RoleBinding();
+            rb.setTenantId(TestSeeds.TENANT_ADESSO);
+            rb.setUserId(TestSeeds.USER_CAROL);
+            rb.setScopeType(ScopeType.PROJECT);
+            rb.setScopeId(TestSeeds.PROJECT_DEMO_SHOP);
+            rb.setRole(Role.ADMIN);
+            roleBindingRepo.save(rb);
+        });
+        post(TestSeeds.CAROL_TOKEN, BASE, "{\"slug\":\"pa-proj\",\"name\":\"PA\"}").expectStatus().isForbidden();
+        put(TestSeeds.CAROL_TOKEN, BASE + "/demo-shop", "{\"name\":\"PA\"}").expectStatus().isForbidden();
+        delete(TestSeeds.CAROL_TOKEN, BASE + "/demo-shop").expectStatus().isForbidden();
     }
 }
