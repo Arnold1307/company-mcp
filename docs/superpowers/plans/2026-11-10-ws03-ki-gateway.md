@@ -90,15 +90,19 @@ SSE passthrough; tool_calls in OpenAI shape. Test ordered chunks + one tool-call
 
 ---
 
-### Task 4: Ledger + `llm.run` (T4)
+### Task 4: Ledger + `llm.run` (T4) ✅
 
 Extend run-cost / ledger columns: `data_class`, `alias`, `trace_id`, `spec_ref`, `task_ref`, `prompt_sha256`, `fallback_used`. Async `LedgerWriter`. Emit `sdlc-event/v1` type `llm.run`. AK-1 integration test with WireMock.
 
+Done: Flyway `V17__gateway_run_ledger.sql`; `LedgerWriter` (virtual-thread async) + `LlmRunEventBuffer`; headers `X-SDLC-Source` / `traceparent`; `ChatCompletionsControllerTest.gruendlichFromSpeclab_writesLedgerAndLlmRunWithoutPlaintext` + `LedgerSupportTest` (5).
+
 ---
 
-### Task 5: Budgets (T5)
+### Task 5: Budgets (T5) ✅
 
 Table `tpr_llm_budget(tenant_id, project_id, year_month, limit_eur, spent_eur)`. `BudgetGuard.check` before call; warn event at 80%; `exhaustedBudgetIs429` for AK-3.
+
+Done: Flyway `V18__llm_budget.sql`; `BudgetGuard` + `BudgetExceededException` (429); `budget.warning` via `BudgetEventBuffer` when spend crosses 80%; header `X-SDLC-Project-Id`; tests `BudgetGuardTest` 3 + `exhaustedBudgetIs429`.
 
 ---
 

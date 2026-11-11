@@ -12,10 +12,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * OpenAI-compatible chat completions entry (WS-03 T2/T3).
+ * OpenAI-compatible chat completions entry (WS-03 T2–T5).
  */
 @RestController
 @RequestMapping("/llm/v1")
@@ -23,8 +24,12 @@ public class ChatCompletionsController {
 
     public static final String HEADER_DATA_CLASS = "X-SDLC-Data-Class";
     public static final String HEADER_TENANT = "X-SDLC-Tenant-Id";
+    public static final String HEADER_PROJECT = "X-SDLC-Project-Id";
     public static final String HEADER_SPEC_REF = "X-SDLC-Spec-Ref";
     public static final String HEADER_TASK_REF = "X-SDLC-Task-Ref";
+    public static final String HEADER_SOURCE = "X-SDLC-Source";
+    public static final String HEADER_TRACEPARENT = "traceparent";
+    public static final String HEADER_TRACE_ID = "X-SDLC-Trace-Id";
 
     private final GatewayService gatewayService;
     private final ServiceTokenGuard serviceTokenGuard;
@@ -41,9 +46,13 @@ public class ChatCompletionsController {
     public Object chatCompletions(
             @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
             @RequestHeader(value = HEADER_TENANT, required = false) UUID tenantId,
+            @RequestHeader(value = HEADER_PROJECT, required = false) UUID projectId,
             @RequestHeader(value = HEADER_DATA_CLASS, required = false) String dataClassHeader,
             @RequestHeader(value = HEADER_SPEC_REF, required = false) String specRef,
             @RequestHeader(value = HEADER_TASK_REF, required = false) String taskRef,
+            @RequestHeader(value = HEADER_SOURCE, required = false) String sourceSystem,
+            @RequestHeader(value = HEADER_TRACEPARENT, required = false) String traceparent,
+            @RequestHeader(value = HEADER_TRACE_ID, required = false) String traceIdHeader,
             @RequestBody OpenAiChatRequest request) {
         if (!serviceTokenGuard.matches(serviceToken)) {
             return serviceTokenGuard.unauthorized();
@@ -55,17 +64,41 @@ public class ChatCompletionsController {
             throw new IllegalArgumentException("messages must not be empty");
         }
         DataClassification dataClass = GatewayDataClass.parseHeader(dataClassHeader);
+        GatewayCallContext context = new GatewayCallContext(
+                tenantId,
+                projectId,
+                normalizeSource(sourceSystem),
+                request.model(),
+                dataClass,
+                TraceIds.resolve(traceparent, traceIdHeader),
+                blankToNull(specRef),
+                blankToNull(taskRef),
+                PromptHasher.sha256Messages(request.messages()));
 
         if (Boolean.TRUE.equals(request.stream())) {
             Flux<ServerSentEvent<String>> events = gatewayService
-                    .streamChatCompletions(tenantId, request.model(), dataClass, request)
+                    .streamChatCompletions(context, request)
                     .map(payload -> ServerSentEvent.builder(payload).build());
             return ResponseEntity.ok()
                     .contentType(MediaType.TEXT_EVENT_STREAM)
                     .body(events);
         }
 
-        OpenAiChatResponse response = gatewayService.chatCompletions(tenantId, request.model(), dataClass, request);
+        OpenAiChatResponse response = gatewayService.chatCompletions(context, request);
         return ResponseEntity.ok(response);
+    }
+
+    private static String normalizeSource(String sourceSystem) {
+        if (sourceSystem == null || sourceSystem.isBlank()) {
+            return "gateway";
+        }
+        return sourceSystem.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 }
