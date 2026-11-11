@@ -1,0 +1,143 @@
+package de.adesso.ccr.gateway;
+
+import de.adesso.ccr.iam.TenantContext;
+import de.adesso.ccr.models.ApprovedModel;
+import de.adesso.ccr.models.DataClassification;
+import de.adesso.ccr.models.ModelRegistryService;
+import jakarta.persistence.EntityManager;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Resolves WS-03 model aliases for a tenant and data class against {@code tpr_model_alias}
+ * and checks {@code tpr_provider_allowance}.
+ */
+@Service
+@RequiredArgsConstructor
+public class AliasRegistryService {
+
+    private final EntityManager entityManager;
+    private final TenantContext tenantContext;
+    private final TransactionTemplate transactionTemplate;
+    private final ModelRegistryService modelRegistryService;
+
+    public AliasResolution resolve(UUID tenantId, String alias, DataClassification dataClass) {
+        if (tenantId == null) {
+            throw new UnknownAliasException(alias == null ? "" : alias);
+        }
+        if (alias == null || alias.isBlank()) {
+            throw new UnknownAliasException("");
+        }
+        DataClassification classification = dataClass != null ? dataClass : DataClassification.CONFIDENTIAL;
+        String normalizedAlias = alias.trim().toLowerCase(Locale.ROOT);
+
+        ModelAlias mapping = loadAlias(tenantId, normalizedAlias, classification)
+                .orElseThrow(() -> new UnknownAliasException(normalizedAlias));
+
+        ApprovedModel model = modelRegistryService.findModel(tenantId, mapping.modelId())
+                .filter(ApprovedModel::active)
+                .orElseThrow(() -> new UnknownAliasException(normalizedAlias));
+
+        if (!model.maxClassification().allows(classification)) {
+            throw new DataClassNotAllowedException(normalizedAlias, model.provider());
+        }
+        if (!isProviderAllowed(tenantId, classification, model.provider())) {
+            throw new DataClassNotAllowedException(normalizedAlias, model.provider());
+        }
+
+        ApprovedModel fallback = null;
+        if (mapping.fallbackModelId() != null && !mapping.fallbackModelId().isBlank()) {
+            fallback = modelRegistryService.findModel(tenantId, mapping.fallbackModelId())
+                    .filter(ApprovedModel::active)
+                    .filter(m -> m.maxClassification().allows(classification))
+                    .filter(m -> isProviderAllowed(tenantId, classification, m.provider()))
+                    .orElse(null);
+        }
+
+        return new AliasResolution(normalizedAlias, classification, model, fallback, mapping.timeoutMs());
+    }
+
+    /** Upsert alias mapping (used by admin APIs and tests). */
+    public ModelAlias saveAlias(UUID tenantId, ModelAlias alias) {
+        String normalized = alias.alias().trim().toLowerCase(Locale.ROOT);
+        transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            entityManager.createNativeQuery("""
+                            INSERT INTO tpr_model_alias
+                                (tenant_id, alias, data_classification, model_id, fallback_model_id, timeout_ms)
+                            VALUES (:tenantId, :alias, :dataClass, :modelId, :fallback, :timeoutMs)
+                            ON CONFLICT (tenant_id, alias, data_classification) DO UPDATE SET
+                                model_id = EXCLUDED.model_id,
+                                fallback_model_id = EXCLUDED.fallback_model_id,
+                                timeout_ms = EXCLUDED.timeout_ms
+                            """)
+                    .setParameter("tenantId", tenantId)
+                    .setParameter("alias", normalized)
+                    .setParameter("dataClass", alias.dataClassification().name())
+                    .setParameter("modelId", alias.modelId().trim().toLowerCase(Locale.ROOT))
+                    .setParameter("fallback", blankToNull(alias.fallbackModelId()))
+                    .setParameter("timeoutMs", alias.timeoutMs())
+                    .executeUpdate();
+            return null;
+        });
+        return new ModelAlias(normalized, alias.dataClassification(),
+                alias.modelId().trim().toLowerCase(Locale.ROOT),
+                blankToNull(alias.fallbackModelId()),
+                alias.timeoutMs());
+    }
+
+    private Optional<ModelAlias> loadAlias(UUID tenantId, String alias, DataClassification classification) {
+        return transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            @SuppressWarnings("unchecked")
+            var rows = entityManager.createNativeQuery("""
+                            SELECT alias, data_classification, model_id, fallback_model_id, timeout_ms
+                            FROM tpr_model_alias
+                            WHERE alias = :alias AND data_classification = :dataClass
+                            """)
+                    .setParameter("alias", alias)
+                    .setParameter("dataClass", classification.name())
+                    .getResultList();
+            if (rows.isEmpty()) {
+                return Optional.<ModelAlias>empty();
+            }
+            Object[] row = (Object[]) rows.getFirst();
+            return Optional.of(new ModelAlias(
+                    (String) row[0],
+                    DataClassification.valueOf((String) row[1]),
+                    (String) row[2],
+                    (String) row[3],
+                    ((Number) row[4]).intValue()));
+        });
+    }
+
+    private boolean isProviderAllowed(UUID tenantId, DataClassification classification, String provider) {
+        if (provider == null || provider.isBlank()) {
+            return false;
+        }
+        Boolean allowed = transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            Number count = (Number) entityManager.createNativeQuery("""
+                            SELECT COUNT(*) FROM tpr_provider_allowance
+                            WHERE data_classification = :dataClass AND provider = :provider
+                            """)
+                    .setParameter("dataClass", classification.name())
+                    .setParameter("provider", provider)
+                    .getSingleResult();
+            return count.longValue() > 0;
+        });
+        return Boolean.TRUE.equals(allowed);
+    }
+
+    private static String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim().toLowerCase(Locale.ROOT);
+    }
+}
