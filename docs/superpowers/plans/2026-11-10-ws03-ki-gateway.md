@@ -106,15 +106,19 @@ Done: Flyway `V18__llm_budget.sql`; `BudgetGuard` + `BudgetExceededException` (4
 
 ---
 
-### Task 6: Rate limit (T6)
+### Task 6: Rate limit (T6) ✅
 
 `RateLimitFilter` on `/llm/v1/**` (Bucket4j), `Retry-After` header.
 
+Done: Fixed-window `RateLimitFilter` (same pattern as `RateLimitingWebFilter`; no Bucket4j dep). Key = `X-SDLC-Source`(+tenant) else IP. Config `gateway.rate-limit.requests-per-minute` (default 120; tests 10000). Code `RATE_LIMIT_EXCEEDED` + `Retry-After: 60`. `RateLimitFilterTest` 5/5.
+
 ---
 
-### Task 7: Failures + fallback (T7)
+### Task 7: Failures + fallback (T7) ✅
 
 Timeout → 502 `PROVIDER_ERROR`; if fallback configured and allowed, retry once; ledger `fallback_used`.
+
+Done: `GatewayService` retries once on `ProviderErrorException` when `AliasResolution.fallback()` is set (already data-class/provider gated in registry). Non-stream + stream `onErrorResume`. Tests: `providerTimeoutWithoutFallback_is502`, `providerTimeoutWithFallback_usesFallbackAndMarksLedger`.
 
 ---
 

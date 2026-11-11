@@ -1,5 +1,6 @@
 package de.adesso.ccr.gateway;
 
+import de.adesso.ccr.models.ApprovedModel;
 import de.adesso.ccr.models.DataClassification;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -8,8 +9,13 @@ import reactor.core.publisher.Flux;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
+/**
+ * Resolves alias, checks budget, calls provider, writes ledger (WS-03 T2–T7).
+ * On provider failure retries once with the registry fallback when present.
+ */
 @Service
 @RequiredArgsConstructor
 public class GatewayService {
@@ -25,21 +31,38 @@ public class GatewayService {
         long started = System.nanoTime();
         AliasResolution resolved = resolve(context, request);
         budgetGuard.check(context.tenantId(), context.projectId());
+
+        ApprovedModel usedModel = resolved.model();
+        boolean fallbackUsed = false;
         try {
-            OpenAiChatResponse response = providerClient.chatCompletions(
-                    resolved.model(), request, resolved.timeoutMs());
+            OpenAiChatResponse response;
+            try {
+                response = providerClient.chatCompletions(
+                        resolved.model(), request, resolved.timeoutMs());
+            } catch (ProviderErrorException primaryError) {
+                if (resolved.fallback() == null) {
+                    throw primaryError;
+                }
+                usedModel = resolved.fallback();
+                fallbackUsed = true;
+                response = providerClient.chatCompletions(
+                        usedModel, request, resolved.timeoutMs());
+            }
+
             int durationMs = elapsedMs(started);
             Integer promptTokens = response.usage() == null ? null : response.usage().promptTokens();
             Integer completionTokens = response.usage() == null ? null : response.usage().completionTokens();
             BigDecimal cost = TokenCostEstimator.estimate(promptTokens, completionTokens);
             ledgerWriter.writeAsync(buildRecord(
-                    context, resolved, false, promptTokens, completionTokens, cost, durationMs, "OK"));
+                    context, resolved, usedModel, fallbackUsed,
+                    promptTokens, completionTokens, cost, durationMs, "OK"));
             budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
             return response;
         } catch (RuntimeException e) {
             int durationMs = elapsedMs(started);
             ledgerWriter.writeAsync(buildRecord(
-                    context, resolved, false, null, null, BigDecimal.ZERO.setScale(4), durationMs, "PROVIDER_ERROR"));
+                    context, resolved, usedModel, fallbackUsed,
+                    null, null, BigDecimal.ZERO.setScale(4), durationMs, "PROVIDER_ERROR"));
             throw e;
         }
     }
@@ -50,13 +73,28 @@ public class GatewayService {
         long started = System.nanoTime();
         AliasResolution resolved = resolve(context, request);
         budgetGuard.check(context.tenantId(), context.projectId());
-        AtomicLong firstByteNanos = new AtomicLong(0);
-        return providerClient.streamChatCompletions(resolved.model(), request, resolved.timeoutMs())
-                .doOnNext(chunk -> firstByteNanos.compareAndSet(0, System.nanoTime()))
+
+        AtomicReference<ApprovedModel> usedModel = new AtomicReference<>(resolved.model());
+        AtomicBoolean fallbackUsed = new AtomicBoolean(false);
+
+        Flux<String> primary = providerClient.streamChatCompletions(
+                resolved.model(), request, resolved.timeoutMs());
+
+        Flux<String> withFallback = resolved.fallback() == null
+                ? primary
+                : primary.onErrorResume(ProviderErrorException.class, err -> {
+                    usedModel.set(resolved.fallback());
+                    fallbackUsed.set(true);
+                    return providerClient.streamChatCompletions(
+                            resolved.fallback(), request, resolved.timeoutMs());
+                });
+
+        return withFallback
                 .doOnComplete(() -> ledgerWriter.writeAsync(buildRecord(
                         context,
                         resolved,
-                        false,
+                        usedModel.get(),
+                        fallbackUsed.get(),
                         null,
                         null,
                         BigDecimal.ZERO.setScale(4),
@@ -65,7 +103,8 @@ public class GatewayService {
                 .doOnError(err -> ledgerWriter.writeAsync(buildRecord(
                         context,
                         resolved,
-                        false,
+                        usedModel.get(),
+                        fallbackUsed.get(),
                         null,
                         null,
                         BigDecimal.ZERO.setScale(4),
@@ -86,6 +125,7 @@ public class GatewayService {
     private static GatewayLedgerRecord buildRecord(
             GatewayCallContext context,
             AliasResolution resolved,
+            ApprovedModel usedModel,
             boolean fallbackUsed,
             Integer promptTokens,
             Integer completionTokens,
@@ -93,13 +133,14 @@ public class GatewayService {
             int durationMs,
             String status) {
         UUID runId = UUID.randomUUID();
+        String modelId = usedModel != null ? usedModel.modelId() : resolved.model().modelId();
         return new GatewayLedgerRecord(
                 runId,
                 context.tenantId(),
                 runId.toString(),
                 context.sourceSystem(),
                 resolved.alias(),
-                resolved.model().modelId(),
+                modelId,
                 resolved.dataClassification().name(),
                 context.traceId(),
                 context.specRef(),
