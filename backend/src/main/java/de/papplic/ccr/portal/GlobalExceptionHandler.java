@@ -1,5 +1,6 @@
 package de.papplic.ccr.portal;
 
+import de.papplic.ccr.gateway.BudgetExceededException;
 import de.papplic.ccr.gateway.DataClassNotAllowedException;
 import de.papplic.ccr.gateway.ProviderErrorException;
 import de.papplic.ccr.gateway.UnknownAliasException;
@@ -98,6 +99,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ProviderErrorException.class)
     public ResponseEntity<Map<String, String>> handleProviderError(ProviderErrorException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", e.getCode(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(BudgetExceededException.class)
+    public ResponseEntity<Map<String, String>> handleBudgetExceeded(BudgetExceededException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(Map.of("error", e.getCode(), "message", e.getMessage()));
     }
 

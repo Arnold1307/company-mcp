@@ -14,11 +14,16 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ChatCompletionsControllerTest extends BaseIntegrationTest {
@@ -48,10 +53,24 @@ class ChatCompletionsControllerTest extends BaseIntegrationTest {
     @Autowired
     private AliasRegistryService aliases;
 
+    @Autowired
+    private LedgerWriter ledgerWriter;
+
+    @Autowired
+    private LlmRunEventBuffer eventBuffer;
+
+    @Autowired
+    private BudgetGuard budgetGuard;
+
+    @Autowired
+    private BudgetEventBuffer budgetEventBuffer;
+
     @BeforeEach
     void resetMocks() {
         anthropicMock.resetAll();
         openaiMock.resetAll();
+        eventBuffer.clear();
+        budgetEventBuffer.clear();
     }
 
     @Test
@@ -189,5 +208,143 @@ class ChatCompletionsControllerTest extends BaseIntegrationTest {
 
         openaiMock.verify(1, postRequestedFor(urlEqualTo("/v1/chat/completions")));
     }
+
+    /** AK-3: exhausted project budget → 429 before any provider call. */
+    @Test
+    void exhaustedBudgetIs429() {
+        budgetGuard.upsert(
+                TestSeeds.TENANT_PAPPLIC,
+                TestSeeds.PROJECT_DEMO_SHOP,
+                BudgetGuard.currentYearMonth(),
+                new BigDecimal("10.0000"),
+                new BigDecimal("10.0000"));
+
+        openaiMock.stubFor(post(urlEqualTo("/v1/chat/completions"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {"id":"should-not-run","object":"chat.completion","created":1,"model":"gpt-4o",
+                                 "choices":[{"index":0,"message":{"role":"assistant","content":"x"},"finish_reason":"stop"}],
+                                 "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}
+                                """)));
+
+        webTestClient.post().uri("/llm/v1/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .header(ChatCompletionsController.HEADER_TENANT, TestSeeds.TENANT_PAPPLIC.toString())
+                .header(ChatCompletionsController.HEADER_PROJECT, TestSeeds.PROJECT_DEMO_SHOP.toString())
+                .header(ChatCompletionsController.HEADER_DATA_CLASS, "intern")
+                .bodyValue("""
+                        {"model":"standard","messages":[{"role":"user","content":"hi"}]}
+                        """)
+                .exchange()
+                .expectStatus().isEqualTo(429)
+                .expectBody()
+                .jsonPath("$.error").isEqualTo(BudgetExceededException.CODE);
+
+        openaiMock.verify(0, postRequestedFor(urlEqualTo("/v1/chat/completions")));
+    }
+
+    /**
+     * AK-1: SpecLab-style call with alias {@code gruendlich} produces exactly one ledger row
+     * with service {@code speclab}, resolved model, cost &gt; 0, matching trace_id, and no plaintext.
+     */
+    @Test
+    void gruendlichFromSpeclab_writesLedgerAndLlmRunWithoutPlaintext() {
+        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        String prompt = "Generate a factory-spec for the checkout flow with PII fields";
+        anthropicMock.stubFor(post(urlEqualTo("/v1/chat/completions"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {"id":"chatcmpl-ak1","object":"chat.completion","created":1710000100,"model":"claude-3-5-sonnet",
+                                 "choices":[{"index":0,"message":{"role":"assistant","content":"spec draft"},"finish_reason":"stop"}],
+                                 "usage":{"prompt_tokens":120,"completion_tokens":80,"total_tokens":200}}
+                                """)));
+
+        webTestClient.post().uri("/llm/v1/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .header(ChatCompletionsController.HEADER_TENANT, TestSeeds.TENANT_PAPPLIC.toString())
+                .header(ChatCompletionsController.HEADER_DATA_CLASS, "intern")
+                .header(ChatCompletionsController.HEADER_SOURCE, "speclab")
+                .header(ChatCompletionsController.HEADER_SPEC_REF, "demo-checkout")
+                .header(ChatCompletionsController.HEADER_TASK_REF, "T-42")
+                .header(ChatCompletionsController.HEADER_TRACEPARENT,
+                        "00-" + traceId + "-00f067aa0ba902b7-01")
+                .bodyValue("""
+                        {"model":"gruendlich","messages":[{"role":"user","content":"%s"}]}
+                        """.formatted(prompt))
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.model").isEqualTo("claude-3-5-sonnet");
+
+        anthropicMock.verify(1, postRequestedFor(urlEqualTo("/v1/chat/completions")));
+
+        GatewayLedgerRecord row = awaitLedgerRow(traceId);
+        assertThat(row.sourceSystem()).isEqualTo("speclab");
+        assertThat(row.alias()).isEqualTo("gruendlich");
+        assertThat(row.modelId()).isEqualTo("claude-3-5-sonnet");
+        assertThat(row.dataClassification()).isEqualTo("INTERNAL");
+        assertThat(row.traceId()).isEqualTo(traceId);
+        assertThat(row.specRef()).isEqualTo("demo-checkout");
+        assertThat(row.taskRef()).isEqualTo("T-42");
+        assertThat(row.promptSha256()).matches("^[a-f0-9]{64}$");
+        assertThat(row.promptSha256()).doesNotContain("PII");
+        assertThat(row.promptSha256()).doesNotContain("checkout");
+        assertThat(row.fallbackUsed()).isFalse();
+        assertThat(row.promptTokens()).isEqualTo(120);
+        assertThat(row.completionTokens()).isEqualTo(80);
+        assertThat(row.costEur()).isGreaterThan(BigDecimal.ZERO);
+        assertThat(row.status()).isEqualTo("OK");
+        assertThat(row.durationMs()).isNotNull().isGreaterThanOrEqualTo(0);
+
+        LlmRunEvent event = awaitLlmRunEvent(traceId);
+        assertThat(event.eventType()).isEqualTo("llm.run");
+        assertThat(event.traceId()).isEqualTo(traceId);
+        assertThat(event.payload()).containsEntry("source_system", "speclab")
+                .containsEntry("alias", "gruendlich")
+                .containsEntry("model_id", "claude-3-5-sonnet")
+                .doesNotContainKeys("prompt", "response", "messages", "content");
+        assertThat(event.asEnvelope().toString()).doesNotContain(prompt);
+        assertThat(event.asEnvelope().toString()).doesNotContain("spec draft");
+    }
+
+    private GatewayLedgerRecord awaitLedgerRow(String traceId) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (System.nanoTime() < deadline) {
+            List<GatewayLedgerRecord> rows = ledgerWriter.findRecent(TestSeeds.TENANT_PAPPLIC, 20);
+            for (GatewayLedgerRecord row : rows) {
+                if (traceId.equals(row.traceId())) {
+                    return row;
+                }
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new AssertionError("No ledger row for trace_id=" + traceId);
+    }
+
+    private LlmRunEvent awaitLlmRunEvent(String traceId) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (System.nanoTime() < deadline) {
+            for (LlmRunEvent event : eventBuffer.snapshot()) {
+                if (traceId.equals(event.traceId())) {
+                    return event;
+                }
+            }
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new AssertionError("No llm.run event for trace_id=" + traceId);
+    }
 }
+
 
