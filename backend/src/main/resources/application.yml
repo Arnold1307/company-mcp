@@ -88,6 +88,12 @@ search:
 company-mcp:
   service-token: ${COMPANY_MCP_SERVICE_TOKEN:}
 
+# WS-03 gateway: LLM rate limit per service client (requests / minute).
+gateway:
+  rate-limit:
+    requests-per-minute: ${GATEWAY_RATE_LIMIT_RPM:120}
+  instance-id: ${GATEWAY_INSTANCE_ID:gateway-1}
+
 springdoc:
   api-docs:
     path: /api-docs

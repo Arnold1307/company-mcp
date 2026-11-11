@@ -73,6 +73,99 @@ class ChatCompletionsControllerTest extends BaseIntegrationTest {
         budgetEventBuffer.clear();
     }
 
+    /** T7: provider slower than alias timeout → 502 {@code PROVIDER_ERROR}, no fallback. */
+    @Test
+    void providerTimeoutWithoutFallback_is502() {
+        aliases.saveAlias(TestSeeds.TENANT_PAPPLIC, new ModelAlias(
+                "flaky",
+                de.papplic.ccr.models.DataClassification.INTERNAL,
+                "gpt-4o",
+                null,
+                400));
+
+        openaiMock.stubFor(post(urlEqualTo("/v1/chat/completions"))
+                .willReturn(aResponse()
+                        .withFixedDelay(2_000)
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {"id":"too-late","object":"chat.completion","created":1,"model":"gpt-4o",
+                                 "choices":[{"index":0,"message":{"role":"assistant","content":"late"},"finish_reason":"stop"}],
+                                 "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}
+                                """)));
+
+        webTestClient.mutate().responseTimeout(Duration.ofSeconds(5)).build()
+                .post().uri("/llm/v1/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .header(ChatCompletionsController.HEADER_TENANT, TestSeeds.TENANT_PAPPLIC.toString())
+                .header(ChatCompletionsController.HEADER_DATA_CLASS, "intern")
+                .bodyValue("""
+                        {"model":"flaky","messages":[{"role":"user","content":"ping"}]}
+                        """)
+                .exchange()
+                .expectStatus().isEqualTo(502)
+                .expectBody()
+                .jsonPath("$.error").isEqualTo(ProviderErrorException.CODE);
+
+        openaiMock.verify(1, postRequestedFor(urlEqualTo("/v1/chat/completions")));
+    }
+
+    /** T7: primary times out, registry fallback succeeds → 200 and ledger {@code fallback_used}. */
+    @Test
+    void providerTimeoutWithFallback_usesFallbackAndMarksLedger() {
+        String traceId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa1";
+        aliases.saveAlias(TestSeeds.TENANT_PAPPLIC, new ModelAlias(
+                "resilient",
+                de.papplic.ccr.models.DataClassification.INTERNAL,
+                "claude-3-5-sonnet",
+                "gpt-4o",
+                400));
+
+        anthropicMock.stubFor(post(urlEqualTo("/v1/chat/completions"))
+                .willReturn(aResponse()
+                        .withFixedDelay(2_000)
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {"id":"primary-late","object":"chat.completion","created":1,"model":"claude-3-5-sonnet",
+                                 "choices":[{"index":0,"message":{"role":"assistant","content":"late"},"finish_reason":"stop"}],
+                                 "usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}
+                                """)));
+        openaiMock.stubFor(post(urlEqualTo("/v1/chat/completions"))
+                .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                        .withBody("""
+                                {"id":"fallback-ok","object":"chat.completion","created":2,"model":"gpt-4o",
+                                 "choices":[{"index":0,"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}],
+                                 "usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}
+                                """)));
+
+        webTestClient.mutate().responseTimeout(Duration.ofSeconds(5)).build()
+                .post().uri("/llm/v1/chat/completions")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .header(ChatCompletionsController.HEADER_TENANT, TestSeeds.TENANT_PAPPLIC.toString())
+                .header(ChatCompletionsController.HEADER_DATA_CLASS, "intern")
+                .header(ChatCompletionsController.HEADER_TRACE_ID, traceId)
+                .bodyValue("""
+                        {"model":"resilient","messages":[{"role":"user","content":"ping"}]}
+                        """)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.model").isEqualTo("gpt-4o")
+                .jsonPath("$.choices[0].message.content").isEqualTo("ok");
+
+        anthropicMock.verify(1, postRequestedFor(urlEqualTo("/v1/chat/completions")));
+        openaiMock.verify(1, postRequestedFor(urlEqualTo("/v1/chat/completions")));
+
+        GatewayLedgerRecord row = awaitLedgerRow(traceId);
+        assertThat(row.alias()).isEqualTo("resilient");
+        assertThat(row.modelId()).isEqualTo("gpt-4o");
+        assertThat(row.fallbackUsed()).isTrue();
+        assertThat(row.status()).isEqualTo("OK");
+    }
+
     @Test
     void personalDataToDisallowedProviderIs403() {
         aliases.saveAlias(TestSeeds.TENANT_PAPPLIC, new ModelAlias(
