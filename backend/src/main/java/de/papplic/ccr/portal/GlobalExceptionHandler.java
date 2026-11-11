@@ -1,5 +1,8 @@
 package de.papplic.ccr.portal;
 
+import de.papplic.ccr.gateway.DataClassNotAllowedException;
+import de.papplic.ccr.gateway.ProviderErrorException;
+import de.papplic.ccr.gateway.UnknownAliasException;
 import de.papplic.ccr.iam.exception.ForbiddenException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolationException;
@@ -78,6 +81,24 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleForbidden(ForbiddenException e) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "FORBIDDEN", "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(UnknownAliasException.class)
+    public ResponseEntity<Map<String, String>> handleUnknownAlias(UnknownAliasException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", e.getCode(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(DataClassNotAllowedException.class)
+    public ResponseEntity<Map<String, String>> handleDataClassNotAllowed(DataClassNotAllowedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", e.getCode(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(ProviderErrorException.class)
+    public ResponseEntity<Map<String, String>> handleProviderError(ProviderErrorException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", e.getCode(), "message", e.getMessage()));
     }
 
     @ExceptionHandler(IllegalStateException.class)

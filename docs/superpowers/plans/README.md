@@ -18,3 +18,4 @@
 | 2026-10-27 | Item Workflow 2.1 Draft Edit/Delete | done | [`2026-10-27-tpr-item-workflow-2-1-draft-edit-delete.md`](2026-10-27-tpr-item-workflow-2-1-draft-edit-delete.md) |
 | 2026-10-27 | Item Workflow 2.2 Rollback | done | [`2026-10-27-tpr-item-workflow-2-2-rollback.md`](2026-10-27-tpr-item-workflow-2-2-rollback.md) |
 | 2026-10-27 | Publish Preview | done | [`2026-10-27-tpr-publish-preview.md`](2026-10-27-tpr-publish-preview.md) |
+| 2026-11-10 | WS-03 KI-Gateway | active | [`2026-11-10-ws03-ki-gateway.md`](2026-11-10-ws03-ki-gateway.md) |
