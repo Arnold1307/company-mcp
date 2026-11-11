@@ -17,3 +17,10 @@ company-mcp:
 search:
   indexing:
     enabled: false
+
+# High enough that gateway integration suites do not trip the LLM rate limit.
+# RateLimitFilterTest covers the n+1 → 429 path with a dedicated low limit.
+gateway:
+  rate-limit:
+    requests-per-minute: 10000
+
