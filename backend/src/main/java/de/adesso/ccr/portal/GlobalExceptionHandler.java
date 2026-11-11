@@ -1,5 +1,6 @@
 package de.adesso.ccr.portal;
 
+import de.adesso.ccr.gateway.BudgetExceededException;
 import de.adesso.ccr.gateway.DataClassNotAllowedException;
 import de.adesso.ccr.gateway.ProviderErrorException;
 import de.adesso.ccr.gateway.UnknownAliasException;
@@ -98,6 +99,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ProviderErrorException.class)
     public ResponseEntity<Map<String, String>> handleProviderError(ProviderErrorException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", e.getCode(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(BudgetExceededException.class)
+    public ResponseEntity<Map<String, String>> handleBudgetExceeded(BudgetExceededException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(Map.of("error", e.getCode(), "message", e.getMessage()));
     }
 
