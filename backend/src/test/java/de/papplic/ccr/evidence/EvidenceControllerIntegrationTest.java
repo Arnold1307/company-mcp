@@ -2,8 +2,18 @@ package de.papplic.ccr.evidence;
 
 import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
+import de.papplic.ccr.iam.AppUser;
+import de.papplic.ccr.iam.AppUserRepository;
+import de.papplic.ccr.iam.PatAuthenticationManager;
+import de.papplic.ccr.iam.PersonalAccessToken;
+import de.papplic.ccr.iam.PersonalAccessTokenRepository;
+import de.papplic.ccr.iam.Role;
+import de.papplic.ccr.iam.RoleBinding;
+import de.papplic.ccr.iam.RoleBindingRepository;
+import de.papplic.ccr.iam.ScopeType;
 import de.papplic.ccr.portal.ServiceTokenGuard;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,6 +24,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,6 +54,17 @@ class EvidenceControllerIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private AppUserRepository userRepo;
+
+    @Autowired
+    private RoleBindingRepository roleBindingRepo;
+
+    @Autowired
+    private PersonalAccessTokenRepository tokenRepo;
+
+    private final List<UUID> createdUsers = new ArrayList<>();
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -208,6 +231,97 @@ class EvidenceControllerIntegrationTest extends BaseIntegrationTest {
         webTestClient.get().uri(RELEASES + "/{id}", unknown)
                 .header(AUTH, "Bearer " + TestSeeds.ALICE_TOKEN)
                 .exchange().expectStatus().isNotFound();
+    }
+
+    @Test
+    void auditor_can_read_json_html_and_pdf_but_cannot_build() {
+        Scenario s = seedRelease("Freigabe Test");
+        build(s.releaseId(), TestSeeds.ALICE_TOKEN).expectStatus().isCreated();
+        String auditor = userWithTenantRole("AUDITOR");
+
+        webTestClient.get().uri(RELEASES + "/{id}", s.releaseId())
+                .header(AUTH, "Bearer " + auditor)
+                .exchange().expectStatus().isOk();
+        webTestClient.get().uri(RELEASES + "/{id}.html", s.releaseId())
+                .header(AUTH, "Bearer " + auditor)
+                .exchange().expectStatus().isOk();
+        webTestClient.get().uri(RELEASES + "/{id}.pdf", s.releaseId())
+                .header(AUTH, "Bearer " + auditor)
+                .exchange().expectStatus().isOk()
+                .expectBody(byte[].class)
+                .value(pdf -> assertThat(new String(pdf, 0, 4, StandardCharsets.US_ASCII)).isEqualTo("%PDF"));
+
+        build(s.releaseId(), auditor).expectStatus().isForbidden();
+    }
+
+    @Test
+    void viewer_cannot_read_json_html_or_pdf() {
+        Scenario s = seedRelease("Freigabe Test");
+        build(s.releaseId(), TestSeeds.ALICE_TOKEN).expectStatus().isCreated();
+        String viewer = userWithTenantRole("VIEWER");
+
+        webTestClient.get().uri(RELEASES + "/{id}", s.releaseId())
+                .header(AUTH, "Bearer " + viewer)
+                .exchange().expectStatus().isForbidden();
+        webTestClient.get().uri(RELEASES + "/{id}.html", s.releaseId())
+                .header(AUTH, "Bearer " + viewer)
+                .exchange().expectStatus().isForbidden();
+        webTestClient.get().uri(RELEASES + "/{id}.pdf", s.releaseId())
+                .header(AUTH, "Bearer " + viewer)
+                .exchange().expectStatus().isForbidden();
+    }
+
+    @AfterEach
+    void removeCreatedUsers() {
+        if (createdUsers.isEmpty()) {
+            return;
+        }
+        transactionTemplate.executeWithoutResult(status -> {
+            activate(TestSeeds.TENANT_PAPPLIC);
+            for (UUID userId : createdUsers) {
+                roleBindingRepo.findByUserId(userId).forEach(roleBindingRepo::delete);
+                tokenRepo.findByUserId(userId).forEach(tokenRepo::delete);
+                userRepo.findById(userId).ifPresent(userRepo::delete);
+            }
+        });
+        createdUsers.clear();
+    }
+
+    /**
+     * Legt einen eigenen Testbenutzer mit Tenant-Rolle und PAT an und liefert den Roh-Token.
+     * E-Mail-Adresse nur auf der Domain example.test.
+     */
+    private String userWithTenantRole(String roleName) {
+        String suffix = randomHex(8).toLowerCase();
+        String username = "evidence-" + roleName.toLowerCase() + "-" + suffix;
+        String rawToken = "ccr_" + (randomHex(32) + randomHex(8)).toLowerCase();
+        return transactionTemplate.execute(status -> {
+            activate(TestSeeds.TENANT_PAPPLIC);
+            AppUser user = new AppUser();
+            user.setTenantId(TestSeeds.TENANT_PAPPLIC);
+            user.setUsername(username);
+            user.setEmail(username + "@example.test");
+            user.setPasswordHash("unused");
+            UUID userId = userRepo.saveAndFlush(user).getId();
+            createdUsers.add(userId);
+
+            RoleBinding binding = new RoleBinding();
+            binding.setTenantId(TestSeeds.TENANT_PAPPLIC);
+            binding.setUserId(userId);
+            binding.setScopeType(ScopeType.TENANT);
+            binding.setScopeId(TestSeeds.TENANT_PAPPLIC);
+            binding.setRole(Role.valueOf(roleName));
+            roleBindingRepo.saveAndFlush(binding);
+
+            PersonalAccessToken pat = new PersonalAccessToken();
+            pat.setTenantId(TestSeeds.TENANT_PAPPLIC);
+            pat.setUserId(userId);
+            pat.setName("evidence-test");
+            pat.setTokenHash(PatAuthenticationManager.sha256Hex(rawToken));
+            pat.setTokenPrefix(rawToken.substring(0, 8));
+            tokenRepo.saveAndFlush(pat);
+            return rawToken;
+        });
     }
 
     // ---- Hilfsfunktionen ----------------------------------------------------
