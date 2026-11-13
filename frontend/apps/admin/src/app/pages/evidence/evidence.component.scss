@@ -1,0 +1,90 @@
+.evidence-page__head {
+  margin-bottom: 2rem;
+}
+
+.evidence-page__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 600;
+  color: var(--tpr-text-primary, #0f172a);
+}
+
+.evidence-page__sub {
+  margin: 0;
+  color: var(--tpr-text-secondary, #64748b);
+  max-width: 640px;
+}
+
+.evidence-section {
+  margin-bottom: 2.5rem;
+
+  &__title {
+    margin: 0 0 1rem;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+}
+
+.evidence-empty {
+  color: var(--tpr-text-secondary, #64748b);
+}
+
+.evidence-table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th,
+  td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--tpr-border, #e2e8f0);
+  }
+}
+
+// Traffic light: green for complete, amber for gaps.
+.evidence-badge {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border: 1px solid transparent;
+
+  &--complete {
+    color: #166534;
+    background: #dcfce7;
+    border-color: #86efac;
+  }
+
+  &--gaps {
+    color: #92400e;
+    background: #fef3c7;
+    border-color: #fcd34d;
+  }
+}
+
+.evidence-downloads a {
+  margin-right: 0.75rem;
+}
+
+.evidence-gaps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.evidence-gap {
+  display: grid;
+  grid-template-columns: minmax(200px, auto) 1fr 1fr;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--tpr-border, #e2e8f0);
+  border-radius: 6px;
+  align-items: baseline;
+
+  &__reason {
+    color: var(--tpr-text-secondary, #64748b);
+  }
+}

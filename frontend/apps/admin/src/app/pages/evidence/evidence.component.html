@@ -1,0 +1,102 @@
+<header class="evidence-page__head">
+  <h1 class="evidence-page__title">Nachweise</h1>
+  <p class="evidence-page__sub">
+    Nachweis je Release: jede Änderung bis zur freigegebenen Anforderung. Ein Release ist
+    <strong>vollständig</strong>, wenn keine Station fehlt, sonst <strong>mit Lücken</strong>. Die Lücken werden namentlich aufgeführt.
+  </p>
+</header>
+
+@if (loading()) {
+  <div class="tpr-state" aria-busy="true"><p>Lade Nachweise…</p></div>
+} @else if (unavailable()) {
+  <div class="tpr-state" data-testid="evidence-unavailable">
+    <p>
+      Die Release-Liste ist noch nicht verfügbar: Das Backend beantwortet
+      <code>GET /api/v1/evidence/releases</code> noch nicht. Die Seite füllt sich, sobald der Endpunkt bereitsteht.
+    </p>
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="load()">Erneut laden</button>
+  </div>
+} @else if (error()) {
+  <div class="tpr-state tpr-state--error" role="alert">
+    <p>{{ error() }}</p>
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="load()">Erneut versuchen</button>
+  </div>
+} @else if (releases().length === 0) {
+  <p class="evidence-empty" data-testid="evidence-empty">
+    Noch kein Nachweis vorhanden. Er entsteht, wenn ein Release deployt wird.
+  </p>
+} @else {
+  @for (group of groups(); track group.projectSlug) {
+    <section class="evidence-section" [attr.aria-label]="'Projekt ' + group.projectSlug">
+      <h2 class="evidence-section__title" data-testid="evidence-project">{{ group.projectSlug }}</h2>
+      <div class="table-container">
+        <table class="evidence-table">
+          <thead>
+            <tr>
+              <th>Release</th>
+              <th>Erstellt</th>
+              <th>Ampel</th>
+              <th>Download</th>
+              <th class="text-right">Lücken</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (release of group.releases; track release.releaseId) {
+              <tr>
+                <td class="font-medium">{{ release.releaseId }}</td>
+                <td>{{ release.builtAt | date: 'short' }}</td>
+                <td>
+                  <span class="evidence-badge"
+                        [class.evidence-badge--complete]="release.status === 'complete'"
+                        [class.evidence-badge--gaps]="release.status === 'with_gaps'"
+                        data-testid="evidence-status">{{ statusLabel(release.status) }}</span>
+                </td>
+                <td class="evidence-downloads">
+                  <a [href]="links(release.releaseId).json" target="_blank" rel="noopener"
+                     [attr.data-testid]="'evidence-download-json-' + release.releaseId">JSON</a>
+                  <a [href]="links(release.releaseId).html" target="_blank" rel="noopener"
+                     [attr.data-testid]="'evidence-download-html-' + release.releaseId">HTML</a>
+                  <a [href]="links(release.releaseId).pdf" target="_blank" rel="noopener"
+                     [attr.data-testid]="'evidence-download-pdf-' + release.releaseId">PDF</a>
+                </td>
+                <td class="text-right">
+                  <button type="button" class="tpr-btn tpr-btn--ghost"
+                          [attr.aria-expanded]="openReleaseId() === release.releaseId"
+                          [attr.data-testid]="'evidence-details-' + release.releaseId"
+                          (click)="toggleDetails(release.releaseId)">
+                    {{ openReleaseId() === release.releaseId ? 'Schließen' : 'Lücken anzeigen' }}
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (openReleaseId(); as openId) {
+    <section class="evidence-section evidence-detail" [attr.aria-label]="'Lücken von ' + openId">
+      <h2 class="evidence-section__title">Lücken von {{ openId }}</h2>
+      @if (detailLoading()) {
+        <p aria-busy="true">Lade Lücken…</p>
+      } @else if (detailError()) {
+        <p class="form-error" role="alert">{{ detailError() }}</p>
+      } @else if (detail(); as doc) {
+        @if (doc.gaps.length === 0) {
+          <p class="evidence-empty" data-testid="evidence-no-gaps">Keine Lücken: alle Stationen sind belegt.</p>
+        } @else {
+          <ul class="evidence-gaps">
+            @for (gap of doc.gaps; track gap.code + gap.subject) {
+              <li class="evidence-gap" data-testid="evidence-gap">
+                <code>{{ gap.code }}</code>
+                <span class="evidence-gap__subject">{{ gap.subject }}</span>
+                <span class="evidence-gap__reason">{{ gap.reason }}</span>
+              </li>
+            }
+          </ul>
+        }
+      }
+    </section>
+  }
+}
