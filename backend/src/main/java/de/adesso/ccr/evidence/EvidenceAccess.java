@@ -9,11 +9,8 @@ import java.util.List;
 /**
  * Rechte für Nachweise (WS-06 T7, Spec A-7).
  *
- * <p>Lesen: {@link #AUTHORITY_AUDITOR} oder {@link #AUTHORITY_ADMIN}. Bauen: nur {@link #AUTHORITY_ADMIN}.
- *
- * <p>Lücke: Die Rolle AUDITOR fehlt im Java-Enum {@code iam.Role}. Eine Bindung mit dem Wert AUDITOR
- * würde beim Laden der Rollen scheitern, deshalb ist sie heute nicht vergebbar. Die Konstante hält die
- * Prüfung bereit, sobald {@code Role} erweitert wird. Projektmitglieder erhalten bewusst kein Leserecht,
+ * <p>Lesen: {@link #AUTHORITY_AUDITOR} oder {@link #AUTHORITY_ADMIN} (Q-5). Bauen: nur {@link #AUTHORITY_ADMIN}.
+ * Die Rolle AUDITOR ist in {@code iam.Role} enthalten. Projektmitglieder erhalten bewusst kein Leserecht,
  * bis der Nachweis einem Projekt zugeordnet ist (siehe Bericht).
  */
 public final class EvidenceAccess {
