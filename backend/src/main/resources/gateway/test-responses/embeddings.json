@@ -1,0 +1,15 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "object": "embedding",
+      "index": 0,
+      "embedding": [0.01, 0.02, 0.03, 0.04]
+    }
+  ],
+  "model": "test",
+  "usage": {
+    "prompt_tokens": 1,
+    "total_tokens": 1
+  }
+}
