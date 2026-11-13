@@ -1,0 +1,26 @@
+{
+  "event_id": "82337fab-4a35-4006-99c5-4d4d275b97ed",
+  "event_type": "review.completed",
+  "occurred_at": "2026-11-13T20:48:24.176+00:00",
+  "trace_id": "76d6eb15e222655c7fc427a75e3178ab",
+  "source": {
+    "system": "pruefstand",
+    "instance": "pruefstand-cli"
+  },
+  "payload": {
+    "project": "sdlc-sample",
+    "commit_sha": "0123456789abcdef0123456789abcdef01234567",
+    "rule_version": "1",
+    "findings_total": 0,
+    "findings_by_severity": {
+      "critical": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0,
+      "info": 0
+    },
+    "report_sha256": "1b416d0938c9a0012f9d872a77c6e9ea077a5769f46208508b0650e16a18a086",
+    "task_ref": "TASK-1",
+    "merge_commit": "bbbbbbb"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "event_id": "f24a3600-c259-4565-9e78-ae9ba5c5a231",
+  "event_type": "wiki.updated",
+  "occurred_at": "2026-11-13T20:43:52.201Z",
+  "trace_id": "75143fe8282384ced1c501adb1a63cb5",
+  "source": {
+    "system": "openwiki",
+    "instance": "hub"
+  },
+  "payload": {
+    "page": "passwd-reset.md",
+    "revision": "3f9c2a1b7d4e5f60718293a4b5c6d7e8f9012345",
+    "spec_ref": {
+      "ref": "specs/passwd-reset",
+      "version": 2,
+      "checksum": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "spec_ref": {
+    "ref": "specs/passwd-reset",
+    "version": 2,
+    "checksum": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
