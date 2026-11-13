@@ -255,6 +255,27 @@ class EvidenceControllerIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void release_manager_can_read_json_html_and_pdf_but_cannot_build() {
+        Scenario s = seedRelease("Freigabe Test");
+        build(s.releaseId(), TestSeeds.ALICE_TOKEN).expectStatus().isCreated();
+        String releaseManager = userWithTenantRole("RELEASE_MANAGER");
+
+        webTestClient.get().uri(RELEASES + "/{id}", s.releaseId())
+                .header(AUTH, "Bearer " + releaseManager)
+                .exchange().expectStatus().isOk();
+        webTestClient.get().uri(RELEASES + "/{id}.html", s.releaseId())
+                .header(AUTH, "Bearer " + releaseManager)
+                .exchange().expectStatus().isOk();
+        webTestClient.get().uri(RELEASES + "/{id}.pdf", s.releaseId())
+                .header(AUTH, "Bearer " + releaseManager)
+                .exchange().expectStatus().isOk()
+                .expectBody(byte[].class)
+                .value(pdf -> assertThat(new String(pdf, 0, 4, StandardCharsets.US_ASCII)).isEqualTo("%PDF"));
+
+        build(s.releaseId(), releaseManager).expectStatus().isForbidden();
+    }
+
+    @Test
     void viewer_cannot_read_json_html_or_pdf() {
         Scenario s = seedRelease("Freigabe Test");
         build(s.releaseId(), TestSeeds.ALICE_TOKEN).expectStatus().isCreated();
