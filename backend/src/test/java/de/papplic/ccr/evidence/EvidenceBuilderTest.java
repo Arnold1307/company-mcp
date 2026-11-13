@@ -158,6 +158,62 @@ class EvidenceBuilderTest {
                 "CRITERION_WITHOUT_EVIDENCE", "SPEC-GP-PASSWD AK-2", "AK-2 ohne Testbeleg"));
     }
 
+    // ---- Sender-Vertrag review.completed und wiki.updated --------------------
+
+    @Test
+    void review_ohne_task_ref_und_merge_commit_wird_nicht_zugeordnet_und_ist_luecke_kein_fehler() {
+        EvidenceEvent unlinked = event(11, "review.completed", "2026-11-13T18:42:00Z", null, Map.of(
+                "project", "sdlc-sample",
+                "commit_sha", "0123456789abcdef0123456789abcdef01234567",
+                "rule_version", "1",
+                "findings_total", 0,
+                "findings_by_severity", Map.of("critical", 0, "high", 0, "medium", 0, "low", 0, "info", 0),
+                "report_sha256", "1b416d0938c9a0012f9d872a77c6e9ea077a5769f46208508b0650e16a18a086"));
+        List<EvidenceEvent> events = List.of(
+                specApproved(1),
+                taskDone(10, "TASK-1", "bbbbbbb", "2026-11-13T18:40:00Z"),
+                unlinked,
+                mergeApproved(12, "TASK-1", "bbbbbbb", "2026-11-13T18:45:00Z"));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.changes().getFirst().reviewReport()).isNull();
+        assertThat(doc.status()).isEqualTo("with_gaps");
+        assertThat(doc.gaps()).contains(new EvidenceDocument.Gap(
+                "MERGE_WITHOUT_REVIEW_REPORT", "TASK-1 / bbbbbbb", "kein Prüfstand-Bericht"));
+    }
+
+    @Test
+    void wiki_updated_mit_spec_ref_ohne_spec_approved_erzeugt_spec_luecke() {
+        EvidenceEvent wiki = event(20, "wiki.updated", "2026-11-13T20:43:52Z", SPEC, Map.of(
+                "page", "passwd-reset.md",
+                "revision", "3f9c2a1b7d4e5f60718293a4b5c6d7e8f9012345"));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, List.of(wiki), null);
+
+        assertThat(doc.specs()).singleElement()
+                .satisfies(spec -> assertThat(spec.approvals()).isEmpty());
+        assertThat(doc.gaps()).containsExactly(new EvidenceDocument.Gap(
+                "SPEC_WITHOUT_APPROVAL", "SPEC-GP-PASSWD", "kein spec.approved (Gate 1)"));
+        assertThat(doc.knowledge()).hasSize(1);
+    }
+
+    @Test
+    void wiki_updated_mit_spec_ref_zu_freigegebener_spec_erzeugt_keine_spec_luecke() {
+        EvidenceEvent wiki = event(20, "wiki.updated", "2026-11-13T20:43:52Z", SPEC, Map.of(
+                "page", "passwd-reset.md",
+                "revision", "3f9c2a1b7d4e5f60718293a4b5c6d7e8f9012345"));
+        List<EvidenceEvent> events = new ArrayList<>(completeEvents());
+        events.add(wiki);
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.specs()).singleElement()
+                .satisfies(spec -> assertThat(spec.approvals()).hasSize(1));
+        assertThat(doc.gaps()).isEmpty();
+        assertThat(doc.status()).isEqualTo("complete");
+    }
+
     // ---- Revision und Kette --------------------------------------------------
 
     @Test
@@ -241,8 +297,8 @@ class EvidenceBuilderTest {
         return event(n, "review.completed", at, SPEC, Map.of(
                 "task_ref", task,
                 "merge_commit", mergeCommit,
-                "hash", "sha256:bd7bb7cc3ff67041092938407bc5bcc7b0ab438585c81c626ced29865c6055f4",
-                "findings", Map.of("critical", 0, "high", 1, "medium", 2, "low", 3),
+                "report_sha256", "sha256:bd7bb7cc3ff67041092938407bc5bcc7b0ab438585c81c626ced29865c6055f4",
+                "findings_by_severity", Map.of("critical", 0, "high", 1, "medium", 2, "low", 3, "info", 4),
                 "criterion_coverage", List.of(
                         Map.of("criterion_id", "AK-1", "status", "covered"),
                         Map.of("criterion_id", "AK-2", "status", "covered"),

@@ -40,9 +40,11 @@ import java.util.UUID;
  *       Zeitpunkt der Freigabe ist {@code occurred_at}.</li>
  *   <li>{@code task.done} (task_ref, spec_ref): {@code commits}, {@code merge_commit}. Ein Merge liegt vor,
  *       wenn {@code merge_commit} gesetzt ist.</li>
- *   <li>{@code review.completed} (spec_ref): {@code task_ref}, {@code merge_commit}, {@code hash},
- *       {@code findings} (critical, high, medium, low), {@code criterion_coverage} (criterion_id, status),
- *       {@code criterion_evidence} (Map: Kriterium -&gt; Liste der Belege).</li>
+ *   <li>{@code review.completed} (spec_ref): {@code task_ref}, {@code merge_commit} (optional: fehlen sie,
+ *       ist die Pruefung keinem Merge zugeordnet), {@code report_sha256}, {@code findings_by_severity}
+ *       (critical, high, medium, low; {@code info} wird ignoriert), {@code criterion_coverage} (criterion_id, status),
+ *       {@code criterion_evidence} (Map: Kriterium -&gt; Liste der Belege). Namen nach
+ *       sdlc-contracts {@code review-completed.payload.schema.json}.</li>
  *   <li>{@code merge.approved}: {@code task_ref}, {@code merge_commit}, {@code approved_by}.</li>
  *   <li>{@code review.feedback}: {@code task_ref}, {@code id}, {@code decision}, {@code by}.</li>
  *   <li>{@code llm.run} (spec_ref, Pflicht): {@code task_ref}, {@code service}, {@code model},
@@ -190,13 +192,13 @@ public final class EvidenceBuilder {
         if (latest == null) {
             return null;
         }
-        Map<?, ?> findings = requireMap(latest, "findings");
+        Map<?, ?> findings = requireMap(latest, "findings_by_severity");
         List<CriterionCoverage> coverage = new ArrayList<>();
         for (Map<?, ?> item : mapList(latest, "criterion_coverage")) {
             coverage.add(new CriterionCoverage(mapText(item, "criterion_id", latest), mapText(item, "status", latest)));
         }
         return new ReviewReport(
-                requireText(latest, "hash"),
+                requireText(latest, "report_sha256"),
                 new Findings(
                         intValue(findings, "critical", latest),
                         intValue(findings, "high", latest),
