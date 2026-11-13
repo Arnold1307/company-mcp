@@ -277,6 +277,9 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 - `POST /tokens` — Create PAT (body: name required, max 255; expiresAt optional ISO-8601). Returns full token once. Invalid input → 400.
 - `DELETE /tokens/{tokenId}` — Revoke one of your own PATs. Another user's token returns 404, the same as an unknown id (no existence oracle).
 
+### Events (WS-06, sdlc-event/v1)
+- `POST /api/v1/events` — sdlc-event/v1 intake from service senders. Headers: `X-Company-Mcp-Token` (ServiceTokenGuard, not a PAT) and `X-SDLC-Tenant-Id`. Answers with a sdlc-receipt/v1 body (`accepted` 201, `duplicate` 200 for the same event_id with identical content, `rejected` 400 for `SCHEMA_INVALID`, 409 `EVENT_ID_CONFLICT` for the same event_id with different content). Storage: table `sdlc_event` (V20), RLS per tenant, append-only (no UPDATE/DELETE grant plus trigger). Validation uses the `de.sdlc:sdlc-contracts:1.0.0` records; CI checks out tag `v1.0.0`.
+
 ### Analytics (Dashboard)
 - `GET /analytics/top-items?limit=10&from=2026-01-01&to=2026-12-31` — most-used items, ranked by event count (`from`/`to` optional, inclusive, default last 30 days)
 - `GET /analytics/daily-activity?from=...&to=...` — event counts per UTC day (sparse: days without events are omitted)

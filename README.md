@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit Web-Portal für **T**ools, **P**rompts und **R**esources. Unternehmen, Projekte und einzelne Personen pflegen ihre Agenten-Bausteine an einer Stelle; jeder Agent bekommt über MCP genau den Satz, der für ihn gilt (Vorrang USER > PROJECT > TENANT).
 
-**Stand 05.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Tests: Backend 269, Frontend 228 grün.
+**Stand 13.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Seit 11.11. KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback (WS-03 T1–T7); seit 13.11. Ereignisspeicher `POST /api/v1/events` für `sdlc-event/v1` (WS-06 T2, lokal, nicht committet). Tests: Backend 367 grün (lokal 13.11.); Frontend zuletzt 228 grün (05.11., nicht neu geprüft).
 
 ## Funktionen
 

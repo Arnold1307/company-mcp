@@ -56,6 +56,14 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <!-- Shared sdlc-event/v1 and sdlc-receipt/v1 types (WS-06 T2). Pinned to the tagged
+             release v1.0.0; CI checks out that tag and installs it before the build. -->
+        <dependency>
+            <groupId>de.sdlc</groupId>
+            <artifactId>sdlc-contracts</artifactId>
+            <version>1.0.0</version>
+        </dependency>
+
         <!-- OAuth2 / OIDC client (Entra ID login, reactive). Brings in
              spring-security-oauth2-client, -core and -jose (JWT decoding). -->
         <dependency>
@@ -142,6 +150,12 @@
             <artifactId>wiremock-standalone</artifactId>
             <version>3.13.1</version>
             <scope>test</scope>
+        </dependency>
+        <!-- PDF-Nachweis (WS-06 T7): HTML aus EvidenceHtmlRenderer rendern. -->
+        <dependency>
+            <groupId>com.openhtmltopdf</groupId>
+            <artifactId>openhtmltopdf-pdfbox</artifactId>
+            <version>1.0.10</version>
         </dependency>
     </dependencies>
 

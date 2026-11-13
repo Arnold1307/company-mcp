@@ -43,6 +43,10 @@ public class SecurityConfig {
                         .pathMatchers("/api/v1/models/comparisons").permitAll()
                         // Cost reporting is written by the agent runtime and guarded by ServiceTokenGuard
                         .pathMatchers(HttpMethod.POST, "/api/v1/analytics/kosten").permitAll()
+                        // sdlc-event/v1 intake from service senders, guarded by ServiceTokenGuard (WS-06 T2)
+                        .pathMatchers(HttpMethod.POST, "/api/v1/events").permitAll()
+                        // Alertmanager-Webhook (WS-23 T4, A-4): kein PAT, ServiceTokenGuard regelt den Zugriff
+                        .pathMatchers(HttpMethod.POST, "/api/v1/incidents/webhook").permitAll()
                         .pathMatchers("/api/**").authenticated()
                         .anyExchange().permitAll())
                 // OAuth2 / OIDC login (Entra ID). The reactive oauth2Login filter runs at
