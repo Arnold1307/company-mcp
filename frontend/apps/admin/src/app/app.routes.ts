@@ -84,6 +84,11 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'evidence',
+        loadComponent: () =>
+          import('./pages/evidence/evidence.component').then((m) => m.EvidenceComponent),
+      },
+      {
         path: 'projects',
         loadComponent: () =>
           import('./pages/projects/projects.component').then(
