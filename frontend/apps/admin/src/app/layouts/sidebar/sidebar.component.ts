@@ -57,6 +57,7 @@ export class SidebarComponent {
     { label: 'Tokens', path: '/admin/tokens', icon: '🔑' },
     { label: 'Projects', path: '/admin/projects', icon: '▦' },
     { label: 'Governance', path: '/admin/governance', icon: '⚖' },
+    { label: 'Nachweise', path: '/admin/evidence', icon: '✔' },
   ];
 
   readonly navItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
