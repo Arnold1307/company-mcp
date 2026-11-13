@@ -3,34 +3,58 @@ package de.adesso.ccr.gateway;
 import de.adesso.ccr.models.ApprovedModel;
 import de.adesso.ccr.models.DataClassification;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.SignalType;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Resolves alias, checks budget, calls provider, writes ledger (WS-03 T2–T7).
- * On provider failure retries once with the registry fallback when present.
+ * Resolves alias, checks budget, calls provider, writes ledger (WS-03 T2–T8).
+ * Alias {@code test} is served from classpath files without a provider call.
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class GatewayService {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AliasRegistryService aliasRegistryService;
     private final ProviderClient providerClient;
     private final LedgerWriter ledgerWriter;
     private final BudgetGuard budgetGuard;
+    private final TestResponseCatalog testResponseCatalog;
 
     public OpenAiChatResponse chatCompletions(
             GatewayCallContext context,
             OpenAiChatRequest request) {
         long started = System.nanoTime();
-        AliasResolution resolved = resolve(context, request);
+        AliasResolution resolved = resolve(context, effectiveAlias(context, request == null ? null : request.model()));
         budgetGuard.check(context.tenantId(), context.projectId());
+
+        if (TestResponseCatalog.isTestAlias(resolved.alias())) {
+            OpenAiChatResponse canned = testResponseCatalog.chatCompletions();
+            Integer promptTokens = canned.usage() == null ? null : canned.usage().promptTokens();
+            Integer completionTokens = canned.usage() == null ? null : canned.usage().completionTokens();
+            BigDecimal cost = TokenCostEstimator.estimate(promptTokens, completionTokens);
+            ledgerWriter.writeAsync(buildRecord(
+                    context, resolved, resolved.model(), false,
+                    promptTokens, completionTokens, cost, elapsedMs(started), "OK"));
+            budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
+            return canned;
+        }
 
         ApprovedModel usedModel = resolved.model();
         boolean fallbackUsed = false;
@@ -70,56 +94,236 @@ public class GatewayService {
     public Flux<String> streamChatCompletions(
             GatewayCallContext context,
             OpenAiChatRequest request) {
-        long started = System.nanoTime();
-        AliasResolution resolved = resolve(context, request);
+        AliasResolution resolved = resolve(context, effectiveAlias(context, request == null ? null : request.model()));
         budgetGuard.check(context.tenantId(), context.projectId());
+        // Every subscription represents its own upstream call and owns its accounting state.
+        return Flux.defer(() -> {
+            long started = System.nanoTime();
+            AtomicReference<ApprovedModel> usedModel = new AtomicReference<>(resolved.model());
+            AtomicBoolean fallbackUsed = new AtomicBoolean();
+            AtomicBoolean emitted = new AtomicBoolean();
+            AtomicBoolean done = new AtomicBoolean();
+            AtomicReference<Integer> promptTokens = new AtomicReference<>();
+            AtomicReference<Integer> completionTokens = new AtomicReference<>();
 
-        AtomicReference<ApprovedModel> usedModel = new AtomicReference<>(resolved.model());
-        AtomicBoolean fallbackUsed = new AtomicBoolean(false);
+            Flux<String> primary = Flux.defer(() -> TestResponseCatalog.isTestAlias(resolved.alias())
+                    ? testStream()
+                    : providerClient.streamChatCompletions(resolved.model(), request, resolved.timeoutMs()));
+            Flux<String> withFallback = primary.doOnNext(payload -> emitted.set(true))
+                    .onErrorResume(ProviderErrorException.class, error -> {
+                        // Replaying after a visible delta would concatenate two different answers.
+                        if (resolved.fallback() == null || emitted.get()) {
+                            return Flux.error(error);
+                        }
+                        usedModel.set(resolved.fallback());
+                        fallbackUsed.set(true);
+                        return Flux.defer(() -> providerClient.streamChatCompletions(
+                                resolved.fallback(), request, resolved.timeoutMs()));
+                    });
 
-        Flux<String> primary = providerClient.streamChatCompletions(
-                resolved.model(), request, resolved.timeoutMs());
-
-        Flux<String> withFallback = resolved.fallback() == null
-                ? primary
-                : primary.onErrorResume(ProviderErrorException.class, err -> {
-                    usedModel.set(resolved.fallback());
-                    fallbackUsed.set(true);
-                    return providerClient.streamChatCompletions(
-                            resolved.fallback(), request, resolved.timeoutMs());
-                });
-
-        return withFallback
-                .doOnComplete(() -> ledgerWriter.writeAsync(buildRecord(
-                        context,
-                        resolved,
-                        usedModel.get(),
-                        fallbackUsed.get(),
-                        null,
-                        null,
-                        BigDecimal.ZERO.setScale(4),
-                        elapsedMs(started),
-                        "OK")))
-                .doOnError(err -> ledgerWriter.writeAsync(buildRecord(
-                        context,
-                        resolved,
-                        usedModel.get(),
-                        fallbackUsed.get(),
-                        null,
-                        null,
-                        BigDecimal.ZERO.setScale(4),
-                        elapsedMs(started),
-                        "PROVIDER_ERROR")));
+            return withFallback.doOnNext(payload -> {
+                        if ("[DONE]".equals(payload)) {
+                            done.set(true);
+                        } else {
+                            captureUsage(payload, promptTokens, completionTokens);
+                        }
+                    })
+                    .doFinally(signal -> {
+                        String status = done.get() || signal == SignalType.ON_COMPLETE ? "OK"
+                                : signal == SignalType.CANCEL ? "CANCELLED" : "PROVIDER_ERROR";
+                        BigDecimal cost = TokenCostEstimator.estimate(promptTokens.get(), completionTokens.get());
+                        GatewayLedgerRecord record = buildRecord(context, resolved, usedModel.get(), fallbackUsed.get(),
+                                promptTokens.get(), completionTokens.get(), cost, elapsedMs(started), status);
+                        // JPA budget updates must not block the provider's Netty event loop.
+                        Thread.startVirtualThread(() -> {
+                            ledgerWriter.writeAsync(record);
+                            try {
+                                budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
+                            } catch (RuntimeException error) {
+                                log.warn("Failed to record streaming budget spend for run {}", record.runId(), error);
+                            }
+                        });
+                    });
+        });
     }
 
-    private AliasResolution resolve(GatewayCallContext context, OpenAiChatRequest request) {
-        UUID tenantId = context.tenantId();
-        DataClassification dataClass = context.dataClassification();
-        String alias = context.alias();
-        String effectiveAlias = (alias != null && !alias.isBlank())
-                ? alias
-                : (request != null ? request.model() : null);
-        return aliasRegistryService.resolve(tenantId, effectiveAlias, dataClass);
+    private Flux<String> testStream() {
+        OpenAiChatResponse canned = testResponseCatalog.chatCompletions();
+        String text = canned.choices().getFirst().message().content();
+        return Flux.just(
+                JSON.writeValueAsString(Map.of("id", canned.id(), "object", "chat.completion.chunk", "model", canned.model(),
+                        "choices", List.of(Map.of("index", 0, "delta", Map.of("role", "assistant", "content", text),
+                                "finish_reason", "stop")))),
+                JSON.writeValueAsString(Map.of("id", canned.id(), "object", "chat.completion.chunk", "model", canned.model(),
+                        "choices", List.of(), "usage", canned.usage())),
+                "[DONE]");
+    }
+
+    private static void captureUsage(String payload, AtomicReference<Integer> prompt, AtomicReference<Integer> completion) {
+        try {
+            JsonNode usage = JSON.readTree(payload).path("usage");
+            captureTokenCount(usage.path("prompt_tokens"), prompt);
+            captureTokenCount(usage.path("completion_tokens"), completion);
+        } catch (RuntimeException ignored) {
+            // Passthrough data may be provider-specific. Never store or log its plaintext.
+        }
+    }
+
+    private static void captureTokenCount(JsonNode node, AtomicReference<Integer> target) {
+        if (node.isIntegralNumber() && node.canConvertToInt() && node.intValue() >= 0) {
+            target.set(node.intValue());
+        }
+    }
+
+    public OpenAiEmbeddingResponse embeddings(GatewayCallContext context, OpenAiEmbeddingRequest request) {
+        long started = System.nanoTime();
+        AliasResolution resolved = resolve(context, effectiveAlias(context, request == null ? null : request.model()));
+        budgetGuard.check(context.tenantId(), context.projectId());
+
+        if (TestResponseCatalog.isTestAlias(resolved.alias())) {
+            OpenAiEmbeddingResponse canned = testResponseCatalog.embeddings();
+            Integer promptTokens = canned.usage() == null ? null : canned.usage().promptTokens();
+            BigDecimal cost = TokenCostEstimator.estimate(promptTokens, 0);
+            ledgerWriter.writeAsync(buildRecord(
+                    context, resolved, resolved.model(), false,
+                    promptTokens, 0, cost, elapsedMs(started), "OK"));
+            budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
+            return canned;
+        }
+
+        ApprovedModel usedModel = resolved.model();
+        boolean fallbackUsed = false;
+        try {
+            OpenAiEmbeddingResponse response;
+            try {
+                response = providerClient.embeddings(resolved.model(), request, resolved.timeoutMs());
+            } catch (ProviderErrorException primaryError) {
+                if (resolved.fallback() == null) {
+                    throw primaryError;
+                }
+                usedModel = resolved.fallback();
+                fallbackUsed = true;
+                response = providerClient.embeddings(usedModel, request, resolved.timeoutMs());
+            }
+            Integer promptTokens = response.usage() == null ? null : response.usage().promptTokens();
+            BigDecimal cost = TokenCostEstimator.estimate(promptTokens, 0);
+            ledgerWriter.writeAsync(buildRecord(
+                    context, resolved, usedModel, fallbackUsed,
+                    promptTokens, 0, cost, elapsedMs(started), "OK"));
+            budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
+            return response;
+        } catch (RuntimeException e) {
+            ledgerWriter.writeAsync(buildRecord(
+                    context, resolved, usedModel, fallbackUsed,
+                    null, null, BigDecimal.ZERO.setScale(4), elapsedMs(started), "PROVIDER_ERROR"));
+            throw e;
+        }
+    }
+
+    public Map<String, Object> messages(GatewayCallContext context, AnthropicMessagesRequest request) {
+        if (TestResponseCatalog.isTestAlias(effectiveAlias(context, request == null ? null : request.model()))) {
+            AliasResolution resolved = resolve(context, TestResponseCatalog.ALIAS);
+            budgetGuard.check(context.tenantId(), context.projectId());
+            Map<String, Object> canned = testResponseCatalog.messages();
+            ledgerWriter.writeAsync(buildRecord(
+                    context, resolved, resolved.model(), false,
+                    1, 1, TokenCostEstimator.estimate(1, 1), 0, "OK"));
+            return canned;
+        }
+
+        OpenAiChatRequest openAi = toOpenAiChatRequest(request);
+        OpenAiChatResponse chat = chatCompletions(
+                new GatewayCallContext(
+                        context.tenantId(),
+                        context.projectId(),
+                        context.sourceSystem(),
+                        openAi.model(),
+                        context.dataClassification(),
+                        context.traceId(),
+                        context.specRef(),
+                        context.taskRef(),
+                        context.promptSha256()),
+                openAi);
+        return toAnthropicMessage(chat);
+    }
+
+    public Map<String, Object> listModels(UUID tenantId) {
+        List<String> aliases = aliasRegistryService.listAliasNames(tenantId);
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (String alias : aliases) {
+            if (TestResponseCatalog.isTestAlias(alias) && !testResponseCatalog.isEnabled()) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", alias);
+            item.put("object", "model");
+            item.put("owned_by", "company-mcp");
+            data.add(item);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("object", "list");
+        body.put("data", data);
+        return body;
+    }
+
+    private AliasResolution resolve(GatewayCallContext context, String alias) {
+        if (TestResponseCatalog.isTestAlias(alias)) {
+            testResponseCatalog.requireEnabled();
+        }
+        return aliasRegistryService.resolve(context.tenantId(), alias, context.dataClassification());
+    }
+
+    private static String effectiveAlias(GatewayCallContext context, String requestModel) {
+        if (context.alias() != null && !context.alias().isBlank()) {
+            return context.alias();
+        }
+        return requestModel;
+    }
+
+    private static OpenAiChatRequest toOpenAiChatRequest(AnthropicMessagesRequest request) {
+        if (request == null || request.messages() == null || request.messages().isEmpty()) {
+            throw new IllegalArgumentException("messages must not be empty");
+        }
+        List<OpenAiChatMessage> messages = new ArrayList<>();
+        if (request.system() != null && !request.system().isBlank()) {
+            messages.add(new OpenAiChatMessage("system", request.system(), null, null, null));
+        }
+        for (AnthropicMessagesRequest.Message message : request.messages()) {
+            messages.add(new OpenAiChatMessage(
+                    message.role(),
+                    AnthropicMessagesRequest.contentAsText(message.content()),
+                    null,
+                    null,
+                    null));
+        }
+        return new OpenAiChatRequest(
+                request.model(),
+                messages,
+                request.temperature(),
+                request.maxTokens(),
+                false,
+                null,
+                null);
+    }
+
+    private static Map<String, Object> toAnthropicMessage(OpenAiChatResponse chat) {
+        String text = "";
+        if (chat.choices() != null && !chat.choices().isEmpty()
+                && chat.choices().getFirst().message() != null
+                && chat.choices().getFirst().message().content() != null) {
+            text = chat.choices().getFirst().message().content();
+        }
+        int inputTokens = chat.usage() == null ? 0 : chat.usage().promptTokens();
+        int outputTokens = chat.usage() == null ? 0 : chat.usage().completionTokens();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", chat.id() == null ? "msg_" + UUID.randomUUID() : chat.id());
+        body.put("type", "message");
+        body.put("role", "assistant");
+        body.put("content", List.of(Map.of("type", "text", "text", text)));
+        body.put("model", chat.model());
+        body.put("stop_reason", "end_turn");
+        body.put("usage", Map.of("input_tokens", inputTokens, "output_tokens", outputTokens));
+        return body;
     }
 
     private static GatewayLedgerRecord buildRecord(

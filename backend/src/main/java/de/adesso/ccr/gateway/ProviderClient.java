@@ -1,19 +1,16 @@
 package de.adesso.ccr.gateway;
 
 import de.adesso.ccr.models.ApprovedModel;
-import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -80,16 +77,11 @@ public class ProviderClient {
                 .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON)
                 .bodyValue(upstream)
                 .retrieve()
-                .bodyToFlux(DataBuffer.class)
+                .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {})
                 .timeout(Duration.ofMillis(Math.max(timeoutMs, 1)))
-                .map(buffer -> {
-                    byte[] bytes = new byte[buffer.readableByteCount()];
-                    buffer.read(bytes);
-                    DataBufferUtils.release(buffer);
-                    return new String(bytes, StandardCharsets.UTF_8);
-                })
-                .collect(StringBuilder::new, StringBuilder::append)
-                .flatMapMany(sb -> Flux.fromIterable(extractSseDataPayloads(sb.toString())))
+                .filter(event -> event.data() != null)
+                .map(ServerSentEvent::data)
+                .takeUntil("[DONE]"::equals)
                 .onErrorMap(WebClientResponseException.class, e ->
                         new ProviderErrorException(
                                 "Provider '" + model.provider() + "' returned HTTP " + e.getStatusCode().value(), e))
@@ -98,25 +90,14 @@ public class ProviderClient {
                                 "Provider '" + model.provider() + "' stream failed: " + e.getMessage(), e));
     }
 
-    static List<String> extractSseDataPayloads(String body) {
-        List<String> payloads = new ArrayList<>();
-        if (body == null || body.isBlank()) {
-            return payloads;
-        }
-        for (String rawLine : body.split("\\R")) {
-            String line = rawLine.strip();
-            if (line.startsWith("data:")) {
-                payloads.add(line.substring("data:".length()).strip());
-            }
-        }
-        return payloads;
-    }
-
     private Map<String, Object> buildUpstreamBody(ApprovedModel model, OpenAiChatRequest request, boolean stream) {
         Map<String, Object> upstream = new HashMap<>();
         upstream.put("model", model.modelId());
         upstream.put("messages", request.messages());
         upstream.put("stream", stream);
+        if (stream) {
+            upstream.put("stream_options", Map.of("include_usage", true));
+        }
         if (request.temperature() != null) {
             upstream.put("temperature", request.temperature());
         }
@@ -162,6 +143,40 @@ public class ProviderClient {
             return url.substring(0, url.length() - 1);
         }
         return url;
+    }
+
+    public OpenAiEmbeddingResponse embeddings(ApprovedModel model, OpenAiEmbeddingRequest request, int timeoutMs) {
+        String baseUrl = requireBaseUrl(model.provider());
+        Map<String, Object> upstream = new HashMap<>();
+        upstream.put("model", model.modelId());
+        upstream.put("input", request.input());
+
+        try {
+            OpenAiEmbeddingResponse response = webClientBuilder.build()
+                    .post()
+                    .uri(trimSlash(baseUrl) + "/v1/embeddings")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(upstream)
+                    .retrieve()
+                    .bodyToMono(OpenAiEmbeddingResponse.class)
+                    .block(Duration.ofMillis(Math.max(timeoutMs, 1)));
+            if (response == null) {
+                throw new ProviderErrorException("Empty embeddings response from provider '" + model.provider() + "'.");
+            }
+            return new OpenAiEmbeddingResponse(
+                    response.object(),
+                    response.data(),
+                    model.modelId(),
+                    response.usage());
+        } catch (WebClientResponseException e) {
+            throw new ProviderErrorException(
+                    "Provider '" + model.provider() + "' returned HTTP " + e.getStatusCode().value(), e);
+        } catch (ProviderErrorException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ProviderErrorException(
+                    "Provider '" + model.provider() + "' embeddings call failed: " + e.getMessage(), e);
+        }
     }
 
     /** Test helper: returns a defensive copy of configured URLs. */

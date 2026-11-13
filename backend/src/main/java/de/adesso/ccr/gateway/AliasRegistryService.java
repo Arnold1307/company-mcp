@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -60,6 +61,23 @@ public class AliasRegistryService {
         }
 
         return new AliasResolution(normalizedAlias, classification, model, fallback, mapping.timeoutMs());
+    }
+
+    /** Distinct alias names for a tenant (OpenAI {@code /models} listing). */
+    public List<String> listAliasNames(UUID tenantId) {
+        if (tenantId == null) {
+            return List.of();
+        }
+        return transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            @SuppressWarnings("unchecked")
+            List<String> rows = entityManager.createNativeQuery("""
+                            SELECT DISTINCT alias FROM tpr_model_alias
+                            ORDER BY alias
+                            """)
+                    .getResultList();
+            return List.copyOf(rows);
+        });
     }
 
     /** Upsert alias mapping (used by admin APIs and tests). */
