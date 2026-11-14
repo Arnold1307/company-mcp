@@ -11,6 +11,10 @@ spring:
 # the Testcontainers Postgres connection slots.
 company-mcp:
   service-token: test-service-token
+  observability:
+    review-events:
+      enabled: true
+      tenant-id: a1a1a1a1-0000-4000-8000-000000000001
 
 # The hourly reindex must not fire on its own during integration tests --
 # SearchIntegrationTest drives SearchIndexScheduler#reindexPending() directly.
