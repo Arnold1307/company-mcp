@@ -56,6 +56,16 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
+        <!-- WS-23 T2: Prometheus scrape endpoint for tenant-scoped operational metrics. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+
         <!-- Shared sdlc-event/v1 and sdlc-receipt/v1 types (WS-06 T2). Pinned to the tagged
              release v1.0.0; CI checks out that tag and installs it before the build. -->
         <dependency>

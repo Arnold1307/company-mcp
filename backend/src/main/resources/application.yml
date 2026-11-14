@@ -87,6 +87,20 @@ search:
 # Catalog sync and the model comparison log. An empty value rejects every caller.
 company-mcp:
   service-token: ${COMPANY_MCP_SERVICE_TOKEN:}
+  observability:
+    review-events:
+      enabled: ${COMPANY_MCP_REVIEW_METRICS_ENABLED:false}
+      tenant-id: ${COMPANY_MCP_REVIEW_METRICS_TENANT_ID:}
+      refresh-interval: ${COMPANY_MCP_REVIEW_METRICS_REFRESH_INTERVAL:60000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    prometheus:
+      access: unrestricted
 
 # WS-03 gateway: LLM rate limit per service client (requests / minute).
 gateway:
