@@ -28,6 +28,7 @@ class IncidentWebhookIntegrationTest extends BaseIntegrationTest {
 
     private static final String WEBHOOK = "/api/v1/incidents/webhook";
     private static final String STARTS_AT = "2026-11-13T10:00:00.123456789Z";
+    private static final String ENDS_AT = "2026-11-13T10:07:32.987654321Z";
 
     @Autowired
     private WebTestClient webTestClient;
@@ -81,6 +82,8 @@ class IncidentWebhookIntegrationTest extends BaseIntegrationTest {
                 .expectBody().jsonPath("$.accepted").isEqualTo(1);
 
         assertThat(eventTypes(fp)).containsExactly("alert.resolved");
+        assertThat(occurredAt(fp)).isEqualTo(ENDS_AT);
+        assertThat(payloadEndsAt(fp)).isEqualTo(ENDS_AT);
     }
 
     @Test
@@ -133,14 +136,15 @@ class IncidentWebhookIntegrationTest extends BaseIntegrationTest {
     }
 
     private static String alert(String status, String fingerprint, String service) {
+        String endsAt = "resolved".equals(status) ? ENDS_AT : "0001-01-01T00:00:00Z";
         return """
                 {"status": "%s",
                  "labels": {"alertname": "SLO_nicht_erreichbar", "service": "%s",
                             "severity": "critical", "instance": "%s:8080", "kind": "burn"},
                  "annotations": {"summary": "Dienst %s antwortet nicht"},
-                 "startsAt": "%s", "endsAt": "0001-01-01T00:00:00Z",
+                 "startsAt": "%s", "endsAt": "%s",
                  "generatorURL": "http://prometheus:9090/graph", "fingerprint": "%s"}
-                """.formatted(status, service, service, service, STARTS_AT, fingerprint);
+                """.formatted(status, service, service, service, STARTS_AT, endsAt, fingerprint);
     }
 
     /** Kleinbuchstaben-Hex wie der Fingerprint von Alertmanager. */
@@ -159,6 +163,28 @@ class IncidentWebhookIntegrationTest extends BaseIntegrationTest {
                     .setParameter("fp", fingerprint)
                     .getResultList();
             return rows;
+        });
+    }
+
+    private String occurredAt(String fingerprint) {
+        return transactionTemplate.execute(status -> {
+            activate(TestSeeds.TENANT_PAPPLIC);
+            return (String) entityManager.createNativeQuery(
+                            "SELECT envelope ->> 'occurred_at' FROM sdlc_event "
+                                    + "WHERE envelope -> 'payload' ->> 'fingerprint' = :fp")
+                    .setParameter("fp", fingerprint)
+                    .getSingleResult();
+        });
+    }
+
+    private String payloadEndsAt(String fingerprint) {
+        return transactionTemplate.execute(status -> {
+            activate(TestSeeds.TENANT_PAPPLIC);
+            return (String) entityManager.createNativeQuery(
+                            "SELECT envelope -> 'payload' ->> 'ends_at' FROM sdlc_event "
+                                    + "WHERE envelope -> 'payload' ->> 'fingerprint' = :fp")
+                    .setParameter("fp", fingerprint)
+                    .getSingleResult();
         });
     }
 
