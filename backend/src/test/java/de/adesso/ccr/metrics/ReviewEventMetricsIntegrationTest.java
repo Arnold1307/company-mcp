@@ -4,6 +4,7 @@ import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
 import de.adesso.ccr.gateway.ChatCompletionsController;
 import de.adesso.ccr.gateway.BudgetGuard;
+import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.portal.ServiceTokenGuard;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -13,8 +14,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.time.Instant;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.YearMonth;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,6 +32,7 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
     @Autowired BudgetGuard budgetGuard;
     @Autowired EntityManager entityManager;
     @Autowired TransactionTemplate transactionTemplate;
+    @Autowired TenantContext tenantContext;
 
     @Test
     void exporterCountsOnlyPruefstandLifecycleEventsForConfiguredTenantAndExposesPrometheusSeries() {
@@ -56,10 +59,14 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void budgetExporterPublishesTheMaximumConfiguredTenantRatioWithoutTenantLabels() {
+        clearBudgets(TestSeeds.TENANT_ADESSO);
         budgetGuard.upsert(TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
                 BudgetGuard.currentYearMonth(), new BigDecimal("10.0000"), new BigDecimal("7.0000"));
         budgetGuard.upsert(TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_BACKEND_API,
                 BudgetGuard.currentYearMonth(), new BigDecimal("20.0000"), new BigDecimal("19.0000"));
+        UUID unconfiguredTenant = createTenant();
+        budgetGuard.upsert(unconfiguredTenant, TestSeeds.PROJECT_DEMO_SHOP,
+                BudgetGuard.currentYearMonth(), new BigDecimal("10.0000"), new BigDecimal("10.0000"));
 
         gatewayBudgetExporter.refresh();
 
@@ -73,6 +80,26 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
                 });
     }
 
+
+    @Test
+    void budgetExporterReportsNaNWhenOnlyZeroLimitAndHistoricalBudgetsExist() {
+        clearBudgets(TestSeeds.TENANT_ADESSO);
+        String currentMonth = BudgetGuard.currentYearMonth();
+        String previousMonth = YearMonth.parse(currentMonth).minusMonths(1).toString();
+        budgetGuard.upsert(TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
+                previousMonth, new BigDecimal("10.0000"), new BigDecimal("10.0000"));
+        budgetGuard.upsert(TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_BACKEND_API,
+                currentMonth, BigDecimal.ZERO, BigDecimal.ZERO);
+
+        gatewayBudgetExporter.refresh();
+
+        webTestClient.get().uri("/actuator/prometheus").exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .consumeWith(result -> assertThat(result.getResponseBody())
+                        .contains("gateway_budget_usage_ratio_max{service=\"company-mcp\"} NaN"));
+    }
+
     private void post(UUID tenantId, String eventType, String source, String occurredAt) {
         String id = UUID.randomUUID().toString();
         String body = """
@@ -84,6 +111,15 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
                 .header(ServiceTokenGuard.HEADER, "test-service-token")
                 .header(ChatCompletionsController.HEADER_TENANT, tenantId.toString())
                 .bodyValue(body).exchange().expectStatus().isCreated();
+    }
+
+    private void clearBudgets(UUID tenantId) {
+        transactionTemplate.executeWithoutResult(status -> {
+            tenantContext.activate(tenantId);
+            entityManager.createNativeQuery("DELETE FROM tpr_llm_budget WHERE tenant_id = :tenantId")
+                    .setParameter("tenantId", tenantId)
+                    .executeUpdate();
+        });
     }
 
     private UUID createTenant() {
