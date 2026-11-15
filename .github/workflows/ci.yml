@@ -25,12 +25,12 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # sdlc-contracts v1.0.0 (sdlc-event/v1 and sdlc-receipt/v1 types). Pinned to the published tag.
+      # sdlc-contracts v2.0.0 (sdlc-event/v1, sdlc-receipt/v1, sdlc-evidence/v1 types). Pinned to the published tag.
       - name: Checkout shared contracts
         uses: actions/checkout@v4
         with:
           repository: Arnold1307/sdlc-contracts
-          ref: v1.0.0
+          ref: v2.0.0
           path: .contracts
 
       - name: Install shared contracts
