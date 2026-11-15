@@ -92,8 +92,15 @@ company-mcp:
       enabled: ${COMPANY_MCP_REVIEW_METRICS_ENABLED:false}
       tenant-id: ${COMPANY_MCP_REVIEW_METRICS_TENANT_ID:}
       refresh-interval: ${COMPANY_MCP_REVIEW_METRICS_REFRESH_INTERVAL:60000}
+    gateway-budget:
+      enabled: ${COMPANY_MCP_BUDGET_METRICS_ENABLED:false}
+      tenant-ids: ${COMPANY_MCP_BUDGET_METRICS_TENANT_IDS:}
+      refresh-interval: ${COMPANY_MCP_BUDGET_METRICS_REFRESH_INTERVAL:60000}
 
 management:
+  metrics:
+    tags:
+      service: company-mcp
   endpoints:
     web:
       exposure:

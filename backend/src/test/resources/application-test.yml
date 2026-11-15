@@ -15,6 +15,11 @@ company-mcp:
     review-events:
       enabled: true
       tenant-id: a1a1a1a1-0000-4000-8000-000000000001
+      refresh-interval: 3600000
+    gateway-budget:
+      enabled: true
+      tenant-ids: a1a1a1a1-0000-4000-8000-000000000001
+      refresh-interval: 3600000
 
 # The hourly reindex must not fire on its own during integration tests --
 # SearchIntegrationTest drives SearchIndexScheduler#reindexPending() directly.
