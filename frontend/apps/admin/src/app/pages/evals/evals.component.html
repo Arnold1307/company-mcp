@@ -1,0 +1,119 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">Skill Eval Lab</h1>
+      <p class="sk-head__sub">Skill-Varianten systematisch über zugelassene LLM-Provider und Assertions (mustContain / mustNotContain) evaluieren.</p>
+    </div>
+    <button type="button" class="tpr-btn tpr-btn--primary" [disabled]="running()" (click)="runEval()">
+      {{ running() ? 'Eval läuft…' : '▶ Evaluation starten' }}
+    </button>
+  </header>
+
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  <section class="sk-card">
+    <strong style="display:block; margin-bottom:0.5rem;">Zugelassene Modelle</strong>
+    <div class="sk-chips">
+      @for (m of models(); track m.model) {
+        <button
+          type="button"
+          class="sk-chip"
+          [class.sk-chip--active]="selectedModels()[m.model]"
+          (click)="toggleModel(m.model)"
+        >
+          {{ m.label || m.model }} ({{ m.provider }})
+        </button>
+      }
+    </div>
+  </section>
+
+  <section class="sk-grid">
+    <div class="sk-card" style="display:flex; flex-direction:column; gap:0.75rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Skill-Varianten ({{ variants().length }})</strong>
+        <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="addVariant()">+ Variante</button>
+      </div>
+      @for (v of variants(); track $index) {
+        <div style="padding:0.6rem; border:1px solid var(--tpr-border); border-radius:8px; display:flex; flex-direction:column; gap:0.45rem;">
+          <div style="display:flex; gap:0.5rem;">
+            <input type="text" style="flex:1; padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="v.label" placeholder="Varianten-Label" />
+            @if (variants().length > 1) {
+              <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="removeVariant($index)">×</button>
+            }
+          </div>
+          <textarea rows="5" style="width:100%; padding:0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg); font-family:monospace; font-size:0.8rem;" [(ngModel)]="v.markdown"></textarea>
+        </div>
+      }
+    </div>
+
+    <div class="sk-card" style="display:flex; flex-direction:column; gap:0.75rem;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Testfälle ({{ cases().length }})</strong>
+        <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="addCase()">+ Testfall</button>
+      </div>
+      @for (tc of cases(); track $index) {
+        <div style="padding:0.6rem; border:1px solid var(--tpr-border); border-radius:8px; display:flex; flex-direction:column; gap:0.45rem;">
+          <div style="display:flex; gap:0.5rem;">
+            <input type="text" style="flex:1; padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="tc.name" placeholder="Testname" />
+            @if (cases().length > 1) {
+              <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="removeCase($index)">×</button>
+            }
+          </div>
+          <input type="text" style="padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="tc.prompt" placeholder="User-Prompt" />
+          <input type="text" style="padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="(tc.mustContain ?? []).join(', ')" (ngModelChange)="updateMustContain($index, $event)" placeholder="mustContain (kommagetrennt)" />
+        </div>
+      }
+    </div>
+  </section>
+
+  @if (result(); as r) {
+    <section class="sk-card">
+      <h2 style="margin-top:0; font-size:1.05rem;">Ergebnis-Matrix</h2>
+      <div class="sk-kpi-grid" style="margin-bottom:0.85rem;">
+        @for (s of r.summary; track $index) {
+          <div class="sk-kpi">
+            <span class="sk-kpi__value">{{ s.passRate }}%</span>
+            <span class="sk-kpi__label">{{ s.skill }} · {{ s.model }} ({{ s.passed }}/{{ s.total }}, {{ s.avgLatencyMs }} ms)</span>
+          </div>
+        }
+      </div>
+      <table class="sk-table">
+        <thead><tr><th>Variante</th><th>Modell</th><th>Testfall</th><th>Ergebnis</th><th>Ausgabe</th></tr></thead>
+        <tbody>
+          @for (c of r.cells; track $index) {
+            <tr>
+              <td>{{ c.skill }}</td>
+              <td>{{ c.model }}</td>
+              <td>{{ c.caseName }}</td>
+              <td>
+                <span class="sk-badge" [class.sk-badge--green]="c.passed" [class.sk-badge--red]="!c.passed">
+                  {{ c.passed ? 'PASS' : 'FAIL' }}
+                </span>
+              </td>
+              <td style="max-width:26rem; white-space:pre-wrap; font-size:0.8rem;">{{ c.error || c.output || '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  <section class="sk-card">
+    <h2 style="margin-top:0; font-size:1rem;">Vergangene Eval-Runs ({{ history().length }})</h2>
+    <table class="sk-table">
+      <thead><tr><th>Zeitpunkt</th><th>Zusammenfassung</th><th>Aktion</th></tr></thead>
+      <tbody>
+        @for (h of history(); track h.id) {
+          <tr>
+            <td>{{ h.createdAt | date:'short' }}</td>
+            <td>@for (s of h.summary; track $index) { <span class="sk-badge">{{ s.skill }} ({{ s.passRate }}%)</span> }</td>
+            <td>
+              <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="loadRun(h.id)">Anzeigen</button>
+              <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="deleteRun(h.id)">Löschen</button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </section>
+</div>

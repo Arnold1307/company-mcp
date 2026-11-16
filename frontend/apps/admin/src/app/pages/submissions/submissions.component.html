@@ -1,0 +1,280 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">Governance Submissions &amp; Review Queue</h1>
+      <p class="sk-head__sub">6-stufige Quality Pipeline, Vier-Augen-Freigabe, Eval-Attestation und direkter MCP-Katalog-Publish.</p>
+    </div>
+    <div class="sk-head__actions">
+      <button type="button" class="tpr-btn tpr-btn--ghost" [class.tpr-btn--primary]="mode() === 'queue'" (click)="setMode('queue')">Review Queue</button>
+      <button type="button" class="tpr-btn tpr-btn--ghost" [class.tpr-btn--primary]="mode() === 'mine'" (click)="setMode('mine')">Meine Submissions</button>
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="setMode('new')">+ Neue Submission</button>
+    </div>
+  </header>
+
+  @if (notice()) { <div class="sk-alert sk-alert--success">{{ notice() }}</div> }
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  @if (mode() === 'new') {
+    <section class="sk-card" style="display:flex; flex-direction:column; gap:0.9rem;">
+      <h2 style="margin:0; font-size:1.1rem;">Neue Skill-Submission erstellen</h2>
+      <div class="sk-form-grid">
+        <label class="sk-field">
+          <span>Art</span>
+          <select [ngModel]="wizKind()" (ngModelChange)="wizKind.set($event)">
+            <option value="NEW">NEW</option>
+            <option value="UPDATE">UPDATE</option>
+            <option value="PROMOTE">PROMOTE</option>
+            <option value="DEPRECATE">DEPRECATE</option>
+          </select>
+        </label>
+        <label class="sk-field">
+          <span>Skill-Slug</span>
+          <input type="text" [ngModel]="wizSkillName()" (ngModelChange)="wizSkillName.set($event)" placeholder="z. B. spring-security-guide" />
+        </label>
+        <label class="sk-field">
+          <span>Ziel-Scope</span>
+          <select [ngModel]="wizScopeId()" (ngModelChange)="wizScopeId.set($event)">
+            @for (sc of scopes(); track sc.id) { <option [value]="sc.id">{{ sc.key }} ({{ sc.level }})</option> }
+          </select>
+        </label>
+        <label class="sk-field">
+          <span>Kategorie</span>
+          <select [ngModel]="wizCategoryId()" (ngModelChange)="wizCategoryId.set($event)">
+            @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+          </select>
+        </label>
+        <label class="sk-field">
+          <span>SemVer Version</span>
+          <input type="text" [ngModel]="wizVersion()" (ngModelChange)="wizVersion.set($event)" placeholder="1.0.0" />
+        </label>
+        <label class="sk-field">
+          <span>Zielrolle (für AI-Entwurf)</span>
+          <input type="text" [ngModel]="aiRole()" (ngModelChange)="aiRole.set($event)" />
+        </label>
+      </div>
+
+      <div style="display:flex; gap:0.5rem; align-items:flex-end; flex-wrap:wrap;">
+        <label class="sk-field" style="flex:1; min-width:16rem;">
+          <span>Kurzbeschreibung / Anforderungen (für AI-Entwurf)</span>
+          <input type="text" [ngModel]="aiDescription()" (ngModelChange)="aiDescription.set($event)" placeholder="Beschreibe kurz die Aufgabe des Skills…" />
+        </label>
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="generateAiDraft()">✨ AI Draft generieren</button>
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="validateDraft()">✓ Live-Validierung</button>
+      </div>
+
+      <label class="sk-field">
+        <span>SKILL.md</span>
+        <textarea rows="10" [ngModel]="wizSkillMd()" (ngModelChange)="wizSkillMd.set($event)"></textarea>
+      </label>
+      <label class="sk-field">
+        <span>CHANGELOG.md</span>
+        <textarea rows="3" [ngModel]="wizChangelog()" (ngModelChange)="wizChangelog.set($event)"></textarea>
+      </label>
+
+      @if (liveValidation(); as lv) {
+        <div class="sk-card">
+          <strong>Live Quality Check: Score {{ lv.score.score }} ({{ lv.score.light }}) · Gültig: {{ lv.valid ? 'Ja' : 'Nein' }}</strong>
+          @for (f of lv.findings; track f.id) {
+            <div style="font-size:0.84rem; margin-top:0.35rem;">
+              <span class="sk-badge">{{ f.severity }}</span> [{{ f.rule }}] {{ f.message }}
+            </div>
+          }
+        </div>
+      }
+
+      <div style="display:flex; gap:0.6rem; justify-content:flex-end;">
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="createAndSubmit(false)">Als Draft speichern</button>
+        <button type="button" class="tpr-btn tpr-btn--primary" (click)="createAndSubmit(true)">Erstellen &amp; einreichen</button>
+      </div>
+    </section>
+  } @else {
+    <div class="sk-split">
+      <aside class="sk-card" style="display:flex; flex-direction:column; gap:0.5rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Submissions ({{ submissions().length }})</strong>
+          <select
+            style="padding:0.25rem 0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg); font-size:0.78rem;"
+            [ngModel]="stateFilter()"
+            (ngModelChange)="stateFilter.set($event); loadList()"
+          >
+            <option value="">Alle</option>
+            <option value="DRAFT">DRAFT</option>
+            <option value="IN_REVIEW">IN_REVIEW</option>
+            <option value="APPROVED">APPROVED</option>
+            <option value="MERGED">MERGED</option>
+          </select>
+        </div>
+
+        @for (s of submissions(); track s.id) {
+          <button
+            type="button"
+            class="sk-tab"
+            style="text-align:left; border:1px solid var(--tpr-border);"
+            [class.sk-tab--active]="selected()?.id === s.id"
+            (click)="selectSubmission(s)"
+          >
+            <div style="display:flex; justify-content:space-between;">
+              <strong>{{ s.key }}</strong>
+              <span class="sk-badge">{{ s.state }}</span>
+            </div>
+            <div style="font-size:0.8rem; color:var(--tpr-muted);">{{ s.skillName }} v{{ s.proposedVersion }}</div>
+          </button>
+        } @empty {
+          <p class="sk-head__sub">Keine Submissions gefunden.</p>
+        }
+      </aside>
+
+      <section class="sk-card" style="display:flex; flex-direction:column; gap:0.9rem;">
+        @if (selected(); as sub) {
+          <div class="sk-head">
+            <div>
+              <h2 style="margin:0; font-size:1.2rem;">{{ sub.key }}: {{ sub.skillName }} ({{ sub.proposedVersion }})</h2>
+              <p class="sk-head__sub">
+                Autor: {{ sub.authorName }} · Art: {{ sub.kind }} · Status: <strong>{{ sub.state }}</strong>
+                @if (sub.mrBranch) { · MR: <code>{{ sub.mrBranch }}</code> (#{{ sub.mrIid }}) }
+              </p>
+            </div>
+            <div class="sk-head__actions">
+              @if (sub.state === 'DRAFT' || sub.state === 'CHANGES_REQUESTED') {
+                <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="submitDraft(sub)">Einreichen (Pipeline starten)</button>
+              }
+              @if (sub.state !== 'MERGED' && sub.state !== 'WITHDRAWN') {
+                <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="withdraw(sub)">Zurückziehen</button>
+              }
+            </div>
+          </div>
+
+          <nav class="sk-tabs">
+            <button type="button" class="sk-tab" [class.sk-tab--active]="detailTab() === 'checks'" (click)="detailTab.set('checks')">Quality Pipeline</button>
+            <button type="button" class="sk-tab" [class.sk-tab--active]="detailTab() === 'diff'" (click)="detailTab.set('diff')">Diff &amp; Review ({{ comments().length }})</button>
+            <button type="button" class="sk-tab" [class.sk-tab--active]="detailTab() === 'files'" (click)="detailTab.set('files')">Dateien ({{ sub.files.length }})</button>
+            <button type="button" class="sk-tab" [class.sk-tab--active]="detailTab() === 'release'" (click)="detailTab.set('release')">Freigabe &amp; Release</button>
+          </nav>
+
+          @if (detailTab() === 'checks') {
+            @if (score(); as sc) {
+              <div style="display:flex; gap:0.65rem; align-items:center;">
+                <span class="sk-badge" [class.sk-badge--green]="sc.light === 'GREEN'" [class.sk-badge--yellow]="sc.light === 'YELLOW'" [class.sk-badge--red]="sc.light === 'RED'">
+                  Ampel: {{ sc.light }} · Score {{ sc.score }}/100
+                </span>
+                <span class="sk-head__sub">Blocking: {{ sc.blockingCount }} · Findings: {{ sc.findingCount }}</span>
+              </div>
+            }
+            <table class="sk-table">
+              <thead><tr><th>Stage</th><th>Status</th><th>Findings</th></tr></thead>
+              <tbody>
+                @for (c of checks(); track c.id) {
+                  <tr>
+                    <td><strong>{{ c.stage }}</strong></td>
+                    <td>
+                      <span class="sk-badge" [class.sk-badge--green]="c.status === 'PASSED'" [class.sk-badge--red]="c.status === 'FAILED'">
+                        {{ c.status }}
+                      </span>
+                    </td>
+                    <td>
+                      @for (f of c.findings; track f.id) {
+                        <div style="font-size:0.82rem;"><span class="sk-badge">{{ f.severity }}</span> [{{ f.rule }}] {{ f.message }}</div>
+                      } @empty { <span style="color:var(--tpr-muted);">Keine</span> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+
+          @if (detailTab() === 'diff') {
+            @for (fd of diff()?.files ?? []; track fd.path) {
+              <div>
+                <strong>{{ fd.path }} ({{ fd.status }})</strong>
+                <div class="tpr-diff-view">
+                  @for (line of fd.lines; track $index) {
+                    <div class="tpr-diff-line" [attr.data-type]="line.type === 'ADDED' ? 'added' : line.type === 'REMOVED' ? 'removed' : 'unchanged'">
+                      <span class="tpr-diff-line__num">{{ line.oldLine ?? '' }}</span>
+                      <span class="tpr-diff-line__num">{{ line.newLine ?? '' }}</span>
+                      <span class="tpr-diff-line__prefix">{{ line.type === 'ADDED' ? '+' : line.type === 'REMOVED' ? '-' : ' ' }}</span>
+                      <span class="tpr-diff-line__text">{{ line.text }}</span>
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <input type="text" style="width:9rem; padding:0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="newCommentPath()" (ngModelChange)="newCommentPath.set($event)" />
+              <input type="text" style="flex:1; padding:0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="newCommentText()" (ngModelChange)="newCommentText.set($event)" placeholder="Review-Kommentar…" />
+              <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="addComment()">Kommentieren</button>
+            </div>
+            @for (cm of comments(); track cm.id) {
+              <div style="display:flex; justify-content:space-between; align-items:center; padding:0.45rem 0.65rem; border-radius:8px; background:var(--tpr-surface-2); font-size:0.84rem;">
+                <span><strong>{{ cm.userDisplayName }}</strong> ({{ cm.path }}): {{ cm.text }}</span>
+                @if (!cm.resolved) {
+                  <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="resolveComment(cm.id)">Resolve</button>
+                } @else { <span class="sk-badge sk-badge--green">Resolved</span> }
+              </div>
+            }
+          }
+
+          @if (detailTab() === 'files') {
+            @for (f of sub.files; track f.path) {
+              <div>
+                <strong>{{ f.path }}</strong>
+                <pre class="sk-code-block">{{ f.content }}</pre>
+              </div>
+            }
+          }
+
+          @if (detailTab() === 'release') {
+            @if (approvals(); as ap) {
+              <div class="sk-card">
+                <strong>Vier-Augen-Status ({{ ap.submissionState }})</strong>
+                <p class="sk-head__sub">
+                  Noch benötigt: {{ ap.remainingRequired.length ? ap.remainingRequired.join(', ') : 'Alle Freigaben erfüllt ✓' }}
+                </p>
+                @for (a of ap.approvals; track a.id) {
+                  <div style="font-size:0.84rem;">• {{ a.userDisplayName }} ({{ a.basis }}): <strong>{{ a.decision }}</strong> {{ a.comment || '' }}</div>
+                }
+                @if (!ap.canApprove) {
+                  <p class="sk-head__sub" style="margin-top:0.5rem;">
+                    Vier-Augen-Prinzip: Freigabe durch andere berechtigte Rolle erforderlich (Autor darf eigene Einreichung nicht freigeben).
+                  </p>
+                }
+                <div style="display:flex; gap:0.5rem; margin-top:0.75rem; flex-wrap:wrap;">
+                  <input
+                    type="text"
+                    style="flex:1; min-width:12rem; padding:0.45rem 0.65rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+                    [ngModel]="decisionComment()"
+                    (ngModelChange)="decisionComment.set($event)"
+                    placeholder="Begründung / Review-Notiz…"
+                  />
+                  <button
+                    type="button"
+                    class="tpr-btn tpr-btn--primary tpr-btn--sm"
+                    [disabled]="!ap.canApprove"
+                    [title]="ap.canApprove ? 'Einreichung freigeben' : 'Freigabe aufgrund des Vier-Augen-Prinzips oder fehlender Rolle gesperrt'"
+                    (click)="decide('APPROVE')"
+                  >
+                    Approve
+                  </button>
+                  <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="decide('REQUEST_CHANGES')">Request Changes</button>
+                  <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="decide('REJECT')">Reject</button>
+                </div>
+              </div>
+            }
+
+            <div class="sk-card" style="display:flex; gap:0.65rem; align-items:flex-end; flex-wrap:wrap;">
+              <label class="sk-field" style="flex:1; min-width:12rem;">
+                <span>Eval-Attestation Dataset Version</span>
+                <input type="text" [ngModel]="evalDatasetVersion()" (ngModelChange)="evalDatasetVersion.set($event)" />
+              </label>
+              <button type="button" class="tpr-btn tpr-btn--ghost" (click)="recordAttestation()">1. Eval-Attestation bestätigen</button>
+              <button type="button" class="tpr-btn tpr-btn--primary" [disabled]="sub.state !== 'APPROVED'" (click)="publishRelease()">
+                2. Publish &amp; MCP Sync
+              </button>
+            </div>
+          }
+        } @else {
+          <p class="sk-head__sub">Wähle links eine Submission aus.</p>
+        }
+      </section>
+    </div>
+  }
+</div>

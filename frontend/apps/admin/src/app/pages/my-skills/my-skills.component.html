@@ -1,0 +1,211 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">My Personal Skills</h1>
+      <p class="sk-head__sub">Persönliche AI-Skills mit AI Skill Creator, Audit, Benchmark &amp; Versionshistorie erstellen.</p>
+    </div>
+    <div class="sk-head__actions">
+      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="rightTab.set('chat')">AI Skill Creator</button>
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="startNew()">+ Neuer Skill</button>
+    </div>
+  </header>
+
+  @if (notice()) { <div class="sk-alert sk-alert--success">{{ notice() }}</div> }
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  <div class="sk-split">
+    <aside class="sk-card" style="display:flex; flex-direction:column; gap:0.5rem;">
+      <strong>Meine Skills ({{ skills().length }})</strong>
+      @if (loading()) {
+        <div class="tpr-spinner"></div>
+      } @else if (skills().length === 0) {
+        <p class="sk-head__sub">Noch keine persönlichen Skills gespeichert.</p>
+      } @else {
+        @for (s of skills(); track s.id) {
+          <button
+            type="button"
+            class="sk-tab"
+            style="text-align:left; border:1px solid var(--tpr-border);"
+            [class.sk-tab--active]="selectedId() === s.id"
+            (click)="selectSkill(s)"
+          >
+            <div style="font-weight:700;">{{ s.name }}</div>
+            <div style="font-size:0.75rem; color:var(--tpr-muted);">v{{ s.currentVersionNumber }} · {{ s.publishedSkillSlug ? 'Published: ' + s.publishedSkillSlug : 'Privat' }}</div>
+          </button>
+        }
+      }
+    </aside>
+
+    <section class="sk-card" style="display:flex; flex-direction:column; gap:0.9rem;">
+      <nav class="sk-tabs">
+        <button type="button" class="sk-tab" [class.sk-tab--active]="rightTab() === 'editor'" (click)="rightTab.set('editor')">Editor &amp; Vorschau</button>
+        <button type="button" class="sk-tab" [class.sk-tab--active]="rightTab() === 'chat'" (click)="rightTab.set('chat')">AI Creator Chat</button>
+        <button type="button" class="sk-tab" [class.sk-tab--active]="rightTab() === 'quality'" (click)="rightTab.set('quality')">Audit &amp; Benchmark</button>
+        <button type="button" class="sk-tab" [class.sk-tab--active]="rightTab() === 'versions'" (click)="rightTab.set('versions')">Versionen ({{ versions().length }})</button>
+        @if (selectedId()) {
+          <button type="button" class="sk-tab" [class.sk-tab--active]="rightTab() === 'promote'" (click)="rightTab.set('promote')">Promote to Team</button>
+        }
+      </nav>
+
+      @if (rightTab() === 'editor') {
+        <div class="sk-form-grid">
+          <label class="sk-field">
+            <span>Skill-Name</span>
+            <input type="text" [ngModel]="name()" (ngModelChange)="name.set($event)" placeholder="z. B. Java Security Reviewer" />
+          </label>
+          <label class="sk-field">
+            <span>Trigger-Kontext</span>
+            <input type="text" [ngModel]="triggerContext()" (ngModelChange)="triggerContext.set($event)" placeholder="Wann soll der Agent den Skill aktivieren?" />
+          </label>
+        </div>
+        <label class="sk-field">
+          <span>Beschreibung (min. 10 Zeichen)</span>
+          <input type="text" [ngModel]="description()" (ngModelChange)="description.set($event)" />
+        </label>
+        <label class="sk-field">
+          <span>SKILL.md Inhalt</span>
+          <textarea rows="12" [ngModel]="contentMarkdown()" (ngModelChange)="contentMarkdown.set($event)"></textarea>
+        </label>
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <div style="display:flex; gap:0.5rem;">
+            @if (selectedId()) {
+              <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="exportZip()">Export ZIP</button>
+              <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="deleteSelected()">Löschen</button>
+            }
+          </div>
+          <button type="button" class="tpr-btn tpr-btn--primary" [disabled]="saving()" (click)="save()">
+            {{ saving() ? 'Speichert…' : (selectedId() ? 'Neue Version speichern' : 'Skill erstellen') }}
+          </button>
+        </div>
+        <div class="sk-card sk-markdown" [innerHTML]="contentMarkdown() | safeMarkdown"></div>
+      }
+
+      @if (rightTab() === 'chat') {
+        <div style="display:flex; flex-direction:column; gap:0.65rem;">
+          @for (msg of chatHistory(); track $index) {
+            <div style="padding:0.65rem; border-radius:8px; border:1px solid var(--tpr-border);" [style.background]="msg.role === 'user' ? 'var(--tpr-accent-soft)' : 'var(--tpr-surface-2)'">
+              <strong>{{ msg.role === 'user' ? 'Du' : 'AI Skill Architect' }}:</strong>
+              <div style="white-space:pre-wrap; margin-top:0.25rem; font-size:0.88rem;">{{ msg.content }}</div>
+            </div>
+          }
+          <div style="display:flex; gap:0.5rem;">
+            <input
+              type="text"
+              style="flex:1; padding:0.5rem 0.7rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+              [ngModel]="chatInput()"
+              (ngModelChange)="chatInput.set($event)"
+              (keyup.enter)="sendChat()"
+              placeholder="Beschreibe das Ziel deines Skills…"
+            />
+            <button type="button" class="tpr-btn tpr-btn--primary" [disabled]="chatting()" (click)="sendChat()">
+              {{ chatting() ? 'Denkt…' : 'Senden' }}
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (rightTab() === 'quality') {
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" [disabled]="runningQuality()" (click)="runAudit()">AI Audit starten</button>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" [disabled]="runningQuality()" (click)="runBenchmark()">Benchmark-Suite</button>
+        </div>
+        <div style="display:flex; gap:0.5rem;">
+          <input
+            type="text"
+            style="flex:1; padding:0.45rem 0.65rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+            [ngModel]="testPrompt()"
+            (ngModelChange)="testPrompt.set($event)"
+            placeholder="Test-Prompt eingeben (z. B. Prüfe diesen Spring-Controller)…"
+          />
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" [disabled]="runningQuality()" (click)="runTest()">Test simulieren</button>
+        </div>
+
+        @if (auditResult(); as ar) {
+          <div class="sk-card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>Audit-Score: {{ ar.score }}/100 ({{ ar.status }})</strong>
+              @if (ar.improvedContentMarkdown) {
+                <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="applyImproved()">Verbesserung übernehmen</button>
+              }
+            </div>
+            <ul>@for (f of ar.findings; track $index) { <li>{{ f }}</li> }</ul>
+          </div>
+        }
+        @if (testResult(); as tr) {
+          <div class="sk-card">
+            <strong>Test Compliance: {{ tr.complianceScore }}/100 · Trigger: {{ tr.triggerDetected ? 'Ja' : 'Nein' }}</strong>
+            <pre class="sk-code-block">{{ tr.simulatedOutput }}</pre>
+          </div>
+        }
+        @if (benchmarkResult(); as br) {
+          <div class="sk-card">
+            <strong>Benchmark: {{ br.overallScore }}/100 · Token: ~{{ br.estimatedTokenConsumption }} ({{ br.tokenEfficiencyRating }})</strong>
+            <table class="sk-table" style="margin-top:0.5rem;">
+              <thead><tr><th>Szenario</th><th>Score</th><th>Trigger</th><th>Format</th></tr></thead>
+              <tbody>
+                @for (tc of br.testResults; track $index) {
+                  <tr><td>{{ tc.scenarioTitle }}</td><td>{{ tc.score }}</td><td>{{ tc.triggerDetected ? '✓' : '✗' }}</td><td>{{ tc.formatCompliant ? '✓' : '✗' }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+
+      @if (rightTab() === 'versions') {
+        <table class="sk-table">
+          <thead><tr><th>Version</th><th>Erstellt</th><th>Status</th><th>Aktion</th></tr></thead>
+          <tbody>
+            @for (v of versions(); track v.id) {
+              <tr>
+                <td>v{{ v.versionNumber }} — {{ v.name }}</td>
+                <td>{{ v.createdAt | date:'short' }}</td>
+                <td>
+                  @if (v.isActive) { <span class="sk-badge sk-badge--green">Aktiv</span> }
+                  @if (v.isLatest) { <span class="sk-badge sk-badge--accent">Latest</span> }
+                </td>
+                <td>
+                  @if (!v.isActive) {
+                    <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="activateVersion(v.versionNumber)">Aktivieren</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+
+      @if (rightTab() === 'promote') {
+        <div class="sk-form-grid">
+          <label class="sk-field">
+            <span>Kategorie</span>
+            <select [ngModel]="pubCategoryId()" (ngModelChange)="pubCategoryId.set($event)">
+              @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+            </select>
+          </label>
+          <label class="sk-field">
+            <span>Ziel-Scope</span>
+            <select [ngModel]="pubScopeId()" (ngModelChange)="pubScopeId.set($event)">
+              @for (sc of scopes(); track sc.id) { <option [value]="sc.id">{{ sc.key }} ({{ sc.level }})</option> }
+            </select>
+          </label>
+          <label class="sk-field">
+            <span>Catalog Slug</span>
+            <input type="text" [ngModel]="pubSlug()" (ngModelChange)="pubSlug.set($event)" />
+          </label>
+          <label class="sk-field">
+            <span>Titel</span>
+            <input type="text" [ngModel]="pubTitle()" (ngModelChange)="pubTitle.set($event)" />
+          </label>
+        </div>
+        <label class="sk-field">
+          <span>Katalog-Beschreibung</span>
+          <input type="text" [ngModel]="pubDescription()" (ngModelChange)="pubDescription.set($event)" />
+        </label>
+        <div>
+          <button type="button" class="tpr-btn tpr-btn--primary" (click)="publishToTeam()">In Team-Katalog veröffentlichen</button>
+        </div>
+      }
+    </section>
+  </div>
+</div>

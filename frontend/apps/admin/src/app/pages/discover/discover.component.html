@@ -1,0 +1,105 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">Discover Repositories</h1>
+      <p class="sk-head__sub">Kuratierte &amp; eigene GitHub-/GitLab-Repositories durchsuchen, testen und direkt in den Katalog importieren.</p>
+    </div>
+  </header>
+
+  @if (notice()) { <div class="sk-alert sk-alert--success">{{ notice() }}</div> }
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  <section class="sk-card">
+    <strong style="display:block; margin-bottom:0.6rem;">Repository hinzufügen</strong>
+    <div class="sk-form-grid">
+      <label class="sk-field">
+        <span>Repository (owner/repo)</span>
+        <input type="text" [ngModel]="fullName()" (ngModelChange)="fullName.set($event)" placeholder="anthropics/skills" />
+      </label>
+      <label class="sk-field">
+        <span>Anzeigename</span>
+        <input type="text" [ngModel]="displayName()" (ngModelChange)="displayName.set($event)" placeholder="Anthropic Official Skills" />
+      </label>
+      <label class="sk-field">
+        <span>Beschreibung</span>
+        <input type="text" [ngModel]="description()" (ngModelChange)="description.set($event)" placeholder="Optional" />
+      </label>
+    </div>
+    <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" style="margin-top:0.65rem;" (click)="addRepo()">
+      + Repository verknüpfen
+    </button>
+  </section>
+
+  <div class="sk-split">
+    <aside class="sk-card" style="display:flex; flex-direction:column; gap:0.45rem;">
+      <strong>Repositories ({{ repos().length }})</strong>
+      @for (repo of repos(); track repo.id) {
+        <div
+          style="display:flex; justify-content:space-between; align-items:center; padding:0.35rem 0.5rem; border-radius:8px; border:1px solid var(--tpr-border); gap:0.5rem;"
+          [style.background]="selectedRepo()?.id === repo.id ? 'var(--tpr-accent-soft)' : 'transparent'"
+        >
+          <button
+            type="button"
+            style="flex:1; text-align:left; background:none; border:none; padding:0.15rem; cursor:pointer; color:inherit;"
+            (click)="selectRepo(repo)"
+          >
+            <div style="font-weight:700; font-size:0.88rem;">{{ repo.displayName }}</div>
+            <div style="font-size:0.75rem; color:var(--tpr-muted);">{{ repo.fullName }}</div>
+          </button>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="toggleFavoriteRepo(repo, $event)">
+            {{ repo.isFavorite ? '★' : '☆' }}
+          </button>
+        </div>
+      }
+    </aside>
+
+    <section class="sk-card" style="display:flex; flex-direction:column; gap:0.85rem;">
+      @if (selectedRepo(); as repo) {
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+          <div>
+            <strong>{{ repo.displayName }}</strong>
+            <span class="sk-head__sub" style="margin-left:0.5rem;">{{ repo.fullName }}</span>
+          </div>
+          @if (selectedSkillPath()) {
+            <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap;">
+              <select
+                style="padding:0.35rem 0.55rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+                [ngModel]="importCategoryId()"
+                (ngModelChange)="importCategoryId.set($event)"
+              >
+                @for (c of categories(); track c.id) { <option [value]="c.id">{{ c.label }}</option> }
+              </select>
+              <select
+                style="padding:0.35rem 0.55rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+                [ngModel]="importScopeId()"
+                (ngModelChange)="importScopeId.set($event)"
+              >
+                @for (sc of scopes(); track sc.id) { <option [value]="sc.id">{{ sc.key }}</option> }
+              </select>
+              <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="importSelected()">In Katalog importieren</button>
+            </div>
+          }
+        </div>
+
+        <div class="sk-chips">
+          @for (sk of remoteSkills(); track sk.path) {
+            <button
+              type="button"
+              class="sk-chip"
+              [class.sk-chip--active]="selectedSkillPath() === sk.path"
+              (click)="previewSkill(sk)"
+            >
+              {{ sk.name }}
+            </button>
+          } @empty {
+            <span class="sk-head__sub">Keine Remote-Skills geladen oder Git-Provider-Token nicht konfiguriert.</span>
+          }
+        </div>
+
+        @if (previewContent()) {
+          <div class="sk-card sk-markdown" [innerHTML]="previewContent() | safeMarkdown"></div>
+        }
+      }
+    </section>
+  </div>
+</div>

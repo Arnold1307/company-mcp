@@ -11,3 +11,4 @@ export * from './lib/models/member.model';
 export * from './lib/models/governance.model';
 export * from './lib/project-snippet.util';
 export * from './lib/models/audit-event.model';
+export * from './lib/models/skill-governance.model';

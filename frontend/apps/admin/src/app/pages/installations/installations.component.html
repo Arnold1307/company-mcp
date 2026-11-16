@@ -1,0 +1,158 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">Scope Installations &amp; MCP Workspace</h1>
+      <p class="sk-head__sub">Installierte Skills, Version-Pinning, Context Budget und fertige MCP-Client-Konfiguration pro Scope.</p>
+    </div>
+    <div class="sk-head__actions">
+      <select
+        style="padding:0.45rem 0.7rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+        [ngModel]="scopeKey()"
+        (ngModelChange)="onScopeChange($event)"
+        aria-label="Scope wählen"
+      >
+        @for (sc of scopes(); track sc.id) {
+          <option [value]="sc.key">{{ sc.key }} — {{ sc.name }} ({{ sc.level }})</option>
+        }
+      </select>
+      @if ((updates()?.updatesAvailable ?? 0) > 0) {
+        <button type="button" class="tpr-btn tpr-btn--primary" (click)="upgradeAll()">
+          Alle aktualisieren ({{ updates()?.updatesAvailable }})
+        </button>
+      }
+    </div>
+  </header>
+
+  @if (notice()) { <div class="sk-alert sk-alert--success">{{ notice() }}</div> }
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  @if (budget(); as b) {
+    <section class="sk-kpi-grid">
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ installations().length }}</span>
+        <span class="sk-kpi__label">Installierte Skills</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ b.totalEstimatedTokens }} / {{ b.limitTokens }}</span>
+        <span class="sk-kpi__label">Context Budget (Tokens)</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ updates()?.updatesAvailable ?? 0 }}</span>
+        <span class="sk-kpi__label">Updates verfügbar</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ updates()?.revokedCount ?? 0 }}</span>
+        <span class="sk-kpi__label">Widerrufene Versionen</span>
+      </div>
+    </section>
+  }
+
+  <nav class="sk-tabs">
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'installed'" (click)="activeTab.set('installed')">Installierte Skills</button>
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'budget'" (click)="activeTab.set('budget')">Context Budget</button>
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'manifest'" (click)="activeTab.set('manifest')">Manifest (YAML)</button>
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'mcp'" (click)="activeTab.set('mcp')">MCP Config</button>
+  </nav>
+
+  @if (activeTab() === 'installed') {
+    <section class="sk-card">
+      @if (loading()) {
+        <div class="tpr-spinner"></div>
+      } @else {
+        <table class="sk-table">
+          <thead>
+            <tr><th>Skill</th><th>Kategorie</th><th>Range</th><th>Aufgelöst</th><th>Status</th><th>Aktionen</th></tr>
+          </thead>
+          <tbody>
+            @for (inst of installations(); track inst.id) {
+              <tr>
+                <td><a [routerLink]="['/admin/skills', inst.skillName]">{{ inst.skillName }}</a></td>
+                <td>{{ inst.category }}</td>
+                <td>
+                  <input
+                    type="text"
+                    style="width:6.5rem; padding:0.25rem 0.45rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+                    [ngModel]="inst.versionRange"
+                    (blur)="updateRange(inst, $any($event.target).value)"
+                  />
+                </td>
+                <td><code>{{ inst.resolvedVersion }}</code></td>
+                <td>
+                  @if (inst.isRevoked) {
+                    <span class="sk-badge sk-badge--red">REVOKED {{ inst.fixedByVersion ? '→ ' + inst.fixedByVersion : '' }}</span>
+                  } @else if (inst.hasUpdate) {
+                    <span class="sk-badge sk-badge--yellow">Update: {{ inst.latestCompatibleVersion }}</span>
+                  } @else {
+                    <span class="sk-badge sk-badge--green">Aktuell</span>
+                  }
+                </td>
+                <td style="display:flex; gap:0.4rem;">
+                  @if (inst.hasUpdate || inst.isRevoked) {
+                    <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="upgradeSingle(inst)">Upgrade</button>
+                  }
+                  <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="uninstall(inst)">Entfernen</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6">In diesem Scope sind noch keine Skills installiert.</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+  }
+
+  @if (activeTab() === 'budget' && budget(); as b) {
+    <section class="sk-card">
+      @if (b.overBudget) {
+        <div class="sk-alert sk-alert--error" style="margin-bottom:0.75rem;">
+          Achtung: Das geschätzte Context Budget überschreitet das Limit ({{ b.totalEstimatedTokens }} / {{ b.limitTokens }} Tokens).
+        </div>
+      }
+      <table class="sk-table">
+        <thead><tr><th>Skill</th><th>Version</th><th>Beschreibung (Zeichen)</th><th>Geschätzte Tokens</th></tr></thead>
+        <tbody>
+          @for (item of b.items; track item.skillName) {
+            <tr>
+              <td>{{ item.skillName }}</td>
+              <td>{{ item.version }}</td>
+              <td>{{ item.descriptionLength }}</td>
+              <td>{{ item.estimatedTokens }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (activeTab() === 'manifest' && manifest(); as mf) {
+    <section class="sk-grid">
+      <div class="sk-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>kanon.yaml</strong>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="copyText(mf.kanonYaml)">Kopieren</button>
+        </div>
+        <pre class="sk-code-block">{{ mf.kanonYaml }}</pre>
+      </div>
+      <div class="sk-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>kanon.lock.yaml</strong>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="copyText(mf.lockYaml)">Kopieren</button>
+        </div>
+        <pre class="sk-code-block">{{ mf.lockYaml }}</pre>
+      </div>
+    </section>
+  }
+
+  @if (activeTab() === 'mcp' && mcpConfig(); as mc) {
+    <section class="sk-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <div>
+          <strong>MCP Endpoint: <code>{{ mc.mcpUrl }}</code></strong>
+        </div>
+        <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="copyText(mc.jsonSnippet)">JSON kopieren</button>
+      </div>
+      <pre class="sk-code-block">{{ mc.jsonSnippet }}</pre>
+    </section>
+  }
+</div>
