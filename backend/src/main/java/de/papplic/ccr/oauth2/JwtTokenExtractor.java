@@ -22,7 +22,7 @@ import java.util.Map;
  * </ul>
  *
  * <p>Cryptographic signature validation of the token is delegated to Spring Security's
- * {@code ReactiveJwtDecoder} (configured from the {@code jwk-set-uri} in
+ * {@code JwtDecoder} (configured from the {@code jwk-set-uri} in
  * {@code application.yml}). This service performs the claim-level extraction and
  * lightweight temporal validation used downstream by {@link OAuthUserPrincipalConverter}
  * and, in Task 3, by the OIDC user service.

@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.test.web.servlet.client.MockMvcWebTestClient;
 
 import java.time.Instant;
 import java.util.List;
@@ -151,7 +152,7 @@ class ModelComparisonControllerTest {
     private WebTestClient client(String configuredToken) {
         ModelComparisonController controller = new ModelComparisonController(
                 service, new ServiceTokenGuard(configuredToken));
-        return WebTestClient.bindToController(controller).build();
+        return MockMvcWebTestClient.bindToController(controller).build();
     }
 
     private static ModelComparison storedComparison() {

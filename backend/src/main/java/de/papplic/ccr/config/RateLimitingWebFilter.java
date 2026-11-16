@@ -1,16 +1,17 @@
 package de.papplic.ccr.config;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ServerWebExchange;
-import org.springframework.web.server.WebFilter;
-import org.springframework.web.server.WebFilterChain;
-import reactor.core.publisher.Mono;
+import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.net.InetSocketAddress;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -21,7 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 5)
-public class RateLimitingWebFilter implements WebFilter {
+public class RateLimitingWebFilter extends OncePerRequestFilter {
 
     private static final long WINDOW_MS = 60_000L; // 1 minute window
     private static final int MAX_TOKEN_REQUESTS_PER_WINDOW = 60;
@@ -40,8 +41,10 @@ public class RateLimitingWebFilter implements WebFilter {
     private final ConcurrentHashMap<String, WindowCounter> counters = new ConcurrentHashMap<>();
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+        String path = request.getRequestURI();
         int limit;
         String bucketPrefix;
 
@@ -52,21 +55,22 @@ public class RateLimitingWebFilter implements WebFilter {
             limit = MAX_MCP_REQUESTS_PER_WINDOW;
             bucketPrefix = "mcp:";
         } else {
-            return chain.filter(exchange);
+            filterChain.doFilter(request, response);
+            return;
         }
 
-        String clientKey = bucketPrefix + resolveClientIdentifier(exchange);
+        String clientKey = bucketPrefix + resolveClientIdentifier(request);
         if (!tryAcquire(clientKey, limit)) {
-            exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-            exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-            exchange.getResponse().getHeaders().set("Retry-After", "60");
-            byte[] body = "{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Please try again later.\"}"
-                    .getBytes(StandardCharsets.UTF_8);
-            return exchange.getResponse().writeWith(
-                    Mono.just(exchange.getResponse().bufferFactory().wrap(body)));
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.setHeader("Retry-After", "60");
+            response.getWriter().write(
+                    "{\"error\":\"Too Many Requests\",\"message\":\"Rate limit exceeded. Please try again later.\"}");
+            return;
         }
 
-        return chain.filter(exchange);
+        filterChain.doFilter(request, response);
     }
 
     boolean tryAcquire(String key, int limit) {
@@ -90,16 +94,13 @@ public class RateLimitingWebFilter implements WebFilter {
         counters.clear();
     }
 
-    private String resolveClientIdentifier(ServerWebExchange exchange) {
-        String forwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
+    private String resolveClientIdentifier(HttpServletRequest request) {
+        String forwardedFor = request.getHeader("X-Forwarded-For");
         if (forwardedFor != null && !forwardedFor.isBlank()) {
             int commaIdx = forwardedFor.indexOf(',');
             return (commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor).trim();
         }
-        InetSocketAddress remoteAddress = exchange.getRequest().getRemoteAddress();
-        if (remoteAddress != null && remoteAddress.getAddress() != null) {
-            return remoteAddress.getAddress().getHostAddress();
-        }
-        return "unknown";
+        String remoteAddr = request.getRemoteAddr();
+        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr : "unknown";
     }
 }

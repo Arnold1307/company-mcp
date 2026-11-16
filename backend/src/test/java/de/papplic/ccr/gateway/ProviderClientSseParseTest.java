@@ -3,22 +3,19 @@ package de.papplic.ccr.gateway;
 import de.papplic.ccr.models.ApprovedModel;
 import de.papplic.ccr.models.DataClassification;
 import org.junit.jupiter.api.Test;
-import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DefaultDataBufferFactory;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.web.reactive.function.client.ClientResponse;
-import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.Mono;
-import reactor.test.StepVerifier;
-import reactor.test.publisher.TestPublisher;
 
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 class ProviderClientSseParseTest {
 
@@ -29,14 +26,32 @@ class ProviderClientSseParseTest {
             null, null, true, null, null);
 
     @Test
-    void emitsCompleteEventBeforeProviderClosesConnection() {
-        TestPublisher<DataBuffer> response = TestPublisher.create();
-        StepVerifier.create(client(response.flux()).streamChatCompletions(MODEL, REQUEST, 10000))
-                .then(() -> response.next(bytes("data: first\n\n")))
-                .expectNext("first")
-                .thenCancel()
-                .verify(Duration.ofSeconds(2));
-        response.assertCancelled();
+    void emitsCompleteEventBeforeProviderClosesConnection() throws Exception {
+        BlockingQueue<byte[]> queue = new LinkedBlockingQueue<>();
+        queue.put("data: first\n\n".getBytes(StandardCharsets.UTF_8));
+        AtomicBoolean closed = new AtomicBoolean(false);
+        AtomicBoolean cancelled = new AtomicBoolean(false);
+
+        ProviderClient.SseStream stream = new ProviderClient.SseStream() {
+            @Override
+            public byte[] nextChunk() throws InterruptedException {
+                return queue.poll(2, TimeUnit.SECONDS);
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        List<String> events = new ArrayList<>();
+        client(stream).streamChatCompletions(MODEL, REQUEST, 10000, payload -> {
+            events.add(payload);
+            cancelled.set(true);
+        }, cancelled::get);
+
+        assertThat(events).containsExactly("first");
+        assertThat(closed.get()).isTrue();
     }
 
     @Test
@@ -47,46 +62,67 @@ class ProviderClientSseParseTest {
         while ((wire[split] & 0xff) != 0xc3) {
             split++;
         }
-        Flux<DataBuffer> response = Flux.just(
-                DefaultDataBufferFactory.sharedInstance.wrap(Arrays.copyOfRange(wire, 0, split + 1)),
-                DefaultDataBufferFactory.sharedInstance.wrap(Arrays.copyOfRange(wire, split + 1, wire.length)));
-        StepVerifier.create(client(response).streamChatCompletions(MODEL, REQUEST, 10000))
-                .expectNext("{\"content\":\"Grüße 🌍\"}", "[DONE]")
-                .verifyComplete();
+        List<String> events = new ArrayList<>();
+        client(chunks(
+                Arrays.copyOfRange(wire, 0, split + 1),
+                Arrays.copyOfRange(wire, split + 1, wire.length)))
+                .streamChatCompletions(MODEL, REQUEST, 10000, events::add, () -> false);
+        assertThat(events).containsExactly("{\"content\":\"Grüße 🌍\"}", "[DONE]");
     }
 
     @Test
     void joinsMultilineDataAndIgnoresHeartbeatWithoutStrippingPayload() {
-        Flux<DataBuffer> response = Flux.just(bytes(
-                ": heartbeat\r\n\r\nevent: message\r\ndata: first  \r\ndata: second\r\n\r\ndata: [DONE]\r\n\r\n"));
-        StepVerifier.create(client(response).streamChatCompletions(MODEL, REQUEST, 10000))
-                .expectNext("first  \nsecond", "[DONE]")
-                .verifyComplete();
+        List<String> events = new ArrayList<>();
+        client(chunks(
+                ": heartbeat\r\n\r\nevent: message\r\ndata: first  \r\ndata: second\r\n\r\ndata: [DONE]\r\n\r\n"
+                        .getBytes(StandardCharsets.UTF_8)))
+                .streamChatCompletions(MODEL, REQUEST, 10000, events::add, () -> false);
+        assertThat(events).containsExactly("first  \nsecond", "[DONE]");
     }
 
     @Test
-    void doneTerminatesAndCancelsProviderThatKeepsConnectionOpen() {
-        TestPublisher<DataBuffer> response = TestPublisher.create();
-        StepVerifier.create(client(response.flux()).streamChatCompletions(MODEL, REQUEST, 10000))
-                .then(() -> response.next(bytes("data: first\n\ndata: [DONE]\n\n")))
-                .expectNext("first", "[DONE]")
-                .expectComplete()
-                .verify(Duration.ofSeconds(2));
-        response.assertCancelled();
+    void doneTerminatesAndCancelsProviderThatKeepsConnectionOpen() throws Exception {
+        BlockingQueue<byte[]> queue = new LinkedBlockingQueue<>();
+        queue.put("data: first\n\ndata: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));
+        AtomicBoolean closed = new AtomicBoolean(false);
+
+        ProviderClient.SseStream stream = new ProviderClient.SseStream() {
+            @Override
+            public byte[] nextChunk() throws InterruptedException {
+                return queue.poll(2, TimeUnit.SECONDS);
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        List<String> events = new ArrayList<>();
+        client(stream).streamChatCompletions(MODEL, REQUEST, 10000, events::add, () -> false);
+
+        assertThat(events).containsExactly("first", "[DONE]");
+        assertThat(closed.get()).isTrue();
     }
 
-    private static ProviderClient client(Flux<DataBuffer> response) {
+    private static ProviderClient client(ProviderClient.SseStream stream) {
         GatewayProviderProperties properties = new GatewayProviderProperties();
         properties.setBaseUrls(Map.of("local", "http://provider.invalid"));
-        WebClient.Builder builder = WebClient.builder().exchangeFunction(request -> Mono.just(
-                ClientResponse.create(HttpStatus.OK)
-                        .header("Content-Type", MediaType.TEXT_EVENT_STREAM_VALUE)
-                        .body(response)
-                        .build()));
-        return new ProviderClient(builder, properties);
+        return new ProviderClient(HttpClient.newHttpClient(), (url, body, timeoutMs) -> stream, properties);
     }
 
-    private static DataBuffer bytes(String value) {
-        return DefaultDataBufferFactory.sharedInstance.wrap(value.getBytes(StandardCharsets.UTF_8));
+    private static ProviderClient.SseStream chunks(byte[]... chunks) {
+        return new ProviderClient.SseStream() {
+            private int idx = 0;
+
+            @Override
+            public byte[] nextChunk() {
+                return idx < chunks.length ? chunks[idx++] : null;
+            }
+
+            @Override
+            public void close() {
+            }
+        };
     }
 }

@@ -74,9 +74,8 @@ public class EmbeddingService {
         this.model = model;
         this.dimensions = dimensions;
         this.authStyle = authStyle;
-        // RestClient.Builder is not auto-configured in a WebFlux-only application,
-        // so the client is created directly here. Calls are made from virtual
-        // threads (search request) or the scheduler, so blocking I/O is fine.
+        // RestClient is created directly here; calls are made on virtual threads
+        // or scheduled tasks where blocking I/O is lightweight.
         this.restClient = RestClient.create();
     }
 

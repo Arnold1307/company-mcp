@@ -16,8 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.*;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 
 import java.security.SecureRandom;
 import java.time.Instant;
@@ -39,26 +37,25 @@ public class TokenController {
     private final PersonalAccessTokenRepository tokenRepo;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
-    private final Scheduler virtualScheduler;
     private final AuditEventService auditEventService;
 
     @Operation(summary = "List personal access tokens", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
-    public Mono<List<Map<String, Object>>> list(@AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
+    public List<Map<String, Object>> list(@AuthenticationPrincipal TprPrincipal p) {
+        return transactionTemplate.execute(status -> {
             tenantContext.activate(p.tenantId());
             return tokenRepo.findByUserId(p.userId()).stream()
                     .map(this::toSummary)
                     .toList();
-        })).subscribeOn(virtualScheduler);
+        });
     }
 
     @Operation(summary = "Create a personal access token", responses = @ApiResponse(responseCode = "201"))
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<Map<String, Object>> create(@Valid @RequestBody CreateTokenRequest request,
-                                             @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> transactionTemplate.execute(status -> {
+    public Map<String, Object> create(@Valid @RequestBody CreateTokenRequest request,
+                                      @AuthenticationPrincipal TprPrincipal p) {
+        return transactionTemplate.execute(status -> {
             tenantContext.activate(p.tenantId());
 
             byte[] randomBytes = new byte[20];
@@ -82,7 +79,7 @@ public class TokenController {
                     "name", pat.getName(),
                     "token", rawToken,
                     "prefix", pat.getTokenPrefix());
-        })).subscribeOn(virtualScheduler);
+        });
     }
 
     /**
@@ -92,17 +89,16 @@ public class TokenController {
     @Operation(summary = "Revoke a personal access token", responses = @ApiResponse(responseCode = "204"))
     @DeleteMapping("/{tokenId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Mono<Void> revoke(@PathVariable UUID tokenId,
-                              @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromRunnable(() -> transactionTemplate.execute(status -> {
+    public void revoke(@PathVariable UUID tokenId,
+                       @AuthenticationPrincipal TprPrincipal p) {
+        transactionTemplate.executeWithoutResult(status -> {
             tenantContext.activate(p.tenantId());
             long deleted = tokenRepo.deleteByIdAndUserId(tokenId, p.userId());
             if (deleted == 0) {
                 throw new NoSuchElementException("Token not found");
             }
             auditEventService.record(p.tenantId(), p.userId(), "TOKEN_REVOKED", "TOKEN", tokenId, Map.of());
-            return null;
-        })).subscribeOn(virtualScheduler).then();
+        });
     }
 
     private Map<String, Object> toSummary(PersonalAccessToken t) {

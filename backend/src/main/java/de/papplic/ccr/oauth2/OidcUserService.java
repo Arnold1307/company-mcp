@@ -66,13 +66,16 @@ public class OidcUserService {
         AppRole effectiveRole = appRole == null ? AppRole.DEFAULT : appRole;
 
         return userRepository.findByTenantIdAndOauth2Id(tenantId, oid)
-                .map(existing -> reconcile(existing, email, effectiveRole))
+                .map(existing -> reconcile(existing, email, displayName, effectiveRole))
                 .orElseGet(() -> create(tenantId, oid, email, displayName, effectiveRole));
     }
 
-    private AppUser reconcile(AppUser user, String email, AppRole role) {
+    private AppUser reconcile(AppUser user, String email, String displayName, AppRole role) {
         if (email != null && !email.equals(user.getEmail())) {
             user.setEmail(email);
+        }
+        if (displayName != null && !displayName.isBlank() && !displayName.equals(user.getDisplayName())) {
+            user.setDisplayName(displayName.trim());
         }
         roleProvisioner.apply(user, role);
         return userRepository.save(user);
@@ -84,7 +87,9 @@ public class OidcUserService {
         user.setTenantId(tenantId);
         user.setOauth2Id(oid);
         user.setEmail(email != null ? email : oid + "@oidc.local");
-        user.setUsername(deriveUsername(displayName, email, oid));
+        String username = deriveUsername(displayName, email, oid);
+        user.setUsername(username);
+        user.setDisplayName(displayName != null && !displayName.isBlank() ? displayName.trim() : username);
         user.setPasswordHash(OIDC_PASSWORD_PLACEHOLDER);
         // Persist first so the generated id is available for the role binding.
         AppUser saved = userRepository.save(user);

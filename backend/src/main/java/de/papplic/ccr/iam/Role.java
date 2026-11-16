@@ -8,5 +8,6 @@ package de.papplic.ccr.iam;
  * EDITOR und VIEWER unverändert bleiben (siehe {@code PatAuthenticationManager}).
  */
 public enum Role {
-    ADMIN, EDITOR, VIEWER, AUDITOR, RELEASE_MANAGER
+    ADMIN, EDITOR, VIEWER, AUDITOR, RELEASE_MANAGER,
+    CURATOR, REVIEWER, SECURITY_CHAMPION, PLATFORM_ADMIN, SECURITY_TEAM
 }
