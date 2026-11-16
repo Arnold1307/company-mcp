@@ -53,8 +53,10 @@ docker compose down -v
 ## Archivierte Vorgänger-Repositories
 
 Die folgenden Projekte wurden vollständig in `company-mcp` konsolidiert und auf GitHub als `ARCHIVED` (Read-Only) markiert:
-- [`Arnold1307/company-skill-path`](https://github.com/Arnold1307/company-skill-path) — lokal dokumentiert in [`../company-skill-path/ARCHIVED.md`](../company-skill-path/ARCHIVED.md)
-- [`Arnold1307/KANON`](https://github.com/Arnold1307/KANON) — lokal dokumentiert in [`../KANON/ARCHIVED.md`](../KANON/ARCHIVED.md)
+- [`Arnold1307/company-skill-path`](https://github.com/Arnold1307/company-skill-path)
+- [`Arnold1307/KANON`](https://github.com/Arnold1307/KANON)
+
+Lokale Klone dieser Repositories sind nicht mehr vorhanden. Der Stand bleibt auf GitHub erhalten.
 
 ## Doku
 
