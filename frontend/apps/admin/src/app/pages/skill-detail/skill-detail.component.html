@@ -187,9 +187,20 @@
               <input type="text" [ngModel]="revokeFixedBy()" (ngModelChange)="revokeFixedBy.set($event)" placeholder="z. B. 1.2.1" />
             </label>
           </div>
-          <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" style="margin-top:0.65rem;" (click)="revokeSelectedVersion()">
-            Version widerrufen
-          </button>
+          <div style="display:flex; gap:0.5rem; align-items:center; margin-top:0.65rem; flex-wrap:wrap;">
+            @if (!confirmRevoke()) {
+              <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="revokeSelectedVersion()">
+                Version widerrufen
+              </button>
+            } @else {
+              <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="revokeSelectedVersion()">
+                Widerruf v{{ s.selectedVersion }} endgültig bestätigen
+              </button>
+              <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="cancelRevoke()">
+                Abbrechen
+              </button>
+            }
+          </div>
         </div>
       </section>
     }

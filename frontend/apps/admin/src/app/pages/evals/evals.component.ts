@@ -87,6 +87,14 @@ export class EvalsComponent implements OnInit {
     this.cases.update((arr) => arr.map((c, i) => (i === idx ? { ...c, mustContain: list } : c)));
   }
 
+  updateMustNotContain(idx: number, raw: string): void {
+    const list = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    this.cases.update((arr) => arr.map((c, i) => (i === idx ? { ...c, mustNotContain: list } : c)));
+  }
+
   runEval(): void {
     const chosenModels = this.models().filter((m) => this.selectedModels()[m.model]);
     if (chosenModels.length === 0) {

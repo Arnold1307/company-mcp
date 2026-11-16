@@ -58,6 +58,7 @@ export class SkillDetailComponent implements OnInit {
   readonly impact = signal<ImpactAnalysisDto | null>(null);
   readonly revokeReason = signal('');
   readonly revokeFixedBy = signal('');
+  readonly confirmRevoke = signal(false);
 
   // Execution
   readonly execResult = signal<SkillExecutionResultDto | null>(null);
@@ -261,9 +262,17 @@ export class SkillDetailComponent implements OnInit {
   revokeSelectedVersion(): void {
     const d = this.skill();
     const reason = this.revokeReason().trim();
-    if (!d || !reason) return;
+    if (!d || !reason) {
+      this.error.set('Bitte einen Widerrufsgrund angeben.');
+      return;
+    }
+    if (!this.confirmRevoke()) {
+      this.confirmRevoke.set(true);
+      return;
+    }
     const ver = d.versions.find((v) => v.version === d.selectedVersion) ?? d.versions[0];
     if (!ver) return;
+    this.confirmRevoke.set(false);
     this.submissionApi.revoke(ver.id, reason, this.revokeFixedBy().trim() || undefined).subscribe({
       next: () => {
         this.notice.set(`Version ${ver.version} wurde widerrufen.`);
@@ -272,5 +281,9 @@ export class SkillDetailComponent implements OnInit {
       },
       error: (err) => this.error.set(toApiError(err).message),
     });
+  }
+
+  cancelRevoke(): void {
+    this.confirmRevoke.set(false);
   }
 }

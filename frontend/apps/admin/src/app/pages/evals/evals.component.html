@@ -61,6 +61,7 @@
           </div>
           <input type="text" style="padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="tc.prompt" placeholder="User-Prompt" />
           <input type="text" style="padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="(tc.mustContain ?? []).join(', ')" (ngModelChange)="updateMustContain($index, $event)" placeholder="mustContain (kommagetrennt)" />
+          <input type="text" style="padding:0.35rem 0.55rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="(tc.mustNotContain ?? []).join(', ')" (ngModelChange)="updateMustNotContain($index, $event)" placeholder="mustNotContain (kommagetrennt)" />
         </div>
       }
     </div>
