@@ -1,0 +1,133 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">AI Routes, Governance Audit &amp; Organisation</h1>
+      <p class="sk-head__sub">LLM-Zweckrouting &amp; Budgets, kryptografische Hash-Chain-Prüfung, Teams, Kategorien und Vektor-Index.</p>
+    </div>
+  </header>
+
+  @if (notice()) { <div class="sk-alert sk-alert--success">{{ notice() }}</div> }
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  <nav class="sk-tabs">
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'ai'" (click)="activeTab.set('ai')">AI Routing &amp; Budgets</button>
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'audit'" (click)="activeTab.set('audit')">Governance Audit Chain</button>
+    <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'org'" (click)="activeTab.set('org')">Teams, Kategorien &amp; Index</button>
+  </nav>
+
+  @if (activeTab() === 'ai' && aiSettings(); as ai) {
+    <section class="sk-kpi-grid">
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ ai.spentTodayEur | number:'1.2-2' }} €</span>
+        <span class="sk-kpi__label">Ausgaben heute (Limit {{ ai.dailyTotalEur }} €)</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ ai.maxDataBoundary }}</span>
+        <span class="sk-kpi__label">Max. Data Boundary</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ ai.providers.length }}</span>
+        <span class="sk-kpi__label">Konfigurierte Provider</span>
+      </div>
+    </section>
+
+    @if (testResult()) { <div class="sk-alert">{{ testResult() }}</div> }
+
+    <section class="sk-card">
+      <table class="sk-table">
+        <thead><tr><th>Zweck</th><th>Provider</th><th>Modell</th><th>Max Tokens</th><th>Aktionen</th></tr></thead>
+        <tbody>
+          @for (r of ai.routes; track r.purpose) {
+            <tr>
+              <td><strong>{{ r.purpose }}</strong></td>
+              <td>
+                <select style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.provider">
+                  @for (p of ai.providers; track p.name) {
+                    <option [value]="p.name">{{ p.name }} ({{ p.dataBoundary }})</option>
+                  }
+                </select>
+              </td>
+              <td><input type="text" style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.model" /></td>
+              <td><input type="number" style="width:5.5rem; padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.maxTokens" /></td>
+              <td style="display:flex; gap:0.4rem;">
+                <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="testRoute(r)">Test</button>
+                <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="saveRoute(r)">Speichern</button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (activeTab() === 'audit') {
+    <section class="sk-card" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+      @if (chainStatus(); as cs) {
+        <span class="sk-badge" [class.sk-badge--green]="cs.valid" [class.sk-badge--red]="!cs.valid">
+          {{ cs.valid ? '✓ Hash-Chain verifiziert' : '✗ Gebrochen bei #' + cs.firstBrokenSeq }} ({{ cs.checked }} Einträge)
+        </span>
+      }
+      <div style="display:flex; gap:0.5rem;">
+        <input type="text" style="padding:0.35rem 0.6rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="actionFilter()" (ngModelChange)="actionFilter.set($event)" placeholder="Action-Filter…" />
+        <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="loadAudit()">Filtern</button>
+        <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="verifyChain()">Hash-Chain prüfen</button>
+      </div>
+    </section>
+
+    <section class="sk-card">
+      <table class="sk-table">
+        <thead><tr><th>Seq</th><th>Zeit</th><th>Akteur</th><th>Action</th><th>Objekt</th><th>Hash (Präfix)</th></tr></thead>
+        <tbody>
+          @for (ev of auditEvents(); track ev.id) {
+            <tr>
+              <td>#{{ ev.seq }}</td>
+              <td>{{ ev.ts | date:'short' }}</td>
+              <td>{{ ev.actorDisplay || ev.actorType }}</td>
+              <td><span class="sk-badge">{{ ev.action }}</span></td>
+              <td>{{ ev.objectType }} {{ ev.objectId }}</td>
+              <td><code>{{ ev.hash.slice(0, 14) }}…</code></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+  }
+
+  @if (activeTab() === 'org') {
+    <section class="sk-grid">
+      <div class="sk-card">
+        <h2 style="margin-top:0; font-size:1rem;">Teams ({{ teams().length }})</h2>
+        <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
+          <input type="text" style="flex:1; padding:0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="newTeamName()" (ngModelChange)="newTeamName.set($event)" placeholder="Neues Team…" />
+          <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="createTeam()">Anlegen</button>
+        </div>
+        @for (t of teams(); track t.id) {
+          <div style="padding:0.35rem 0; border-bottom:1px solid var(--tpr-border); font-size:0.86rem;">
+            <strong>{{ t.name }}</strong> · {{ t.memberCount }} Mitglieder
+          </div>
+        }
+      </div>
+
+      <div class="sk-card">
+        <h2 style="margin-top:0; font-size:1rem;">Kategorien ({{ categories().length }})</h2>
+        <div style="display:flex; gap:0.5rem; margin-bottom:0.75rem;">
+          <input type="text" style="width:7rem; padding:0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="newCatKey()" (ngModelChange)="newCatKey.set($event)" placeholder="key" />
+          <input type="text" style="flex:1; padding:0.4rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [ngModel]="newCatLabel()" (ngModelChange)="newCatLabel.set($event)" placeholder="Label" />
+          <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="createCategory()">Anlegen</button>
+        </div>
+        <div class="sk-chips">
+          @for (c of categories(); track c.id) {
+            <span class="sk-badge sk-badge--accent">{{ c.label }} ({{ c.key }})</span>
+          }
+        </div>
+        <hr class="sk-hr" />
+        @if (searchStatus(); as ss) {
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:0.84rem;">Vektor-Index: {{ ss.indexedVersions }} / {{ ss.totalPublishedVersions }} ({{ ss.modelKey }})</span>
+            <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="triggerReindex()">Reindex</button>
+          </div>
+        }
+      </div>
+    </section>
+  }
+</div>

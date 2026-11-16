@@ -105,6 +105,81 @@ export const appRoutes: Route[] = [
         loadComponent: () =>
           import('./pages/audit/audit.component').then((m) => m.AuditComponent),
       },
+      {
+        path: 'skills',
+        loadComponent: () =>
+          import('./pages/skills-catalog/skills-catalog.component').then(
+            (m) => m.SkillsCatalogComponent,
+          ),
+      },
+      {
+        path: 'skills/:name',
+        loadComponent: () =>
+          import('./pages/skill-detail/skill-detail.component').then(
+            (m) => m.SkillDetailComponent,
+          ),
+      },
+      {
+        path: 'my-skills',
+        loadComponent: () =>
+          import('./pages/my-skills/my-skills.component').then(
+            (m) => m.MySkillsComponent,
+          ),
+      },
+      {
+        path: 'discover',
+        loadComponent: () =>
+          import('./pages/discover/discover.component').then(
+            (m) => m.DiscoverComponent,
+          ),
+      },
+      {
+        path: 'evals',
+        loadComponent: () =>
+          import('./pages/evals/evals.component').then((m) => m.EvalsComponent),
+      },
+      {
+        path: 'proposals',
+        loadComponent: () =>
+          import('./pages/rule-proposals/rule-proposals.component').then(
+            (m) => m.RuleProposalsComponent,
+          ),
+      },
+      {
+        path: 'submissions',
+        loadComponent: () =>
+          import('./pages/submissions/submissions.component').then(
+            (m) => m.SubmissionsComponent,
+          ),
+      },
+      {
+        path: 'submissions/:id',
+        loadComponent: () =>
+          import('./pages/submissions/submissions.component').then(
+            (m) => m.SubmissionsComponent,
+          ),
+      },
+      {
+        path: 'installations',
+        loadComponent: () =>
+          import('./pages/installations/installations.component').then(
+            (m) => m.InstallationsComponent,
+          ),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./pages/notifications/notifications.component').then(
+            (m) => m.NotificationsComponent,
+          ),
+      },
+      {
+        path: 'ai-governance',
+        loadComponent: () =>
+          import('./pages/ai-governance-admin/ai-governance-admin.component').then(
+            (m) => m.AiGovernanceAdminComponent,
+          ),
+      },
     ],
   },
   { path: '', redirectTo: 'admin', pathMatch: 'full' },

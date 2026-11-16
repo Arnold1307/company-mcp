@@ -1,8 +1,9 @@
-import { Component, EventEmitter, Output, inject, signal } from '@angular/core';
+import { Component, EventEmitter, OnDestroy, OnInit, Output, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterModule } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { AuthService } from '@tpr/shared/auth';
-import { SearchService } from '@tpr/shared/api';
+import { NotificationApiService, SearchService } from '@tpr/shared/api';
 import { SearchHit } from '@tpr/shared/types';
 import { ThemeService } from '../../services/theme.service';
 
@@ -14,6 +15,7 @@ import { ThemeService } from '../../services/theme.service';
  *  - **Sidebar toggle** — a hamburger button (visible on mobile) that asks the
  *    parent layout to open/close the off-canvas sidebar via {@link toggleSidebar}.
  *  - **Hybrid Search** — queries `/api/v1/search` and renders instant suggestions.
+ *  - **Notifications** — unread counter badge + live SSE updates.
  *  - **Dark-mode toggle** — flips {@link ThemeService} between light and dark.
  *  - **User menu** — a small dropdown with the current session and a sign-out
  *    action that clears the token and returns to `/login`.
@@ -21,15 +23,16 @@ import { ThemeService } from '../../services/theme.service';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, RouterModule],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',
 })
-export class NavbarComponent {
+export class NavbarComponent implements OnInit, OnDestroy {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly theme = inject(ThemeService);
   private readonly searchService = inject(SearchService, { optional: true });
+  private readonly notificationsApi = inject(NotificationApiService, { optional: true });
 
   /** Emitted when the hamburger button is pressed (mobile sidebar toggle). */
   @Output() readonly toggleSidebar = new EventEmitter<void>();
@@ -41,6 +44,40 @@ export class NavbarComponent {
 
   readonly searchHits = signal<SearchHit[]>([]);
   readonly searching = signal(false);
+  readonly unreadNotifications = signal(0);
+
+  private notifSub: Subscription | null = null;
+
+  ngOnInit(): void {
+    if (!this.notificationsApi) return;
+    this.notificationsApi.unreadCount().subscribe({
+      next: (res) => this.unreadNotifications.set(res.unreadCount ?? 0),
+      error: () => void 0,
+    });
+    this.notifSub = this.notificationsApi.stream().subscribe({
+      next: (ev) => {
+        if (ev.event === 'unread') {
+          try {
+            const parsed = JSON.parse(ev.data);
+            if (typeof parsed.unreadCount === 'number') {
+              this.unreadNotifications.set(parsed.unreadCount);
+            }
+          } catch {
+            // ignore non-json heartbeat
+          }
+        } else {
+          this.notificationsApi?.unreadCount().subscribe({
+            next: (res) => this.unreadNotifications.set(res.unreadCount ?? 0),
+          });
+        }
+      },
+      error: () => void 0,
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.notifSub?.unsubscribe();
+  }
 
   /** Effective dark state, used to render the correct toggle icon/label. */
   get isDark(): boolean {
