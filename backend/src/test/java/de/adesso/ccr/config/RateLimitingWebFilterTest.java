@@ -1,11 +1,12 @@
 package de.adesso.ccr.config;
 
+import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
-import org.springframework.mock.web.server.MockServerWebExchange;
-import org.springframework.web.server.WebFilterChain;
-import reactor.core.publisher.Mono;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,26 +29,27 @@ class RateLimitingWebFilterTest {
     }
 
     @Test
-    void filterReturns429WhenTokenEndpointRateLimitExceeded() {
+    void filterReturns429WhenTokenEndpointRateLimitExceeded() throws Exception {
         RateLimitingWebFilter filter = new RateLimitingWebFilter();
-        WebFilterChain passThrough = exchange -> Mono.empty();
+        AtomicInteger passed = new AtomicInteger();
+        FilterChain passThrough = (req, res) -> passed.incrementAndGet();
 
         for (int i = 0; i < 60; i++) {
-            MockServerWebExchange exchange = MockServerWebExchange.from(
-                    MockServerHttpRequest.post("/api/v1/tokens")
-                            .header("X-Forwarded-For", "203.0.113.42")
-                            .build());
-            filter.filter(exchange, passThrough).block();
-            assertThat(exchange.getResponse().getStatusCode()).isNull();
+            MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/tokens");
+            req.addHeader("X-Forwarded-For", "203.0.113.42");
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            filter.doFilter(req, res, passThrough);
+            assertThat(res.getStatus()).isEqualTo(HttpStatus.OK.value());
         }
+        assertThat(passed.get()).isEqualTo(60);
 
-        MockServerWebExchange blockedExchange = MockServerWebExchange.from(
-                MockServerHttpRequest.post("/api/v1/tokens")
-                        .header("X-Forwarded-For", "203.0.113.42")
-                        .build());
-        filter.filter(blockedExchange, passThrough).block();
+        MockHttpServletRequest blockedReq = new MockHttpServletRequest("POST", "/api/v1/tokens");
+        blockedReq.addHeader("X-Forwarded-For", "203.0.113.42");
+        MockHttpServletResponse blockedRes = new MockHttpServletResponse();
+        filter.doFilter(blockedReq, blockedRes, passThrough);
 
-        assertThat(blockedExchange.getResponse().getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
-        assertThat(blockedExchange.getResponse().getHeaders().getFirst("Retry-After")).isEqualTo("60");
+        assertThat(passed.get()).isEqualTo(60);
+        assertThat(blockedRes.getStatus()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS.value());
+        assertThat(blockedRes.getHeader("Retry-After")).isEqualTo("60");
     }
 }

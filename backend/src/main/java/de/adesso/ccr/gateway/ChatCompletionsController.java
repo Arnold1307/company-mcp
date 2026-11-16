@@ -4,16 +4,16 @@ import de.adesso.ccr.models.DataClassification;
 import de.adesso.ccr.portal.ServiceTokenGuard;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Flux;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * OpenAI-compatible chat completions entry (WS-03 T2–T5).
@@ -76,12 +76,46 @@ public class ChatCompletionsController {
                 PromptHasher.sha256Messages(request.messages()));
 
         if (Boolean.TRUE.equals(request.stream())) {
-            Flux<ServerSentEvent<String>> events = gatewayService
-                    .streamChatCompletions(context, request)
-                    .map(payload -> ServerSentEvent.builder(payload).build());
+            GatewayService.PreparedStream prepared = gatewayService.prepareStream(context, request);
+            SseEmitter emitter = new SseEmitter(0L);
+            AtomicBoolean cancelled = new AtomicBoolean(false);
+            emitter.onCompletion(() -> cancelled.set(true));
+            emitter.onTimeout(() -> cancelled.set(true));
+            emitter.onError(ex -> cancelled.set(true));
+
+            Thread.startVirtualThread(() -> prepared.stream(new GatewayService.StreamListener() {
+                @Override
+                public void onEvent(String payload) {
+                    if (cancelled.get()) {
+                        throw new GatewayService.StreamCancelledException();
+                    }
+                    try {
+                        emitter.send(SseEmitter.event().data(payload, MediaType.TEXT_PLAIN));
+                    } catch (Exception e) {
+                        cancelled.set(true);
+                        throw new GatewayService.StreamCancelledException();
+                    }
+                }
+
+                @Override
+                public boolean isCancelled() {
+                    return cancelled.get();
+                }
+
+                @Override
+                public void onComplete() {
+                    emitter.complete();
+                }
+
+                @Override
+                public void onError(Throwable error) {
+                    emitter.completeWithError(error);
+                }
+            }));
+
             return ResponseEntity.ok()
                     .contentType(MediaType.TEXT_EVENT_STREAM)
-                    .body(events);
+                    .body(emitter);
         }
 
         OpenAiChatResponse response = gatewayService.chatCompletions(context, request);

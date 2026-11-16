@@ -9,7 +9,7 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import reactor.core.scheduler.Schedulers;
+import org.springframework.test.web.servlet.client.MockMvcWebTestClient;
 
 import java.util.UUID;
 
@@ -97,8 +97,8 @@ class CatalogSyncControllerTest {
 
     private WebTestClient client(String configuredToken) {
         CatalogSyncController controller = new CatalogSyncController(
-                syncService, Schedulers.immediate(), new ServiceTokenGuard(configuredToken));
-        return WebTestClient.bindToController(controller).build();
+                syncService, new ServiceTokenGuard(configuredToken));
+        return MockMvcWebTestClient.bindToController(controller).build();
     }
 
     private static String payload(String skillName) {

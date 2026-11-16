@@ -1,5 +1,13 @@
 package de.adesso.ccr.portal;
 
+import de.adesso.ccr.common.AiBudgetExceededException;
+import de.adesso.ccr.common.AiUnavailableException;
+import de.adesso.ccr.common.BadInputException;
+import de.adesso.ccr.common.ConflictException;
+import de.adesso.ccr.common.GitProviderException;
+import de.adesso.ccr.common.MergeRequestFailedException;
+import de.adesso.ccr.common.NotFoundException;
+import de.adesso.ccr.common.RuleViolationException;
 import de.adesso.ccr.gateway.BudgetExceededException;
 import de.adesso.ccr.gateway.DataClassNotAllowedException;
 import de.adesso.ccr.gateway.ProviderErrorException;
@@ -9,15 +17,18 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.bind.support.WebExchangeBindException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -29,18 +40,6 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
-
-    /**
-     * Bean Validation (@Valid on @RequestBody DTOs) failures surface as
-     * {@link WebExchangeBindException} in WebFlux. Map them to 400 with the
-     * per-field validation messages so callers get actionable error details.
-     */
-    @ExceptionHandler(WebExchangeBindException.class)
-    public ResponseEntity<Map<String, Object>> handleValidation(WebExchangeBindException e) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(Map.of("error", "BAD_REQUEST", "message", "Validation failed",
-                        "fields", fieldErrors(e.getFieldErrors())));
-    }
 
     /**
      * {@link MethodArgumentNotValidException} is the Spring MVC / servlet-stack
@@ -72,10 +71,69 @@ public class GlobalExceptionHandler {
                         "fields", violations));
     }
 
+    @ExceptionHandler({
+            TypeMismatchException.class,
+            HttpMessageNotReadableException.class,
+            ServletRequestBindingException.class
+    })
+    public ResponseEntity<Map<String, String>> handleServletInputError(Exception e) {
+        String message = e.getMessage() != null ? e.getMessage() : "Malformed request input";
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", "BAD_REQUEST", "message", message));
+    }
+
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<Map<String, String>> handleNotFound(NoSuchElementException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(Map.of("error", "NOT_FOUND", "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<Map<String, String>> handleDomainNotFound(NotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("error", e.code(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, String>> handleConflict(ConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("error", e.code(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(RuleViolationException.class)
+    public ResponseEntity<Map<String, String>> handleRuleViolation(RuleViolationException e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(Map.of("error", e.code(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(BadInputException.class)
+    public ResponseEntity<Map<String, String>> handleBadInput(BadInputException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("error", e.code(), "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(AiUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleAiUnavailable(AiUnavailableException e) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(Map.of("error", "AI_UNAVAILABLE", "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(AiBudgetExceededException.class)
+    public ResponseEntity<Map<String, String>> handleAiBudgetExceeded(AiBudgetExceededException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(Map.of("error", "AI_BUDGET_EXCEEDED", "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(MergeRequestFailedException.class)
+    public ResponseEntity<Map<String, String>> handleMrFailed(MergeRequestFailedException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", "MR_GATEWAY_ERROR", "message", e.getMessage()));
+    }
+
+    @ExceptionHandler(GitProviderException.class)
+    public ResponseEntity<Map<String, String>> handleGitProviderError(GitProviderException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("error", "GIT_PROVIDER_ERROR", "message", e.getMessage()));
     }
 
     @ExceptionHandler(ForbiddenException.class)
@@ -151,12 +209,21 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Catch-all for anything not mapped above. These are unexpected server-side
-     * faults, so log the full stack trace for diagnosis and return a generic 500
-     * without leaking internal details to the caller.
+     * Catch-all for anything not mapped above. Framework {@link ErrorResponse} exceptions
+     * (e.g. method not allowed, unsupported media type, missing static resource) keep
+     * their HTTP status; unexpected server-side faults log a full stack trace and return 500.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, String>> handleUnexpected(Exception e) {
+        if (e instanceof ErrorResponse er) {
+            HttpStatus status = HttpStatus.resolve(er.getStatusCode().value());
+            if (status == null) {
+                status = HttpStatus.INTERNAL_SERVER_ERROR;
+            }
+            String message = e.getMessage() != null ? e.getMessage() : status.getReasonPhrase();
+            return ResponseEntity.status(status)
+                    .body(Map.of("error", status.name(), "message", message));
+        }
         log.error("Unhandled exception processing request", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(Map.of("error", "INTERNAL_SERVER_ERROR",

@@ -11,8 +11,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 
 @Tag(name = "Catalog Sync")
 @RestController
@@ -20,7 +18,6 @@ import reactor.core.scheduler.Scheduler;
 public class CatalogSyncController {
 
     private final CatalogSyncService syncService;
-    private final Scheduler virtualScheduler;
     private final ServiceTokenGuard serviceTokenGuard;
 
     @Operation(summary = "Synchronize skill from KANON to TPR catalog", responses = {
@@ -28,14 +25,12 @@ public class CatalogSyncController {
             @ApiResponse(responseCode = "401", description = "Service token missing or invalid")
     })
     @PostMapping(value = {"/api/v1/catalog/sync", "/api/v1/items/sync-from-kanon"})
-    public Mono<ResponseEntity<?>> syncFromKanon(
+    public ResponseEntity<?> syncFromKanon(
             @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
             @Valid @RequestBody KanonSyncRequest request) {
         if (!serviceTokenGuard.matches(serviceToken)) {
-            return Mono.just(serviceTokenGuard.unauthorized());
+            return serviceTokenGuard.unauthorized();
         }
-        return Mono.<ResponseEntity<?>>fromCallable(() ->
-                        ResponseEntity.status(HttpStatus.OK).body(syncService.syncFromKanon(request)))
-                .subscribeOn(virtualScheduler);
+        return ResponseEntity.status(HttpStatus.OK).body(syncService.syncFromKanon(request));
     }
 }

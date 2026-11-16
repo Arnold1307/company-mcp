@@ -12,8 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 import tools.jackson.databind.ObjectMapper;
 import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
 
@@ -47,48 +45,39 @@ public class EvidenceController {
 
     private final EvidenceService evidenceService;
     private final ObjectMapper objectMapper;
-    private final Scheduler virtualScheduler;
 
     @GetMapping(value = "/{releaseId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> json(@PathVariable String releaseId,
-                                             @AuthenticationPrincipal TprPrincipal principal) {
-        return Mono.fromCallable(() -> {
-            EvidenceAccess.requireReader(principal);
-            return ResponseEntity.ok().contentType(JSON).body(latest(principal, releaseId).document());
-        }).subscribeOn(virtualScheduler);
+    public ResponseEntity<String> json(@PathVariable String releaseId,
+                                       @AuthenticationPrincipal TprPrincipal principal) {
+        EvidenceAccess.requireReader(principal);
+        return ResponseEntity.ok().contentType(JSON).body(latest(principal, releaseId).document());
     }
 
     @GetMapping(value = "/{releaseId}.html", produces = MediaType.TEXT_HTML_VALUE)
-    public Mono<ResponseEntity<String>> html(@PathVariable String releaseId,
-                                             @AuthenticationPrincipal TprPrincipal principal) {
-        return Mono.fromCallable(() -> {
-            EvidenceAccess.requireReader(principal);
-            String document = latest(principal, releaseId).document();
-            return ResponseEntity.ok().contentType(HTML)
-                    .body(EvidenceHtmlRenderer.render(objectMapper.readTree(document)));
-        }).subscribeOn(virtualScheduler);
+    public ResponseEntity<String> html(@PathVariable String releaseId,
+                                       @AuthenticationPrincipal TprPrincipal principal) {
+        EvidenceAccess.requireReader(principal);
+        String document = latest(principal, releaseId).document();
+        return ResponseEntity.ok().contentType(HTML)
+                .body(EvidenceHtmlRenderer.render(objectMapper.readTree(document)));
     }
 
     @GetMapping(value = "/{releaseId}.pdf", produces = PDF_VALUE)
-    public Mono<ResponseEntity<byte[]>> pdf(@PathVariable String releaseId,
-                                            @AuthenticationPrincipal TprPrincipal principal) {
-        return Mono.fromCallable(() -> {
-            EvidenceAccess.requireReader(principal);
-            String document = latest(principal, releaseId).document();
-            String html = EvidenceHtmlRenderer.render(objectMapper.readTree(document));
-            return ResponseEntity.ok().contentType(PDF).body(renderPdf(html));
-        }).subscribeOn(virtualScheduler);
+    public ResponseEntity<byte[]> pdf(@PathVariable String releaseId,
+                                      @AuthenticationPrincipal TprPrincipal principal) {
+        EvidenceAccess.requireReader(principal);
+        String document = latest(principal, releaseId).document();
+        String html = EvidenceHtmlRenderer.render(objectMapper.readTree(document));
+        return ResponseEntity.ok().contentType(PDF).body(renderPdf(html));
     }
 
     @PostMapping(value = "/{releaseId}:build", produces = MediaType.APPLICATION_JSON_VALUE)
-    public Mono<ResponseEntity<String>> build(@PathVariable String releaseId,
-                                              @AuthenticationPrincipal TprPrincipal principal) {
-        return Mono.fromCallable(() -> {
-            EvidenceAccess.requireBuilder(principal);
-            EvidenceService.StoredRevision built =
-                    evidenceService.build(principal.tenantId(), releaseId, principal.username());
-            return ResponseEntity.status(HttpStatus.CREATED).contentType(JSON).body(built.document());
-        }).subscribeOn(virtualScheduler);
+    public ResponseEntity<String> build(@PathVariable String releaseId,
+                                        @AuthenticationPrincipal TprPrincipal principal) {
+        EvidenceAccess.requireBuilder(principal);
+        EvidenceService.StoredRevision built =
+                evidenceService.build(principal.tenantId(), releaseId, principal.username());
+        return ResponseEntity.status(HttpStatus.CREATED).contentType(JSON).body(built.document());
     }
 
     /** openhtmltopdf parst XML; der Renderer liefert bereits wohlgeformtes XHTML. */

@@ -41,9 +41,27 @@ public class AppUser {
     @Column(name = "oauth2_id")
     private String oauth2Id;
 
+    @Column(name = "display_name")
+    private String displayName;
+
+    @Column(name = "active", nullable = false)
+    private boolean active = true;
+
+    @Column(name = "avatar_color", nullable = false, length = 32)
+    private String avatarColor = "#6c5ce7";
+
+    @Column(name = "job_title")
+    private String jobTitle;
+
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = 0;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     @PrePersist
-    void onCreate() { if (createdAt == null) createdAt = Instant.now(); }
+    void onCreate() {
+        if (createdAt == null) createdAt = Instant.now();
+        if (avatarColor == null || avatarColor.isBlank()) avatarColor = "#6c5ce7";
+    }
 }

@@ -15,8 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,30 +37,26 @@ public class SearchController {
     private final ProjectRepository projectRepo;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
-    private final Scheduler virtualScheduler;
 
     @Operation(summary = "Hybrid search over items", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
-    public Mono<List<SearchResult>> search(
+    public List<SearchResult> search(
             @RequestParam(name = "q", required = false) String query,
             @RequestParam(required = false) String projectSlug,
             @RequestParam(defaultValue = "10") int limit,
             @AuthenticationPrincipal TprPrincipal p) {
-
-        return Mono.fromCallable(() -> {
-            if (query == null || query.isBlank()) {
-                return List.<SearchResult>of();
-            }
-            UUID projectId = null;
-            if (projectSlug != null && !projectSlug.isBlank()) {
-                projectId = transactionTemplate.execute(status -> {
-                    tenantContext.activate(p.tenantId());
-                    return projectRepo.findByTenantIdAndSlug(p.tenantId(), projectSlug)
-                            .map(project -> project.getId())
-                            .orElse(null);
-                });
-            }
-            return searchService.search(query, p.tenantId(), projectId, limit);
-        }).subscribeOn(virtualScheduler);
+        if (query == null || query.isBlank()) {
+            return List.of();
+        }
+        UUID projectId = null;
+        if (projectSlug != null && !projectSlug.isBlank()) {
+            projectId = transactionTemplate.execute(status -> {
+                tenantContext.activate(p.tenantId());
+                return projectRepo.findByTenantIdAndSlug(p.tenantId(), projectSlug)
+                        .map(project -> project.getId())
+                        .orElse(null);
+            });
+        }
+        return searchService.search(query, p.tenantId(), projectId, limit);
     }
 }

@@ -2,6 +2,8 @@ server:
   port: 8080
 
 spring:
+  main:
+    web-application-type: servlet
   threads:
     virtual:
       enabled: true
@@ -124,3 +126,56 @@ springdoc:
     tagsSorter: alpha
     tryItOutEnabled: true
   show-actuator: false
+
+git:
+  base-url: ${GIT_BASE_URL:https://api.github.com}
+  personal-token: ${GIT_PERSONAL_TOKEN:}
+
+eval:
+  models:
+    - provider: SCRIPT
+      model: eval-demo
+      label: "Demo (Script)"
+    - provider: ANTHROPIC
+      model: claude-sonnet-4-5
+      label: "Claude Sonnet 4.5"
+    - provider: OPENAI
+      model: gpt-4o-mini
+      label: "GPT-4o Mini"
+
+kanon:
+  base-url: ${KANON_BASE_URL:http://localhost:8080}
+  gitlab:
+    enabled: ${KANON_GITLAB_ENABLED:false}
+    base-url: ${KANON_GITLAB_BASE_URL:https://gitlab.com}
+    token: ${KANON_GITLAB_TOKEN:}
+    group: ${KANON_GITLAB_GROUP:kanon}
+    target-branch: ${KANON_GITLAB_TARGET_BRANCH:main}
+    connect-timeout: PT5S
+    request-timeout: PT10S
+    poll-interval: PT5M
+    poll-initial-delay: PT1M
+    simulate:
+      merge-after: PT2M
+  ai:
+    max-data-boundary: ${KANON_AI_MAX_DATA_BOUNDARY:EXTERNAL}
+    budget:
+      daily-total-eur: ${KANON_AI_BUDGET_TOTAL_EUR:20}
+      daily-per-user-eur: ${KANON_AI_BUDGET_USER_EUR:2}
+    providers:
+      script:     { type: SCRIPT, data-boundary: LOCAL }
+      openai:     { type: OPENAI_COMPATIBLE, base-url: "https://api.openai.com/v1", api-key: "${OPENAI_API_KEY:}", data-boundary: EXTERNAL }
+      openrouter: { type: OPENAI_COMPATIBLE, base-url: "https://openrouter.ai/api/v1", api-key: "${OPENROUTER_API_KEY:}", data-boundary: EXTERNAL,
+                    prices: { "anthropic/claude-sonnet-5": { input-per-million: 3.0, output-per-million: 15.0 } } }
+      lmstudio:   { type: OPENAI_COMPATIBLE, base-url: "http://localhost:1234/v1", data-boundary: LOCAL }
+      lemonade:   { type: OPENAI_COMPATIBLE, base-url: "http://localhost:8000/api/v1", data-boundary: LOCAL }
+      ollama:     { type: OLLAMA, base-url: "http://localhost:11434/v1", data-boundary: LOCAL }
+      anthropic:  { type: ANTHROPIC, api-key: "${ANTHROPIC_API_KEY:}", data-boundary: EXTERNAL }
+    routes:
+      draft:     { provider: "${KANON_AI_DRAFT_PROVIDER:script}",  model: "${KANON_AI_DRAFT_MODEL:draft}",  temperature: 0.3, max-tokens: 4000, timeout-seconds: 60 }
+      review:    { provider: "${KANON_AI_REVIEW_PROVIDER:script}", model: "${KANON_AI_REVIEW_MODEL:review}", temperature: 0.0, max-tokens: 4000, timeout-seconds: 90, fallback-provider: script, fallback-model: review }
+      semver:    { provider: "${KANON_AI_SEMVER_PROVIDER:script}", model: "${KANON_AI_SEMVER_MODEL:semver}", temperature: 0.0, max-tokens: 1000, timeout-seconds: 30, fallback-provider: script, fallback-model: semver }
+      embedding: { provider: "${KANON_AI_EMBED_PROVIDER:script}",  model: "${KANON_AI_EMBED_MODEL:hash-256}", timeout-seconds: 20 }
+      eval:      { provider: "${KANON_AI_EVAL_PROVIDER:script}",   model: "${KANON_AI_EVAL_MODEL:eval}",   temperature: 0.2, max-tokens: 2000, timeout-seconds: 60, fallback-provider: script, fallback-model: eval }
+      chat:      { provider: "${KANON_AI_CHAT_PROVIDER:script}",   model: "${KANON_AI_CHAT_MODEL:chat}",   temperature: 0.4, max-tokens: 3000, timeout-seconds: 60, fallback-provider: script, fallback-model: chat }
+
