@@ -1,0 +1,4 @@
+.angular
+dist
+playwright-report
+test-results

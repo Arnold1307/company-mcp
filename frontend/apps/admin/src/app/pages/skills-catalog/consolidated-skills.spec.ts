@@ -118,6 +118,12 @@ describe('Consolidated Skill Governance Frontend', () => {
     comp.toggleLike(sampleSkill, new Event('click'));
     expect(comp.skills()[0].likedByMe).toBe(true);
     expect(comp.skills()[0].likeCount).toBe(4);
+
+    comp.q.set('spring');
+    comp.selectCategory('backend');
+    expect(catalogApi.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'spring', category: 'backend', page: 0 }),
+    );
   });
 
   it('EvalsComponent loads models and runs evaluation benchmark', () => {

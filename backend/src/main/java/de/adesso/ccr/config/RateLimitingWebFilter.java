@@ -95,12 +95,7 @@ public class RateLimitingWebFilter extends OncePerRequestFilter {
     }
 
     private String resolveClientIdentifier(HttpServletRequest request) {
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            int commaIdx = forwardedFor.indexOf(',');
-            return (commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor).trim();
-        }
         String remoteAddr = request.getRemoteAddr();
-        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr : "unknown";
+        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr.trim() : "unknown";
     }
 }

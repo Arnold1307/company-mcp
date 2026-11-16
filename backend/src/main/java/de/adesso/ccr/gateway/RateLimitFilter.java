@@ -105,12 +105,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             String tenantPart = (tenant != null && !tenant.isBlank()) ? tenant.trim() : "no-tenant";
             return normalizedSource + ":" + tenantPart;
         }
-        String forwardedFor = request.getHeader("X-Forwarded-For");
-        if (forwardedFor != null && !forwardedFor.isBlank()) {
-            int commaIdx = forwardedFor.indexOf(',');
-            return (commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor).trim();
-        }
         String remoteAddr = request.getRemoteAddr();
-        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr : "unknown";
+        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr.trim() : "unknown";
     }
 }
