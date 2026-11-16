@@ -4,6 +4,7 @@ import de.papplic.ccr.iam.PatAuthenticationFilter;
 import de.papplic.ccr.iam.PatAuthenticationManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -14,10 +15,38 @@ import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationF
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import jakarta.servlet.http.HttpServletRequest;
+
+import java.util.Set;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "TRACE", "OPTIONS");
+
+    /**
+     * CSRF protection applies only to browser-session requests that change state.
+     *
+     * <ul>
+     *   <li>Safe methods never need a token.</li>
+     *   <li>A request with an {@code Authorization} header is a PAT or service client. Browsers do not
+     *       attach that header on cross-site requests, so it cannot be forged by a third-party page.</li>
+     *   <li>Without a session there is no ambient credential to forge (service-token senders, anonymous calls).</li>
+     * </ul>
+     */
+    static boolean requiresCsrfProtection(HttpServletRequest request) {
+        if (SAFE_METHODS.contains(request.getMethod())) {
+            return false;
+        }
+        if (request.getHeader(HttpHeaders.AUTHORIZATION) != null) {
+            return false;
+        }
+        return request.getSession(false) != null;
+    }
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
@@ -27,7 +56,11 @@ public class SecurityConfig {
         PatAuthenticationFilter patFilter = new PatAuthenticationFilter(authManager, entryPoint);
 
         return http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
+                        .requireCsrfProtectionMatcher(SecurityConfig::requiresCsrfProtection))
+                .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(exchanges -> exchanges
