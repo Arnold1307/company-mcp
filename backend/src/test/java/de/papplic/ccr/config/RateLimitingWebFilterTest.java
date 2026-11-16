@@ -36,7 +36,8 @@ class RateLimitingWebFilterTest {
 
         for (int i = 0; i < 60; i++) {
             MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/tokens");
-            req.addHeader("X-Forwarded-For", "203.0.113.42");
+            req.setRemoteAddr("203.0.113.42");
+            req.addHeader("X-Forwarded-For", "198.51.100." + i);
             MockHttpServletResponse res = new MockHttpServletResponse();
             filter.doFilter(req, res, passThrough);
             assertThat(res.getStatus()).isEqualTo(HttpStatus.OK.value());
@@ -44,7 +45,8 @@ class RateLimitingWebFilterTest {
         assertThat(passed.get()).isEqualTo(60);
 
         MockHttpServletRequest blockedReq = new MockHttpServletRequest("POST", "/api/v1/tokens");
-        blockedReq.addHeader("X-Forwarded-For", "203.0.113.42");
+        blockedReq.setRemoteAddr("203.0.113.42");
+        blockedReq.addHeader("X-Forwarded-For", "198.51.100.250");
         MockHttpServletResponse blockedRes = new MockHttpServletResponse();
         filter.doFilter(blockedReq, blockedRes, passThrough);
 

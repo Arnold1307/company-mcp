@@ -30,7 +30,7 @@ export class NotificationApiService {
 
   stream(): Observable<SseEventMessage> {
     const token = typeof this.auth?.getToken === 'function' ? this.auth.getToken() : null;
-    return openAuthorizedSse(`${this.base}/api/v1/notifications/stream`, token);
+    return openAuthorizedSse(`${this.base}/api/v1/notifications/stream`, token, { reconnect: true });
   }
 
   markRead(id: string): Observable<void> {

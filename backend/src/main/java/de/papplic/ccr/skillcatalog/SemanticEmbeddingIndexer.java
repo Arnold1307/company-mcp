@@ -92,6 +92,31 @@ public class SemanticEmbeddingIndexer {
         if (qEmb.isEmpty()) return out;
 
         Embedding target = qEmb.get();
+        int effectiveLimit = Math.max(1, limit);
+
+        if (vectorSupport.isAvailable()) {
+            String vecLiteral = vectorLiteral(target.vector());
+            jdbc.sql("""
+                            select sv.skill_id,
+                                   max(1 - (se.embedding <=> cast(? as vector))) as sim
+                            from skill_embedding se
+                            join skill_version sv on sv.id = se.version_id and sv.state = 'PUBLISHED'
+                            where se.model_key = ?
+                              and se.dimensions = ?
+                              and se.embedding is not null
+                              and (1 - (se.embedding <=> cast(? as vector))) >= 0.15
+                            group by sv.skill_id
+                            order by sim desc
+                            limit ?""")
+                    .params(vecLiteral, target.modelKey(), target.vector().length, vecLiteral, effectiveLimit)
+                    .query(rs -> {
+                        out.put(rs.getObject(1, UUID.class), rs.getDouble(2));
+                    });
+            if (!out.isEmpty()) {
+                return out;
+            }
+        }
+
         List<Map<String, Object>> rows = jdbc.sql("""
                         select sv.skill_id, se.embedding_json
                         from skill_embedding se
@@ -116,7 +141,7 @@ public class SemanticEmbeddingIndexer {
         scored.sort(Map.Entry.<UUID, Double>comparingByValue().reversed());
         for (Map.Entry<UUID, Double> entry : scored) {
             out.putIfAbsent(entry.getKey(), entry.getValue());
-            if (out.size() >= limit) break;
+            if (out.size() >= effectiveLimit) break;
         }
         return out;
     }
