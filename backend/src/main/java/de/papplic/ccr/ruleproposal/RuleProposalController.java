@@ -97,8 +97,9 @@ public class RuleProposalController {
     }
 
     private UUID authorizeIntake(TprPrincipal principal, String serviceToken, UUID headerTenantId) {
-        if (serviceToken != null && serviceTokenGuard.matches(serviceToken)) {
-            return headerTenantId != null ? headerTenantId : CatalogSyncService.DEFAULT_TENANT_ID;
+        UUID requested = headerTenantId != null ? headerTenantId : CatalogSyncService.DEFAULT_TENANT_ID;
+        if (serviceToken != null && serviceTokenGuard.allowsTenant(serviceToken, requested)) {
+            return requested;
         }
         if (principal != null) {
             rbac.requireAnyRole(principal, Role.EDITOR, Role.CURATOR, Role.REVIEWER, Role.ADMIN, Role.PLATFORM_ADMIN);
