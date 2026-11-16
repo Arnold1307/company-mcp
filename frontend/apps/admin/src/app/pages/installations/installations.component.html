@@ -90,7 +90,12 @@
                   @if (inst.hasUpdate || inst.isRevoked) {
                     <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="upgradeSingle(inst)">Upgrade</button>
                   }
-                  <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="uninstall(inst)">Entfernen</button>
+                  @if (confirmUninstallId() !== inst.id) {
+                    <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="confirmUninstallId.set(inst.id)">Entfernen</button>
+                  } @else {
+                    <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="uninstall(inst)">Entfernen bestätigen</button>
+                    <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="confirmUninstallId.set(null)">Abbrechen</button>
+                  }
                 </td>
               </tr>
             } @empty {

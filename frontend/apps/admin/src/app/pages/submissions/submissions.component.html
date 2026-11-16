@@ -139,7 +139,12 @@
                 <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="submitDraft(sub)">Einreichen (Pipeline starten)</button>
               }
               @if (sub.state !== 'MERGED' && sub.state !== 'WITHDRAWN') {
-                <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="withdraw(sub)">Zurückziehen</button>
+                @if (!confirmWithdraw()) {
+                  <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="withdraw(sub)">Zurückziehen</button>
+                } @else {
+                  <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" (click)="withdraw(sub)">Zurückziehen bestätigen</button>
+                  <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="cancelWithdraw()">Abbrechen</button>
+                }
               }
             </div>
           </div>

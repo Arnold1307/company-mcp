@@ -29,6 +29,7 @@ describe('InstallationsComponent', () => {
       manifest: jest.fn().mockReturnValue(of({ kanonYaml: 'skills: []', lockYaml: 'locked: []' })),
       mcpConfig: jest.fn().mockReturnValue(of({ projectKey: 'DEMO-SHOP', mcpUrl: 'http://localhost:8080/mcp', jsonSnippet: '{}' })),
       upgradeSingle: jest.fn().mockReturnValue(of(inst)),
+      uninstall: jest.fn().mockReturnValue(of(undefined)),
     };
     const orgApi = {
       scopes: jest.fn().mockReturnValue(of([{ id: 'sc-1', level: 'PROJECT', key: 'DEMO-SHOP', name: 'Demo Shop', mcpPath: '/mcp' }])),
@@ -53,5 +54,22 @@ describe('InstallationsComponent', () => {
     comp.upgradeSingle(inst);
     expect(installApi.upgradeSingle).toHaveBeenCalledWith('inst-1');
     expect(comp.notice()).toContain('aktualisiert');
+
+    const buttons1 = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const removeBtn = buttons1.find((b) => b.textContent?.trim() === 'Entfernen');
+    expect(removeBtn).toBeDefined();
+    removeBtn?.click();
+    fixture.detectChanges();
+
+    expect(comp.confirmUninstallId()).toBe('inst-1');
+    expect(installApi.uninstall).not.toHaveBeenCalled();
+
+    const buttons2 = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const confirmBtn = buttons2.find((b) => b.textContent?.trim() === 'Entfernen bestätigen');
+    expect(confirmBtn).toBeDefined();
+    confirmBtn?.click();
+
+    expect(installApi.uninstall).toHaveBeenCalledWith('inst-1');
+    expect(comp.confirmUninstallId()).toBeNull();
   });
 });

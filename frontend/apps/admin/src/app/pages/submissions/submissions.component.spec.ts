@@ -53,6 +53,7 @@ describe('SubmissionsComponent', () => {
         of({ valid: true, findings: [], score: { score: 100, light: 'GREEN', blockingCount: 0, findingCount: 0 } }),
       ),
       decide: jest.fn().mockReturnValue(of({ submissionState: 'APPROVED', approvals: [], remainingRequired: [], requiresSecurityChampion: false, canApprove: false })),
+      withdraw: jest.fn().mockReturnValue(of({ ...sub1, state: 'WITHDRAWN' as const })),
     };
 
     const orgApi = {
@@ -111,5 +112,27 @@ describe('SubmissionsComponent', () => {
     comp.decisionComment.set('Freigegeben');
     approveBtn?.click();
     expect(submissionApi.decide).toHaveBeenCalledWith('sub-1', { decision: 'APPROVE', comment: 'Freigegeben' });
+  });
+
+  it('requires two-step inline confirmation before withdrawing a submission', () => {
+    const { fixture, comp, submissionApi } = setup(true);
+    expect(comp.confirmWithdraw()).toBe(false);
+
+    const buttons1 = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const withdrawBtn = buttons1.find((b) => b.textContent?.trim() === 'Zurückziehen');
+    expect(withdrawBtn).toBeDefined();
+    withdrawBtn?.click();
+    fixture.detectChanges();
+
+    expect(comp.confirmWithdraw()).toBe(true);
+    expect(submissionApi.withdraw).not.toHaveBeenCalled();
+
+    const buttons2 = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const confirmBtn = buttons2.find((b) => b.textContent?.trim() === 'Zurückziehen bestätigen');
+    expect(confirmBtn).toBeDefined();
+    confirmBtn?.click();
+
+    expect(submissionApi.withdraw).toHaveBeenCalledWith('sub-1');
+    expect(comp.confirmWithdraw()).toBe(false);
   });
 });
