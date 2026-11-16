@@ -17,7 +17,8 @@ services:
     environment:
       POSTGRES_DB: tpr
       POSTGRES_USER: tpr
-      POSTGRES_PASSWORD: tpr
+      # Dev defaults only. Override via environment or .env outside local development.
+      POSTGRES_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -42,10 +43,13 @@ services:
       # Application connects as the non-superuser role (RLS enforced). The role is
       # provisioned by Flyway migration V5, which runs as the superuser below.
       SPRING_DATASOURCE_USERNAME: tpr_app
+      # Fixed by migration V5 (CREATE ROLE ... PASSWORD 'tpr_app'). Not overridable here without
+      # changing V5, which is already applied and checksummed. Local dev only; prod is blocked
+      # by ProductionSecurityValidator.
       SPRING_DATASOURCE_PASSWORD: tpr_app
       # Flyway performs schema management (DDL + role provisioning) as the superuser.
       SPRING_FLYWAY_USER: tpr
-      SPRING_FLYWAY_PASSWORD: tpr
+      SPRING_FLYWAY_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr}
       SPRING_THREADS_VIRTUAL_ENABLED: "true"
       COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
       KANON_AI_MAX_DATA_BOUNDARY: ${KANON_AI_MAX_DATA_BOUNDARY:-EXTERNAL}
