@@ -51,6 +51,7 @@ class ProductionSecurityValidatorTest {
         env.setActiveProfiles("prod");
         env.setProperty("spring.security.oauth2.client.registration.entra-id.client-secret", "super-secure-secret-abc");
         env.setProperty("spring.datasource.password", "secure-db-password-xyz");
+        env.setProperty("spring.flyway.password", "secure-owner-password-789");
 
         ProductionSecurityValidator validator = new ProductionSecurityValidator(env);
         assertThatCode(validator::validateProductionSecurity).doesNotThrowAnyException();

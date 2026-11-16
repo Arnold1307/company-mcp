@@ -51,6 +51,13 @@ public class ProductionSecurityValidator {
                             + "A secure database password must be configured in production.");
         }
 
+        String flywayPassword = environment.getProperty("spring.flyway.password");
+        if (flywayPassword == null || flywayPassword.isBlank() || "tpr".equalsIgnoreCase(flywayPassword.trim())) {
+            throw new IllegalStateException(
+                    "PRODUCTION SECURITY VIOLATION: SPRING_FLYWAY_PASSWORD is missing or set to default 'tpr'. "
+                            + "A secure migration (owner) password must be configured in production.");
+        }
+
         log.info("Production security validation passed: credentials are non-default.");
     }
 }
