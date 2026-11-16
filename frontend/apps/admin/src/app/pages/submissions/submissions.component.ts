@@ -53,6 +53,7 @@ export class SubmissionsComponent implements OnInit, OnDestroy {
   readonly newCommentPath = signal('SKILL.md');
   readonly newCommentText = signal('');
   readonly evalDatasetVersion = signal('eval-suite-v1');
+  readonly confirmWithdraw = signal(false);
 
   // Wizard state
   readonly wizKind = signal<SubmissionKind>('NEW');
@@ -140,6 +141,7 @@ export class SubmissionsComponent implements OnInit, OnDestroy {
   }
 
   selectSubmission(sub: SubmissionDto): void {
+    this.confirmWithdraw.set(false);
     this.selected.set(sub);
     this.refreshSelected(sub.id);
     this.connectSse(sub.id);
@@ -248,6 +250,11 @@ export class SubmissionsComponent implements OnInit, OnDestroy {
   }
 
   withdraw(sub: SubmissionDto): void {
+    if (!this.confirmWithdraw()) {
+      this.confirmWithdraw.set(true);
+      return;
+    }
+    this.confirmWithdraw.set(false);
     this.error.set(null);
     this.api.withdraw(sub.id).subscribe({
       next: () => {
@@ -256,6 +263,10 @@ export class SubmissionsComponent implements OnInit, OnDestroy {
       },
       error: (err) => this.error.set(toApiError(err).message),
     });
+  }
+
+  cancelWithdraw(): void {
+    this.confirmWithdraw.set(false);
   }
 
   decide(decision: 'APPROVE' | 'REQUEST_CHANGES' | 'REJECT'): void {

@@ -35,6 +35,7 @@ export class InstallationsComponent implements OnInit {
   readonly budget = signal<ContextBudgetDto | null>(null);
   readonly manifest = signal<ManifestPreviewDto | null>(null);
   readonly mcpConfig = signal<McpConfigDto | null>(null);
+  readonly confirmUninstallId = signal<string | null>(null);
 
   ngOnInit(): void {
     this.orgApi.scopes().subscribe({
@@ -57,6 +58,7 @@ export class InstallationsComponent implements OnInit {
 
   onScopeChange(key: string): void {
     this.scopeKey.set(key);
+    this.confirmUninstallId.set(null);
     this.loadScopeData();
   }
 
@@ -114,6 +116,7 @@ export class InstallationsComponent implements OnInit {
   uninstall(inst: InstalledSkillDto): void {
     this.installApi.uninstall(inst.id).subscribe({
       next: () => {
+        this.confirmUninstallId.set(null);
         this.notice.set(`„${inst.skillName}“ entfernt.`);
         this.loadScopeData();
       },
