@@ -13,6 +13,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
@@ -27,6 +28,20 @@ public class ModelComparisonService {
 
     /** Obergrenze für eine Abfrage, damit die Antwort begrenzt bleibt. */
     public static final int LIST_LIMIT = 500;
+
+    /**
+     * Last timestamp handed out in this JVM. Clock resolution can return the same instant for two
+     * records, and list() orders by timestamp, so timestamps must strictly increase to keep the
+     * insertion order deterministic.
+     */
+    private final AtomicReference<Instant> lastRecordedAt = new AtomicReference<>(Instant.EPOCH);
+
+    private Instant nextRecordedAt() {
+        return lastRecordedAt.updateAndGet(previous -> {
+            Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            return now.isAfter(previous) ? now : previous.plus(1, ChronoUnit.MICROS);
+        });
+    }
 
     private static final Pattern DATASET_VERSION = Pattern.compile("^[A-Za-z0-9._+/-]{1,80}$");
     private static final Pattern SKILL_HASH = Pattern.compile("^[a-f0-9]{64}$");
@@ -85,7 +100,7 @@ public class ModelComparisonService {
                 skillHash,
                 qualityScore,
                 costEur,
-                Instant.now().truncatedTo(ChronoUnit.MICROS));
+                nextRecordedAt());
 
         transactionTemplate.execute(status -> {
             tenantContext.activate(tenantId);
