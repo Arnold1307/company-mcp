@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { OrgApiService, RuleProposalApiService } from '@tpr/shared/api';
+import type { RuleProposalResponse } from '@tpr/shared/types';
 import { RuleProposalsComponent } from './rule-proposals.component';
 
 describe('RuleProposalsComponent', () => {
@@ -24,7 +25,7 @@ describe('RuleProposalsComponent', () => {
     updatedAt: '2026-11-16T08:00:00Z',
   };
 
-  function setup(proposals: any[]) {
+  function setup(proposals: RuleProposalResponse[]) {
     const api = {
       list: jest.fn().mockReturnValue(of(proposals)),
       accept: jest.fn().mockReturnValue(of({ id: 'sk-1', name: 'idempotency-keys' })),

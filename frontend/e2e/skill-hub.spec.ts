@@ -166,7 +166,8 @@ test.describe('Company-MCP Skill Hub & Governance E2E', () => {
 
     // Step 3: Verify published skill appears in Catalog and installs cleanly into DEMO-SHOP
     await page.goto(`/admin/skills/${uniqueSlug}`);
-    await expect(page.getByRole('heading', { name: uniqueSlug })).toBeVisible();
+    // The skill name also appears as <h1> inside the rendered SKILL.md, so target the page title only.
+    await expect(page.locator('h1.sk-head__title', { hasText: uniqueSlug })).toBeVisible();
     await page.getByRole('button', { name: 'Install Skill' }).click();
     await expect(page.getByText(/Installiert in Scope/i)).toBeVisible();
 
