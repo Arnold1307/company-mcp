@@ -19,7 +19,8 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 - `skill_search` returns item descriptions
 - Effective MCP Set Preview on `/admin/projects` (winning scope USER > PROJECT > TENANT)
 - Version Lifecycle Studio UI, cross-tenant slug validation
-- Test baseline after 2026-11-05: backend 269, frontend 228 green. Admin page `/admin/governance` (model registry and run ledger, ADMIN only; the comparison log is not shown because its endpoint needs the service token). Model registry is per tenant (V14, RLS, ADMIN maintenance API). Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
+- **2026-11-16 — Consolidation:** `company-skill-path` and `KANON` are archived (read-only). Their functionality now lives in this repo: `personalskill/`, `skillcatalog/`, `discover/`, `eval/`, `ruleproposal/`, `ai/` (from skill-path) and `governance/`, `org/`, `installation`, `notification` (from KANON). Schema in Flyway V24–V25. The e2e suite (`frontend/e2e`, Playwright) covers the consolidated flows.
+- Test baseline after 2026-11-16 (consolidation): backend 419 green (`./mvnw test -Dtest=!EvidenceBuilderTest`, 1 skipped); frontend 271 green across 5 Nx projects; Playwright e2e 6/6 against the Docker stack. Previous baseline after 2026-11-05: backend 269, frontend 228. Admin page `/admin/governance` (model registry and run ledger, ADMIN only; the comparison log is not shown because its endpoint needs the service token). Model registry is per tenant (V14, RLS, ADMIN maintenance API). Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
 
 Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
 
@@ -454,6 +455,6 @@ same-origin + demo login) or `production` (no seed tokens).
 
 ---
 
-**Last Updated:** 2026-10-26  
+**Last Updated:** 2026-11-16  
 **Author:** Claude Code (Subagent-Driven Development)  
 **Status:** Stage 1 complete; Stage 2 in progress; hardening and feature rounds 2026-10-24/25 (see Recent Changes)
