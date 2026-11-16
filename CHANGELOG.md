@@ -1,23 +1,39 @@
 # Changelog
 
-Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Release-Tag; die Einträge folgen der Git-Historie. Testbasis laut README am 05.11.2026: Backend 269, Frontend 228.
+Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Release-Tag; die Einträge folgen der Git-Historie.
 
-## [Unreleased]
+## [2026-11-16] – Plattform-Konsolidierung (`company-mcp` + `company-skill-path` + `KANON`)
 
 ### Added
-- Modell-Registry je Mandant in der Datenbank (`tpr_model_approval`, V14, RLS). Pflege über `PUT /api/v1/models/registry` (ADMIN) (5. November).
-- Vergleichsprotokoll je Mandant (V15). Es speichert nur Kennzahlen, keine Prompts oder Ausgaben (5. November).
-- Run-Ledger mit Modell-Herkunft; Kostenmeldung je Lauf über `POST /api/v1/analytics/kosten` mit Dienst-Token. Auswertung für ADMIN über `GET /api/v1/analytics/kosten` und `/laeufe` (5. November).
-- Governance-Seite `/admin/governance` für Modell-Register und Lauf-Protokoll (ADMIN) (5. November).
+- **Vollständige Konsolidierung** von `company-skill-path` und `KANON` in `company-mcp` (Flyway `V24__consolidated_skill_governance_schema.sql`, `V25__seed_consolidated_skills.sql` mit `FORCE ROW LEVEL SECURITY` auf allen neuen Tabellen). Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANON` wurden dokumentiert und auf GitHub archiviert (`isArchived: true`).
+- **Governed Skill Catalog & Detail (`/admin/skills`, `/admin/skills/:name`):** Facettierte Suche mit URL-Query-Param-Synchronisation (`q`, `category`, `level`, `platform`, `verified`, `sort`, `page`), native `pgvector`-Cosine-Similarity-Suche (`<=>`) mit JSONB-Fallback, Likes, Bewertungen, Kommentare, Watches, Dateien, Diff-Ansicht, Wirkungsanalyse (`ImpactReport`) und 1-Klick-Forking in den persönlichen Arbeitsbereich.
+- **Personal Skills Workbench (`/admin/my-skills`):** Persönliche Skills mit unveränderlicher Versionshistorie, KI-Entwurfsassistent (SSE-Streaming), Live-Qualitätsprüfung, Benchmark-Simulation, ZIP-Export (mit kurzlebigem Download-Token) und direkter Übergabe an die Governance-Einreichung.
+- **Community Discover (`/admin/discover`):** GitHub/GitLab-Repository-Registrierung mit SSRF-Schutz (`GitService`), `SKILL.md`-Vorschau und Katalog-Import.
+- **Skill Eval Lab (`/admin/evals`):** Multi-Modell- und Multi-Varianten-Evaluation mit positiven (`mustContain`) und negativen (`mustNotContain`) Assertions sowie persistenter Lauf-Historie.
+- **Rule Proposals (`/admin/proposals`):** Idempotenter Eingang (`POST /api/v1/rule-proposals` mit `X-Skill-Path-Token` oder `X-Company-Mcp-Token`) und Triage-Oberfläche (`ACCEPT` → erzeugt Entwurf / `DISMISS` mit Pflichtbegründung).
+- **Governance Submissions, 6-Stufen-Qualitätskette & Release (`/admin/submissions`):** Einreichungs-Workflow (`DRAFT` → `IN_REVIEW` → `APPROVED` → `PUBLISHED` / `REJECTED` / `WITHDRAWN`), 6-stufige automatische Qualitätsprüfung inkl. Lizenzcheck und SSE-Fortschritt, Vier-Augen-Freigabe (`Author != Approver`), Eval-Attestierung, unveränderliche Tarball-Releases mit automatischer Synchronisation in `tpr_item` (`PUBLISHED`) sowie Notfall-Sperre (`Revoke` / Kill-Switch) mit zweistufiger Inline-Bestätigung.
+- **Scope Installations & MCP Workspace (`/admin/installations`):** SemVer-Range-Auflösung (`^`, `~`, exakt), Update-Erkennung, Context-Budget-Rechner, `kanon.yaml` / `kanon.lock.yaml`-Manifest-Generator und fertige MCP-Client-Konfiguration.
+- **Benachrichtigungen (`/admin/notifications` & Navbar-Glocke):** Live-SSE-Benachrichtigungsstrom mit automatischem Reconnect (Exponential Backoff) bei Verbindungsabbrüchen.
+- **AI Governance & Audit-Chain (`/admin/ai-governance`, ADMIN):** Laufzeit-Konfiguration der KI-Routen (`draft`, `review`, `semver`, `embedding`, `eval`, `chat`), Tagesbudget-Überwachung, Team-/Kategorie-Verwaltung und kryptographische Prüfung der `governance_audit_log`-SHA-256-Hash-Kette.
+- **Playwright E2E-Suite (`frontend/e2e/skill-hub.spec.ts`):** 6 End-to-End-Tests über alle konsolidierten Workflows gegen den laufenden Docker-Compose-Stack.
 
 ### Changed
-- Katalog-Sync, Kostenmeldung und Vergleichsliste verlangen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`. Ohne gültigen Wert antwortet der Dienst mit 401 (4. November).
-- Sicherheitsauflagen SEC-1 bis SEC-5 durchgesetzt (5. November).
+- **Spring WebMVC + Virtual Threads:** Einheitlicher Servlet/WebMVC-Stack (`spring-boot-starter-webmvc` + `spring-ai-starter-mcp-server-webmvc`) mit aktivierten Java-21-Virtual-Threads.
+- **CSRF- & Session-Härtung:** Reaktivierter CSRF-Schutz (`XSRF-TOKEN` / `X-XSRF-TOKEN`) für Cookie-/Session-basierte Browser-Zugriffe (`CsrfCookieFilter`, `SecurityConfig`), während Zustandslose PAT- (`Bearer ccr_...`) und Service-Token-Aufrufe ausgenommen bleiben.
+- **Proxy-sicheres Rate-Limiting:** `server.forward-headers-strategy: native` aktiviert; `RateLimitingWebFilter` und `RateLimitFilter` werten `request.getRemoteAddr()` statt ungeprüfter `X-Forwarded-For`-Header aus.
+- **Docker & DB-Rollen:** Backend-Container läuft als unprivilegierter User (`app`); wiederholbare Migration `R__align_app_role_password.sql` synchronisiert das Passwort der RLS-Rolle `tpr_app` über `${tpr_app_password}` (`TPR_APP_PASSWORD`).
 
-### Known limits
-- Regressionsläufe bei Modell- und Skill-Wechsel sind nicht eingerichtet.
-- Das Vergleichslog ist im Frontend bewusst nicht sichtbar, weil sein Endpunkt das Dienst-Token braucht.
-- Klärung offen, ob Team-Regeln an den Prüfstand ausgeliefert werden.
+## [2026-11-05]
+
+### Added
+- Modell-Registry je Mandant in der Datenbank (`tpr_model_approval`, V14, RLS). Pflege über `PUT /api/v1/models/registry` (ADMIN).
+- Vergleichsprotokoll je Mandant (V15). Es speichert nur Kennzahlen, keine Prompts oder Ausgaben.
+- Run-Ledger mit Modell-Herkunft; Kostenmeldung je Lauf über `POST /api/v1/analytics/kosten` mit Dienst-Token. Auswertung für ADMIN über `GET /api/v1/analytics/kosten` und `/laeufe`.
+- Governance-Seite `/admin/governance` für Modell-Register und Lauf-Protokoll (ADMIN).
+
+### Changed
+- Katalog-Sync, Kostenmeldung und Vergleichsliste verlangen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`. Ohne gültigen Wert antwortet der Dienst mit 401.
+- Sicherheitsauflagen SEC-1 bis SEC-5 durchgesetzt.
 
 ## [2026-11-02]
 
