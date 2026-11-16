@@ -23,5 +23,5 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 ## Offene Ausbaupunkte (Roadmap)
 
 - [ ] **Automatische Regressionsläufe bei Modellwechsel:** Bei Änderung einer Modellfreigabe im Modell-Register (`/admin/governance`) optional einen automatischen Hintergrund-Eval-Lauf für produktiv installierte Skills anstoßen.
-- [ ] **Mandantenspezifische Service-Tokens:** `X-Company-Mcp-Token` perspektivisch pro Mandant in der Datenbank verwalten statt als globalen Umgebungswert (`COMPANY_MCP_SERVICE_TOKEN`).
+- [x] **Mandantenspezifische Service-Tokens (umgesetzt):** `X-Company-Mcp-Token` kann pro Mandant in der Tabelle `tpr_service_token` (V27, nur Hash, RLS) verwaltet werden. Der globale `COMPANY_MCP_SERVICE_TOKEN` bleibt als Fallback. Offen: Oberfläche unter `/admin`.
 - [ ] **Provenance-Signatur für externe Git-Importe:** Neben der bestehenden Lizenzprüfung (`LicenseCheck`) und dem SSRF-Schutz (`GitService`) optional Commit-Signaturen (GPG/SSH) beim Import über `/admin/discover` verifizieren.

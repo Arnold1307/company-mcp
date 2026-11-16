@@ -103,7 +103,7 @@ public class DashboardController {
     public ResponseEntity<?> kostenMelden(
             @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
             @RequestBody(required = false) RunCostRequest request) {
-        if (!serviceTokenGuard.matches(serviceToken)) {
+        if (!serviceTokenGuard.allowsTenant(serviceToken, request == null ? null : request.tenantId())) {
             return serviceTokenGuard.unauthorized();
         }
         RunCostRequest body = request == null

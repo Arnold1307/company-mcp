@@ -220,6 +220,7 @@ cd frontend && npx nx run-many --target=test --all
 - **V23__review_event_metrics_index.sql:** Index for the tenant/source/event/time window used by the review-event exporter
 - **R__align_app_role_password.sql (repeatable):** Sets the password of `tpr_app` from `TPR_APP_PASSWORD` (Flyway placeholder `tpr_app_password`, default `tpr_app`). Re-runs whenever the configured password changes, so it also applies to existing databases.
 - **V24__consolidated_skill_governance_schema.sql / V25__seed_consolidated_skills.sql:** Consolidated skill-platform schema (catalog, personal skills, discover, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain; `FORCE` RLS) and its seed data
+- **V27__tenant_service_tokens.sql:** `tpr_service_token` (RLS, token stored as SHA-256 hash only) and the SECURITY DEFINER function `tpr_resolve_service_token(hash)`, which maps a presented token to its tenant before a tenant context exists
 
 ### RLS Policies
 - **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
@@ -302,6 +303,11 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 - `GET /tokens` — List user's PATs (prefix + name + expiry)
 - `POST /tokens` — Create PAT (body: name required, max 255; expiresAt optional ISO-8601). Returns full token once. Invalid input → 400.
 - `DELETE /tokens/{tokenId}` — Revoke one of your own PATs. Another user's token returns 404, the same as an unknown id (no existence oracle).
+
+### Service tokens (`X-Company-Mcp-Token`)
+- `ServiceTokenGuard.matches(token)`: global token `COMPANY_MCP_SERVICE_TOKEN` only. Used by endpoints without an explicit tenant (catalog sync, dashboard, gateway).
+- `ServiceTokenGuard.allowsTenant(token, tenantId)`: global token, or a tenant token whose tenant equals `tenantId`. Used by `GET|POST /api/v1/models/comparisons`, `POST /api/v1/analytics/kosten`, `POST /api/v1/events` (`X-SDLC-Tenant-Id`) and `POST /api/v1/rule-proposals` (`X-Tenant-Id`, default tenant otherwise).
+- Admin (ADMIN role of the tenant): `POST /api/v1/admin/service-tokens` `{name}` returns the token once (prefix `cst_`); `GET` lists (no values); `DELETE /{id}` revokes (404 if unknown or already revoked).
 
 ### Events (WS-06, sdlc-event/v1)
 - `POST /api/v1/events` — sdlc-event/v1 intake from service senders. Headers: `X-Company-Mcp-Token` (ServiceTokenGuard, not a PAT) and `X-SDLC-Tenant-Id`. Answers with a sdlc-receipt/v1 body (`accepted` 201, `duplicate` 200 for the same event_id with identical content, `rejected` 400 for `SCHEMA_INVALID`, 409 `EVENT_ID_CONFLICT` for the same event_id with different content). Storage: table `sdlc_event` (V20), RLS per tenant, append-only (no UPDATE/DELETE grant plus trigger). Validation uses the `de.sdlc:sdlc-contracts:1.0.0` records; CI checks out tag `v1.0.0`.
