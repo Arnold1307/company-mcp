@@ -73,4 +73,50 @@ describe('openAuthorizedSse', () => {
       },
     });
   });
+
+  it('automatically reconnects with exponential backoff when reconnect is enabled', (done) => {
+    const encoder = new TextEncoder();
+    let callCount = 0;
+
+    global.fetch = jest.fn().mockImplementation(async () => {
+      callCount += 1;
+      if (callCount === 1) {
+        return { ok: false, status: 503, body: null };
+      }
+      let readDone = false;
+      return {
+        ok: true,
+        status: 200,
+        body: {
+          getReader: () => ({
+            read: async () => {
+              if (!readDone) {
+                readDone = true;
+                return {
+                  done: false,
+                  value: encoder.encode('event: unread\ndata: {"unreadCount":3}\n\n'),
+                };
+              }
+              return { done: true, value: undefined };
+            },
+          }),
+        },
+      };
+    }) as unknown as typeof fetch;
+
+    const sub = openAuthorizedSse('/api/v1/notifications/stream', null, {
+      reconnect: true,
+      initialRetryDelayMs: 15,
+      maxRetryDelayMs: 30,
+      maxRetries: 2,
+    }).subscribe({
+      next: (ev) => {
+        expect(callCount).toBe(2);
+        expect(ev).toEqual({ event: 'unread', data: '{"unreadCount":3}' });
+        sub.unsubscribe();
+        done();
+      },
+      error: done.fail,
+    });
+  });
 });

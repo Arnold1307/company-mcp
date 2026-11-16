@@ -1,7 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterModule } from '@angular/router';
 import {
   GovernanceOpsApiService,
   InstallationApiService,
@@ -29,6 +29,8 @@ export class SkillsCatalogComponent implements OnInit {
   private readonly orgApi = inject(OrgApiService);
   private readonly installApi = inject(InstallationApiService);
   private readonly opsApi = inject(GovernanceOpsApiService);
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
 
   readonly loading = signal(true);
   readonly error = signal<string | null>(null);
@@ -52,8 +54,47 @@ export class SkillsCatalogComponent implements OnInit {
   readonly installTargetScope = signal('');
 
   ngOnInit(): void {
+    this.hydrateFromQueryParams();
     this.loadMeta();
     this.loadSkills();
+  }
+
+  private hydrateFromQueryParams(): void {
+    const qp = this.route?.snapshot?.queryParamMap;
+    if (!qp) return;
+    const qParam = qp.get('q');
+    if (qParam !== null) this.q.set(qParam);
+    const catParam = qp.get('category');
+    if (catParam !== null) this.selectedCategory.set(catParam);
+    const lvlParam = qp.get('level');
+    if (lvlParam !== null) this.selectedLevel.set(lvlParam);
+    const platParam = qp.get('platform');
+    if (platParam !== null) this.selectedPlatform.set(platParam);
+    const verParam = qp.get('verified');
+    if (verParam !== null) this.verifiedOnly.set(verParam === 'true');
+    const sortParam = qp.get('sort');
+    if (sortParam) this.sort.set(sortParam);
+    const pageParam = Number(qp.get('page'));
+    if (Number.isInteger(pageParam) && pageParam >= 0) this.page.set(pageParam);
+  }
+
+  private syncQueryParams(): void {
+    if (!this.router || !this.route) return;
+    const queryParams: Params = {
+      q: this.q().trim() || null,
+      category: this.selectedCategory() || null,
+      level: this.selectedLevel() || null,
+      platform: this.selectedPlatform() || null,
+      verified: this.verifiedOnly() ? 'true' : null,
+      sort: this.sort() !== 'popular' ? this.sort() : null,
+      page: this.page() > 0 ? String(this.page()) : null,
+    };
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams,
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   loadMeta(): void {
@@ -64,7 +105,7 @@ export class SkillsCatalogComponent implements OnInit {
         if (preferred) this.installTargetScope.set(preferred.key);
       },
     });
-    this.catalogApi.facets().subscribe({ next: (f) => this.facets.set(f) });
+    this.catalogApi.facets(this.q() || undefined).subscribe({ next: (f) => this.facets.set(f) });
     this.catalogApi.trends().subscribe({ next: (t) => this.trends.set(t) });
     this.opsApi.metrics().subscribe({ next: (m) => this.metrics.set(m) });
     this.opsApi.recommendations(4).subscribe({ next: (r) => this.recommendations.set(r) });
@@ -99,6 +140,7 @@ export class SkillsCatalogComponent implements OnInit {
 
   onSearch(): void {
     this.page.set(0);
+    this.syncQueryParams();
     this.loadSkills();
     this.catalogApi.facets(this.q() || undefined).subscribe({ next: (f) => this.facets.set(f) });
   }
@@ -106,6 +148,7 @@ export class SkillsCatalogComponent implements OnInit {
   selectCategory(key: string): void {
     this.selectedCategory.set(this.selectedCategory() === key ? '' : key);
     this.page.set(0);
+    this.syncQueryParams();
     this.loadSkills();
   }
 
@@ -137,6 +180,7 @@ export class SkillsCatalogComponent implements OnInit {
   prevPage(): void {
     if (this.page() > 0) {
       this.page.update((p) => p - 1);
+      this.syncQueryParams();
       this.loadSkills();
     }
   }
@@ -144,6 +188,7 @@ export class SkillsCatalogComponent implements OnInit {
   nextPage(): void {
     if ((this.page() + 1) * 18 < this.total()) {
       this.page.update((p) => p + 1);
+      this.syncQueryParams();
       this.loadSkills();
     }
   }
