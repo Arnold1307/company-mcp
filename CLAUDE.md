@@ -195,6 +195,15 @@ cd frontend && npx nx run-many --target=test --all
 - **V15__model_comparison.sql:** `tpr_model_comparison` (RLS). Comparison log per tenant; only metrics are stored, no prompt, input or output. `GET /models/comparisons?tenantId=` lists up to 500 entries (service token).
 - **V14__tenant_model_registry.sql:** `tpr_model_approval` (RLS, seeded for tenant `papplic`). Missing entry = not approved.
 - **V12__run_cost.sql / V13__run_cost_lineage.sql:** `tpr_run_cost` (RLS) for reported cost per `laufRef`; V13 adds optional `skill_hash`, `model_id`, `data_classification` per run
+- **V12_1__audit_event.sql:** `audit_event` table per tenant (indexed by tenant and time, FORCE RLS)
+- **V16__gateway_alias_registry.sql:** Gateway alias registry and provider allowances per data class (alias × tenant × classification → approved model)
+- **V17__gateway_run_ledger.sql:** Gateway run-ledger fields on `tpr_run_cost`; no prompt or response plaintext, only optional `prompt_sha256`
+- **V18__llm_budget.sql:** Euro budget per tenant × project × calendar month
+- **V19__gateway_embedding_alias.sql:** Embedding alias for the OpenAI-compatible `/llm/v1/embeddings` endpoint
+- **V20__sdlc_event_store.sql:** Append-only `sdlc_event` store for sdlc-event/v1 (idempotent on `event_id`; no UPDATE/DELETE grant plus a trigger)
+- **V21__evidence_revision.sql:** Evidence revisions: every build is a new row (`revision` = last + 1), chained via `previous_hash`
+- **V23__review_event_metrics_index.sql:** Index for the tenant/source/event/time window used by the review-event exporter
+- **V24__consolidated_skill_governance_schema.sql / V25__seed_consolidated_skills.sql:** Consolidated skill-platform schema (catalog, personal skills, discover, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain; `FORCE` RLS) and its seed data
 
 ### RLS Policies
 - **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
