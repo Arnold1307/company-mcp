@@ -2,32 +2,21 @@ package de.papplic.ccr.oauth2;
 
 import de.papplic.ccr.iam.*;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 
 import java.util.*;
 
 /**
  * Surfaces the currently authenticated identity after the OAuth2 / OIDC authorization
- * code flow completes.
- *
- * <p>The authorization redirect ({@code /oauth2/authorization/entra-id}) and the callback
- * ({@code /login/oauth2/code/entra-id}) themselves are handled by Spring Security's
- * reactive {@code oauth2Login()} filters (see
- * {@link de.papplic.ccr.config.SecurityConfig}). Once the flow establishes a session, the
- * Angular portal calls {@code GET /api/v1/auth/me} to learn who is signed in.
- *
- * <p>The endpoint is intentionally principal-shape agnostic: it works both for OIDC
- * sessions (principal is an {@link OidcUser}) and for PAT-authenticated API calls
- * (principal is a {@link TprPrincipal}).
+ * code flow completes or via PAT authentication.
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -37,27 +26,24 @@ public class OAuth2CallbackController {
     private final ProjectRepository projectRepository;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
-    private final Scheduler virtualScheduler;
 
     public OAuth2CallbackController(RoleBindingRepository roleBindingRepository,
                                     ProjectRepository projectRepository,
                                     TenantContext tenantContext,
-                                    TransactionTemplate transactionTemplate,
-                                    Scheduler virtualScheduler) {
+                                    TransactionTemplate transactionTemplate) {
         this.roleBindingRepository = roleBindingRepository;
         this.projectRepository = projectRepository;
         this.tenantContext = tenantContext;
         this.transactionTemplate = transactionTemplate;
-        this.virtualScheduler = virtualScheduler;
     }
 
     @GetMapping("/me")
-    public Mono<ResponseEntity<Map<String, Object>>> me() {
-        return ReactiveSecurityContextHolder.getContext()
-                .map(ctx -> ctx.getAuthentication())
-                .flatMap(auth -> Mono.fromCallable(() -> describe(auth)).subscribeOn(virtualScheduler))
-                .map(ResponseEntity::ok)
-                .switchIfEmpty(Mono.just(ResponseEntity.status(401).build()));
+    public ResponseEntity<Map<String, Object>> me() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return ResponseEntity.status(401).build();
+        }
+        return ResponseEntity.ok(describe(auth));
     }
 
     private Map<String, Object> describe(Authentication authentication) {

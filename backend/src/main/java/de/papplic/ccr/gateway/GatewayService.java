@@ -5,8 +5,6 @@ import de.papplic.ccr.models.DataClassification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import reactor.core.publisher.Flux;
-import reactor.core.publisher.SignalType;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -19,6 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * Resolves alias, checks budget, calls provider, writes ledger (WS-03 T2–T8).
@@ -28,6 +27,30 @@ import java.util.concurrent.atomic.AtomicReference;
 @RequiredArgsConstructor
 @Slf4j
 public class GatewayService {
+
+    public interface PreparedStream {
+        void stream(StreamListener listener);
+    }
+
+    public interface StreamListener {
+        void onEvent(String payload);
+
+        default boolean isCancelled() {
+            return false;
+        }
+
+        default void onComplete() {
+        }
+
+        default void onError(Throwable error) {
+        }
+    }
+
+    public static final class StreamCancelledException extends RuntimeException {
+        public StreamCancelledException() {
+            super("Stream cancelled by client");
+        }
+    }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -91,66 +114,100 @@ public class GatewayService {
         }
     }
 
-    public Flux<String> streamChatCompletions(
+    public PreparedStream prepareStream(
             GatewayCallContext context,
             OpenAiChatRequest request) {
         AliasResolution resolved = resolve(context, effectiveAlias(context, request == null ? null : request.model()));
         budgetGuard.check(context.tenantId(), context.projectId());
-        // Every subscription represents its own upstream call and owns its accounting state.
-        return Flux.defer(() -> {
+        // Every execution represents its own upstream call and owns its accounting state.
+        return listener -> {
             long started = System.nanoTime();
-            AtomicReference<ApprovedModel> usedModel = new AtomicReference<>(resolved.model());
-            AtomicBoolean fallbackUsed = new AtomicBoolean();
+            ApprovedModel usedModel = resolved.model();
+            boolean fallbackUsed = false;
             AtomicBoolean emitted = new AtomicBoolean();
             AtomicBoolean done = new AtomicBoolean();
             AtomicReference<Integer> promptTokens = new AtomicReference<>();
             AtomicReference<Integer> completionTokens = new AtomicReference<>();
+            String status = "PROVIDER_ERROR";
+            Throwable terminalError = null;
+            boolean completedNormally = false;
 
-            Flux<String> primary = Flux.defer(() -> TestResponseCatalog.isTestAlias(resolved.alias())
-                    ? testStream()
-                    : providerClient.streamChatCompletions(resolved.model(), request, resolved.timeoutMs()));
-            Flux<String> withFallback = primary.doOnNext(payload -> emitted.set(true))
-                    .onErrorResume(ProviderErrorException.class, error -> {
+            Consumer<String> onPayload = payload -> {
+                if (listener.isCancelled()) {
+                    throw new StreamCancelledException();
+                }
+                emitted.set(true);
+                if ("[DONE]".equals(payload)) {
+                    done.set(true);
+                } else {
+                    captureUsage(payload, promptTokens, completionTokens);
+                }
+                listener.onEvent(payload);
+            };
+
+            try {
+                if (TestResponseCatalog.isTestAlias(resolved.alias())) {
+                    for (String payload : testStreamPayloads()) {
+                        onPayload.accept(payload);
+                    }
+                } else {
+                    try {
+                        providerClient.streamChatCompletions(
+                                resolved.model(), request, resolved.timeoutMs(), onPayload, listener::isCancelled);
+                    } catch (ProviderErrorException error) {
                         // Replaying after a visible delta would concatenate two different answers.
-                        if (resolved.fallback() == null || emitted.get()) {
-                            return Flux.error(error);
+                        if (resolved.fallback() == null || emitted.get() || listener.isCancelled()) {
+                            throw error;
                         }
-                        usedModel.set(resolved.fallback());
-                        fallbackUsed.set(true);
-                        return Flux.defer(() -> providerClient.streamChatCompletions(
-                                resolved.fallback(), request, resolved.timeoutMs()));
-                    });
+                        usedModel = resolved.fallback();
+                        fallbackUsed = true;
+                        providerClient.streamChatCompletions(
+                                usedModel, request, resolved.timeoutMs(), onPayload, listener::isCancelled);
+                    }
+                }
+                if (done.get() || !listener.isCancelled()) {
+                    status = "OK";
+                    completedNormally = true;
+                } else {
+                    status = "CANCELLED";
+                }
+            } catch (StreamCancelledException cancelled) {
+                status = done.get() ? "OK" : "CANCELLED";
+            } catch (Throwable error) {
+                if (done.get()) {
+                    status = "OK";
+                } else if (listener.isCancelled()) {
+                    status = "CANCELLED";
+                } else {
+                    status = "PROVIDER_ERROR";
+                    terminalError = error;
+                }
+            } finally {
+                BigDecimal cost = TokenCostEstimator.estimate(promptTokens.get(), completionTokens.get());
+                GatewayLedgerRecord record = buildRecord(context, resolved, usedModel, fallbackUsed,
+                        promptTokens.get(), completionTokens.get(), cost, elapsedMs(started), status);
+                Thread.startVirtualThread(() -> {
+                    ledgerWriter.writeAsync(record);
+                    try {
+                        budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
+                    } catch (RuntimeException error) {
+                        log.warn("Failed to record streaming budget spend for run {}", record.runId(), error);
+                    }
+                });
+            }
 
-            return withFallback.doOnNext(payload -> {
-                        if ("[DONE]".equals(payload)) {
-                            done.set(true);
-                        } else {
-                            captureUsage(payload, promptTokens, completionTokens);
-                        }
-                    })
-                    .doFinally(signal -> {
-                        String status = done.get() || signal == SignalType.ON_COMPLETE ? "OK"
-                                : signal == SignalType.CANCEL ? "CANCELLED" : "PROVIDER_ERROR";
-                        BigDecimal cost = TokenCostEstimator.estimate(promptTokens.get(), completionTokens.get());
-                        GatewayLedgerRecord record = buildRecord(context, resolved, usedModel.get(), fallbackUsed.get(),
-                                promptTokens.get(), completionTokens.get(), cost, elapsedMs(started), status);
-                        // JPA budget updates must not block the provider's Netty event loop.
-                        Thread.startVirtualThread(() -> {
-                            ledgerWriter.writeAsync(record);
-                            try {
-                                budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
-                            } catch (RuntimeException error) {
-                                log.warn("Failed to record streaming budget spend for run {}", record.runId(), error);
-                            }
-                        });
-                    });
-        });
+            if (completedNormally) {
+                listener.onComplete();
+            } else if (terminalError != null) {
+                listener.onError(terminalError);
+            }
+        };
     }
 
-    private Flux<String> testStream() {
+    private List<String> testStreamPayloads() {
         OpenAiChatResponse canned = testResponseCatalog.chatCompletions();
         String text = canned.choices().getFirst().message().content();
-        return Flux.just(
+        return List.of(
                 JSON.writeValueAsString(Map.of("id", canned.id(), "object", "chat.completion.chunk", "model", canned.model(),
                         "choices", List.of(Map.of("index", 0, "delta", Map.of("role", "assistant", "content", text),
                                 "finish_reason", "stop")))),

@@ -6,15 +6,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
-import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
-import org.springframework.security.oauth2.client.web.server.ServerOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.test.web.reactive.server.WebTestClient;
-import reactor.core.publisher.Mono;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Integration tests for the OAuth2 / Entra ID configuration wired into the reactive
+ * Integration tests for the OAuth2 / Entra ID configuration wired into the Servlet
  * security filter chain. Boots the full context against a Testcontainers Postgres
  * (via {@link BaseIntegrationTest}). All assertions run offline — the Entra ID provider
  * is configured with explicit endpoints, so no OIDC discovery or token exchange occurs.
@@ -26,10 +25,10 @@ class OAuth2IntegrationTest extends BaseIntegrationTest {
     WebTestClient webTestClient;
 
     @Autowired
-    ReactiveClientRegistrationRepository clientRegistrationRepository;
+    ClientRegistrationRepository clientRegistrationRepository;
 
     @Autowired(required = false)
-    ServerOAuth2AuthorizationRequestResolver authorizationRequestResolver;
+    OAuth2AuthorizationRequestResolver authorizationRequestResolver;
 
     @Test
     void authorizationRequestResolver_beanIsConfigured() {
@@ -38,9 +37,7 @@ class OAuth2IntegrationTest extends BaseIntegrationTest {
 
     @Test
     void clientRegistration_entraId_isConfiguredWithExpectedValues() {
-        ClientRegistration registration = Mono
-                .from(clientRegistrationRepository.findByRegistrationId("entra-id"))
-                .block();
+        ClientRegistration registration = clientRegistrationRepository.findByRegistrationId("entra-id");
 
         assertThat(registration).isNotNull();
         assertThat(registration.getClientId()).isEqualTo("tpr-platform-client");

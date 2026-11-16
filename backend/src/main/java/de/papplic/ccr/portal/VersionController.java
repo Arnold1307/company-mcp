@@ -18,8 +18,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Scheduler;
 
 import java.util.List;
 import java.util.Map;
@@ -34,63 +32,54 @@ public class VersionController {
 
     private final VersionService versionService;
     private final ItemService itemService;
-    private final Scheduler virtualScheduler;
     private final RBACAuthorizer rbacAuthorizer;
 
     @Operation(summary = "List versions for an item", responses = @ApiResponse(responseCode = "200"))
     @GetMapping
-    public Mono<List<Map<String, Object>>> list(@PathVariable UUID itemId,
-                                                 @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() ->
-                versionService.findByItemId(p.tenantId(), itemId).stream()
-                        .map(this::toMap).toList()
-        ).subscribeOn(virtualScheduler);
+    public List<Map<String, Object>> list(@PathVariable UUID itemId,
+                                          @AuthenticationPrincipal TprPrincipal p) {
+        return versionService.findByItemId(p.tenantId(), itemId).stream()
+                .map(this::toMap).toList();
     }
 
     @Operation(summary = "Get a version by ID", responses = @ApiResponse(responseCode = "200"))
     @GetMapping("/{versionId}")
-    public Mono<Map<String, Object>> get(@PathVariable UUID itemId,
-                                          @PathVariable UUID versionId,
-                                          @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            TprItemVersion version = versionService.findById(p.tenantId(), versionId);
-            requireVersionBelongsToItem(version, itemId);
-            return toMap(version);
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> get(@PathVariable UUID itemId,
+                                   @PathVariable UUID versionId,
+                                   @AuthenticationPrincipal TprPrincipal p) {
+        TprItemVersion version = versionService.findById(p.tenantId(), versionId);
+        requireVersionBelongsToItem(version, itemId);
+        return toMap(version);
     }
 
     @Operation(summary = "Create a new version", responses = @ApiResponse(responseCode = "201"))
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Mono<Map<String, Object>> create(@PathVariable UUID itemId,
-                                             @Valid @RequestBody CreateVersionRequest request,
-                                             @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            return toMap(versionService.create(
-                    p.tenantId(), itemId,
-                    request.getVersionNumber(),
-                    ContentType.valueOf(request.getContentType()),
-                    request.getContent(),
-                    p.userId()
-            ));
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> create(@PathVariable UUID itemId,
+                                      @Valid @RequestBody CreateVersionRequest request,
+                                      @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        return toMap(versionService.create(
+                p.tenantId(), itemId,
+                request.getVersionNumber(),
+                ContentType.valueOf(request.getContentType()),
+                request.getContent(),
+                p.userId()
+        ));
     }
 
     @Operation(summary = "Update a DRAFT version", responses = {
             @ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "404"),
             @ApiResponse(responseCode = "409", description = "Version is not a DRAFT")})
     @PutMapping("/{versionId}")
-    public Mono<Map<String, Object>> updateDraft(@PathVariable UUID itemId,
-                                                  @PathVariable UUID versionId,
-                                                  @Valid @RequestBody UpdateDraftVersionRequest request,
-                                                  @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.updateDraft(p.tenantId(), versionId,
-                    ContentType.valueOf(request.getContentType()), request.getContent(), p.userId()));
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> updateDraft(@PathVariable UUID itemId,
+                                           @PathVariable UUID versionId,
+                                           @Valid @RequestBody UpdateDraftVersionRequest request,
+                                           @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+        return toMap(versionService.updateDraft(p.tenantId(), versionId,
+                ContentType.valueOf(request.getContentType()), request.getContent(), p.userId()));
     }
 
     @Operation(summary = "Delete a DRAFT version", responses = {
@@ -98,65 +87,54 @@ public class VersionController {
             @ApiResponse(responseCode = "409", description = "Version is not a DRAFT")})
     @DeleteMapping("/{versionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Mono<Void> deleteDraft(@PathVariable UUID itemId,
-                                  @PathVariable UUID versionId,
-                                  @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.<Void>fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            versionService.deleteDraft(p.tenantId(), versionId, p.userId());
-            return null;
-        }).subscribeOn(virtualScheduler);
+    public void deleteDraft(@PathVariable UUID itemId,
+                            @PathVariable UUID versionId,
+                            @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+        versionService.deleteDraft(p.tenantId(), versionId, p.userId());
     }
 
     @Operation(summary = "Publish a version (DRAFT → PUBLISHED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/publish")
-    public Mono<Map<String, Object>> publish(@PathVariable UUID itemId,
-                                              @PathVariable UUID versionId,
-                                              @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.publish(p.tenantId(), versionId, p.userId()));
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> publish(@PathVariable UUID itemId,
+                                       @PathVariable UUID versionId,
+                                       @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+        return toMap(versionService.publish(p.tenantId(), versionId, p.userId()));
     }
 
     @Operation(summary = "Republish a DEPRECATED version (rollback)", responses = {
             @ApiResponse(responseCode = "200"), @ApiResponse(responseCode = "404"),
             @ApiResponse(responseCode = "409", description = "Version is not DEPRECATED")})
     @PutMapping("/{versionId}/republish")
-    public Mono<Map<String, Object>> republish(@PathVariable UUID itemId,
-                                                @PathVariable UUID versionId,
-                                                @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.republish(p.tenantId(), versionId, p.userId()));
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> republish(@PathVariable UUID itemId,
+                                         @PathVariable UUID versionId,
+                                         @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+        return toMap(versionService.republish(p.tenantId(), versionId, p.userId()));
     }
 
     @Operation(summary = "Deprecate a version (PUBLISHED → DEPRECATED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/deprecate")
-    public Mono<Map<String, Object>> deprecate(@PathVariable UUID itemId,
-                                                @PathVariable UUID versionId,
-                                                @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.deprecate(p.tenantId(), versionId, p.userId()));
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> deprecate(@PathVariable UUID itemId,
+                                         @PathVariable UUID versionId,
+                                         @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+        return toMap(versionService.deprecate(p.tenantId(), versionId, p.userId()));
     }
 
     @Operation(summary = "Archive a version (DEPRECATED → ARCHIVED)", responses = @ApiResponse(responseCode = "200"))
     @PutMapping("/{versionId}/archive")
-    public Mono<Map<String, Object>> archive(@PathVariable UUID itemId,
-                                              @PathVariable UUID versionId,
-                                              @AuthenticationPrincipal TprPrincipal p) {
-        return Mono.fromCallable(() -> {
-            checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
-            requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
-            return toMap(versionService.archive(p.tenantId(), versionId, p.userId()));
-        }).subscribeOn(virtualScheduler);
+    public Map<String, Object> archive(@PathVariable UUID itemId,
+                                       @PathVariable UUID versionId,
+                                       @AuthenticationPrincipal TprPrincipal p) {
+        checkWritePermission(itemService.findById(p.tenantId(), itemId), p);
+        requireVersionBelongsToItem(versionService.findById(p.tenantId(), versionId), itemId);
+        return toMap(versionService.archive(p.tenantId(), versionId, p.userId()));
     }
 
     private void requireVersionBelongsToItem(TprItemVersion version, UUID itemId) {

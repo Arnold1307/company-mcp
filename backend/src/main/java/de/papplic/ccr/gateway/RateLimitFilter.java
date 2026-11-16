@@ -1,17 +1,18 @@
 package de.papplic.ccr.gateway;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ServerWebExchange;
-import org.springframework.web.server.WebFilter;
-import org.springframework.web.server.WebFilterChain;
-import reactor.core.publisher.Mono;
+import org.springframework.web.filter.OncePerRequestFilter;
 
-import java.net.InetSocketAddress;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
@@ -24,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 6)
-public class RateLimitFilter implements WebFilter {
+public class RateLimitFilter extends OncePerRequestFilter {
 
     public static final String CODE = "RATE_LIMIT_EXCEEDED";
     public static final String RETRY_AFTER_SECONDS = "60";
@@ -50,24 +51,26 @@ public class RateLimitFilter implements WebFilter {
     }
 
     @Override
-    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+        String path = request.getRequestURI();
         if (!path.startsWith("/llm/")) {
-            return chain.filter(exchange);
+            filterChain.doFilter(request, response);
+            return;
         }
 
-        String clientKey = "llm:" + resolveClientIdentifier(exchange);
+        String clientKey = "llm:" + resolveClientIdentifier(request);
         if (!tryAcquire(clientKey, requestsPerMinute)) {
-            exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-            exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-            exchange.getResponse().getHeaders().set("Retry-After", RETRY_AFTER_SECONDS);
-            byte[] body = ("{\"error\":\"" + CODE
-                    + "\",\"message\":\"LLM rate limit exceeded. Please try again later.\"}")
-                    .getBytes(StandardCharsets.UTF_8);
-            return exchange.getResponse().writeWith(
-                    Mono.just(exchange.getResponse().bufferFactory().wrap(body)));
+            response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+            response.setHeader("Retry-After", RETRY_AFTER_SECONDS);
+            response.getWriter().write("{\"error\":\"" + CODE
+                    + "\",\"message\":\"LLM rate limit exceeded. Please try again later.\"}");
+            return;
         }
-        return chain.filter(exchange);
+        filterChain.doFilter(request, response);
     }
 
     boolean tryAcquire(String key, int limit) {
@@ -94,23 +97,20 @@ public class RateLimitFilter implements WebFilter {
         counters.clear();
     }
 
-    private String resolveClientIdentifier(ServerWebExchange exchange) {
-        String source = exchange.getRequest().getHeaders().getFirst(ChatCompletionsController.HEADER_SOURCE);
-        String tenant = exchange.getRequest().getHeaders().getFirst(ChatCompletionsController.HEADER_TENANT);
+    private String resolveClientIdentifier(HttpServletRequest request) {
+        String source = request.getHeader(ChatCompletionsController.HEADER_SOURCE);
+        String tenant = request.getHeader(ChatCompletionsController.HEADER_TENANT);
         if (source != null && !source.isBlank()) {
             String normalizedSource = source.trim().toLowerCase(Locale.ROOT);
             String tenantPart = (tenant != null && !tenant.isBlank()) ? tenant.trim() : "no-tenant";
             return normalizedSource + ":" + tenantPart;
         }
-        String forwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
+        String forwardedFor = request.getHeader("X-Forwarded-For");
         if (forwardedFor != null && !forwardedFor.isBlank()) {
             int commaIdx = forwardedFor.indexOf(',');
             return (commaIdx > 0 ? forwardedFor.substring(0, commaIdx) : forwardedFor).trim();
         }
-        InetSocketAddress remoteAddress = exchange.getRequest().getRemoteAddress();
-        if (remoteAddress != null && remoteAddress.getAddress() != null) {
-            return remoteAddress.getAddress().getHostAddress();
-        }
-        return "unknown";
+        String remoteAddr = request.getRemoteAddr();
+        return remoteAddr != null && !remoteAddr.isBlank() ? remoteAddr : "unknown";
     }
 }

@@ -51,6 +51,51 @@ public class RBACAuthorizer {
         }
     }
 
+    public boolean hasRole(TprPrincipal principal, Role... roles) {
+        String[] roleNames = new String[roles.length];
+        for (int i = 0; i < roles.length; i++) {
+            roleNames[i] = "ROLE_" + roles[i].name();
+        }
+        return hasAnyRole(principal, roleNames);
+    }
+
+    public void requireAnyRole(TprPrincipal principal, Role... roles) {
+        if (!hasRole(principal, roles)) {
+            throw new ForbiddenException("Required role missing for this operation");
+        }
+    }
+
+    public void requireCuratorOrAdmin(TprPrincipal principal) {
+        if (!hasRole(principal, Role.CURATOR, Role.ADMIN, Role.PLATFORM_ADMIN)) {
+            throw new ForbiddenException("CURATOR or ADMIN role required for this operation");
+        }
+    }
+
+    public void requireReviewer(TprPrincipal principal) {
+        if (!hasRole(principal, Role.REVIEWER, Role.CURATOR, Role.SECURITY_CHAMPION,
+                Role.SECURITY_TEAM, Role.RELEASE_MANAGER, Role.ADMIN, Role.PLATFORM_ADMIN)) {
+            throw new ForbiddenException("Reviewer/governance role required for this operation");
+        }
+    }
+
+    public void requireSecurityChampionOrTeam(TprPrincipal principal) {
+        if (!hasRole(principal, Role.SECURITY_CHAMPION, Role.SECURITY_TEAM, Role.ADMIN, Role.PLATFORM_ADMIN)) {
+            throw new ForbiddenException("SECURITY_CHAMPION or SECURITY_TEAM role required for this operation");
+        }
+    }
+
+    public void requirePlatformAdmin(TprPrincipal principal) {
+        if (!hasRole(principal, Role.PLATFORM_ADMIN, Role.ADMIN)) {
+            throw new ForbiddenException("PLATFORM_ADMIN or ADMIN role required for this operation");
+        }
+    }
+
+    public void requireAuditorOrAdmin(TprPrincipal principal) {
+        if (!hasRole(principal, Role.AUDITOR, Role.ADMIN, Role.PLATFORM_ADMIN, Role.SECURITY_TEAM)) {
+            throw new ForbiddenException("AUDITOR or ADMIN role required for this operation");
+        }
+    }
+
     private boolean hasAnyRole(TprPrincipal principal, String... roles) {
         if (principal == null || principal.getAuthorities() == null) {
             return false;
