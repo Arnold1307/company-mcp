@@ -10,7 +10,9 @@
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 
-**Hardening (2026-10-24):** DB-pushed item filtering in `TprItemRepository`; N+1 removed in `TprResolver` (bulk version prefetch); `ProductionSecurityValidator` refuses to boot profiles `prod`/`production`/`kubernetes` with demo mode, mock OAuth2 or default JWT secrets; RBAC gate on version creation (`403`); length validation in `ItemService.update`. Frontend: PAT self-service (`/admin/tokens`), projects with 1-click `mcpServers` snippets (`/admin/projects`), live hybrid search in the navbar. Windows: `NX_SOCKET_DIR=C:/temp/nx` in `frontend/.env`.
+**Security (2026-11-16):** CSRF protection is active again for browser sessions (OIDC login). `SecurityConfig.requiresCsrfProtection` enforces the `X-XSRF-TOKEN` header for state-changing requests that carry a session and no `Authorization` header. PAT clients (`Bearer ccr_…`) and session-less service calls (`X-Company-Mcp-Token`) are exempt. The Angular client sends the header automatically for relative URLs (Docker and prod); the dev build uses an absolute backend URL, which Angular does not cover. Tests: `CsrfProtectionIntegrationTest`, `SecurityConfigCsrfPolicyTest`.
+
+**Hardening (2026-10-24):** DB-pushed item filtering in `TprItemRepository`; N+1 removed in `TprResolver` (bulk version prefetch); `ProductionSecurityValidator` refuses to boot profiles `prod`/`production` with the default Entra client secret `change-me`, the default DB password `tpr_app` or the default Flyway password `tpr`; RBAC gate on version creation (`403`); length validation in `ItemService.update`. Frontend: PAT self-service (`/admin/tokens`), projects with 1-click `mcpServers` snippets (`/admin/projects`), live hybrid search in the navbar. Windows: `NX_SOCKET_DIR=C:/temp/nx` in `frontend/.env`.
 
 **2026-10-25:**
 - Item pagination (`Pageable`, headers `X-Total-Count` / `X-Total-Pages`), version diff viewer (LCS), item export bundle (JSON) and bundle import
