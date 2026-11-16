@@ -1,0 +1,47 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">Benachrichtigungen ({{ unreadCount() }} ungelesen)</h1>
+      <p class="sk-head__sub">Freigaben, Review-Kommentare, Updates und Security-Widerrufe in Echtzeit.</p>
+    </div>
+    <div class="sk-head__actions">
+      <button type="button" class="tpr-btn tpr-btn--ghost" (click)="toggleFilter()">
+        {{ unreadOnly() ? 'Alle anzeigen' : 'Nur ungelesene' }}
+      </button>
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="markAllRead()">Alle als gelesen markieren</button>
+    </div>
+  </header>
+
+  @if (error()) { <div class="sk-alert sk-alert--error">{{ error() }}</div> }
+
+  @if (loading()) {
+    <div class="tpr-state"><div class="tpr-spinner"></div></div>
+  } @else {
+    <section class="sk-page">
+      @for (n of items(); track n.id) {
+        <div class="sk-card" [style.border-left]="!n.readAt ? '4px solid var(--tpr-accent)' : '1px solid var(--tpr-border)'">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+            <div>
+              <span class="sk-badge">{{ n.type }}</span>
+              <strong style="margin-left:0.5rem;">{{ n.title }}</strong>
+            </div>
+            <span style="font-size:0.78rem; color:var(--tpr-muted);">{{ n.createdAt | date:'short' }}</span>
+          </div>
+          @if (n.body) {
+            <p style="margin:0.45rem 0; font-size:0.88rem; color:var(--tpr-muted);">{{ n.body }}</p>
+          }
+          <div style="display:flex; gap:0.5rem; margin-top:0.4rem;">
+            @if (n.link) {
+              <a class="tpr-btn tpr-btn--ghost tpr-btn--sm" [routerLink]="n.link">Öffnen</a>
+            }
+            @if (!n.readAt) {
+              <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="markRead(n)">Als gelesen</button>
+            }
+          </div>
+        </div>
+      } @empty {
+        <div class="tpr-state">Keine Benachrichtigungen vorhanden.</div>
+      }
+    </section>
+  }
+</div>

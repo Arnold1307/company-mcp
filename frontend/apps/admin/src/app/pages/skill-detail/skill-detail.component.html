@@ -1,0 +1,266 @@
+<div class="sk-page">
+  <div>
+    <a routerLink="/admin/skills" style="color:var(--tpr-accent); text-decoration:none; font-size:0.88rem; font-weight:600;">
+      ← Zurück zum Skill Catalog
+    </a>
+  </div>
+
+  @if (notice()) {
+    <div class="sk-alert sk-alert--success">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="sk-alert sk-alert--error">{{ error() }}</div>
+  }
+
+  @if (loading()) {
+    <div class="tpr-state">
+      <div class="tpr-spinner"></div>
+      <span>Lade Skill-Details…</span>
+    </div>
+  } @else if (skill(); as s) {
+    <section class="sk-card">
+      <div class="sk-head">
+        <div>
+          <h1 class="sk-head__title">{{ s.title || s.name }}</h1>
+          <p class="sk-head__sub">
+            <code>{{ s.name }}</code> · {{ s.categoryLabel || s.category }} · {{ s.scopeLevel }} ({{ s.scopeKey }})
+            @if (s.ownerTeamName) { · Team: {{ s.ownerTeamName }} }
+          </p>
+          <div class="sk-chips" style="margin-top:0.55rem;">
+            <span class="sk-badge sk-badge--accent">v{{ s.selectedVersion }}</span>
+            <span class="sk-badge">Score: {{ s.qualityScore }}</span>
+            <span class="sk-badge">★ {{ s.ratingAvg | number:'1.1-1' }} ({{ s.ratingCount }})</span>
+            @if (s.verified) {
+              <span class="sk-badge sk-badge--green">✓ Verified</span>
+            }
+            @if (s.locked) {
+              <span class="sk-badge sk-badge--red">Locked</span>
+            }
+          </div>
+        </div>
+
+        <div class="sk-head__actions">
+          <select
+            style="padding:0.4rem 0.6rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+            [ngModel]="s.selectedVersion"
+            (ngModelChange)="loadDetail($event)"
+            aria-label="Version wählen"
+          >
+            @for (v of s.versions; track v.id) {
+              <option [value]="v.version">v{{ v.version }} ({{ v.state }})</option>
+            }
+          </select>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="toggleLike()">
+            {{ s.likedByMe ? '♥' : '♡' }} {{ s.likeCount }}
+          </button>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="toggleWatch()">
+            {{ s.watchedByMe ? 'Watching' : 'Watch' }}
+          </button>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="exportZip()">Export ZIP</button>
+          <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="forkToPersonal()">Fork</button>
+          <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" [disabled]="executing()" (click)="executeDemo()">
+            {{ executing() ? 'Läuft…' : 'Execute Demo' }}
+          </button>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap; margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--tpr-border);">
+        <span style="font-size:0.84rem; font-weight:600; color:var(--tpr-muted);">In Scope installieren:</span>
+        <select
+          style="padding:0.38rem 0.6rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+          [ngModel]="installScope()"
+          (ngModelChange)="installScope.set($event)"
+        >
+          @for (sc of scopes(); track sc.id) {
+            <option [value]="sc.key">{{ sc.key }} — {{ sc.name }}</option>
+          }
+        </select>
+        <input
+          type="text"
+          style="width:7.5rem; padding:0.38rem 0.6rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+          [ngModel]="installRange()"
+          (ngModelChange)="installRange.set($event)"
+          placeholder="^1.0.0"
+        />
+        <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="install()">Install Skill</button>
+      </div>
+    </section>
+
+    @if (execResult(); as er) {
+      <section class="sk-card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Ausführungsergebnis ({{ er.resultStatus }})</strong>
+          <span class="sk-badge">{{ er.executionTimeMs }} ms</span>
+        </div>
+        <pre class="sk-code-block">{{ er.resultData }}</pre>
+      </section>
+    }
+
+    <nav class="sk-tabs" aria-label="Skill Details">
+      <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'overview'" (click)="setTab('overview')">SKILL.md</button>
+      <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'files'" (click)="setTab('files')">Dateien ({{ s.files.length }})</button>
+      <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'diff'" (click)="setTab('diff')">Version-Diff</button>
+      <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'usage'" (click)="setTab('usage')">Nutzung &amp; Governance</button>
+      <button type="button" class="sk-tab" [class.sk-tab--active]="activeTab() === 'reviews'" (click)="setTab('reviews')">Bewertungen &amp; Kommentare</button>
+    </nav>
+
+    @if (activeTab() === 'overview') {
+      <section class="sk-card sk-markdown" [innerHTML]="s.contentMarkdown | safeMarkdown"></section>
+    }
+
+    @if (activeTab() === 'files') {
+      <section class="sk-page">
+        @for (f of s.files; track f.path) {
+          <div class="sk-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:0.4rem;">
+              <strong>{{ f.path }}</strong>
+              <span class="sk-badge">{{ f.mediaType || 'text/plain' }}</span>
+            </div>
+            <pre class="sk-code-block">{{ f.content }}</pre>
+          </div>
+        }
+      </section>
+    }
+
+    @if (activeTab() === 'diff') {
+      <section class="sk-card">
+        <div class="tpr-diff-panel__selectors">
+          <label>
+            Von:
+            <select [ngModel]="diffFrom()" (ngModelChange)="diffFrom.set($event); loadDiff()">
+              @for (v of s.versions; track v.id) { <option [value]="v.version">{{ v.version }}</option> }
+            </select>
+          </label>
+          <label>
+            Nach:
+            <select [ngModel]="diffTo()" (ngModelChange)="diffTo.set($event); loadDiff()">
+              @for (v of s.versions; track v.id) { <option [value]="v.version">{{ v.version }}</option> }
+            </select>
+          </label>
+        </div>
+        @for (fd of diffResult()?.files ?? []; track fd.path) {
+          <div style="margin-bottom:0.75rem;">
+            <strong>{{ fd.path }} ({{ fd.status }})</strong>
+            <div class="tpr-diff-view">
+              @for (line of fd.lines; track $index) {
+                <div class="tpr-diff-line" [attr.data-type]="line.type === 'ADDED' ? 'added' : line.type === 'REMOVED' ? 'removed' : 'unchanged'">
+                  <span class="tpr-diff-line__num">{{ line.oldLine ?? '' }}</span>
+                  <span class="tpr-diff-line__num">{{ line.newLine ?? '' }}</span>
+                  <span class="tpr-diff-line__prefix">{{ line.type === 'ADDED' ? '+' : line.type === 'REMOVED' ? '-' : ' ' }}</span>
+                  <span class="tpr-diff-line__text">{{ line.text }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    @if (activeTab() === 'usage') {
+      <section class="sk-grid">
+        <div class="sk-card">
+          <h2 style="margin-top:0; font-size:1rem;">Wöchentliche Aktivierungen</h2>
+          <p class="sk-head__sub">Gesamt: {{ usage()?.totalActivations ?? 0 }}</p>
+          <table class="sk-table">
+            <thead><tr><th>Woche</th><th>Aktivierungen</th><th>Installationen</th></tr></thead>
+            <tbody>
+              @for (w of usage()?.weekly ?? []; track w.weekStart) {
+                <tr><td>{{ w.weekStart }}</td><td>{{ w.activations }}</td><td>{{ w.installs }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="sk-card">
+          <h2 style="margin-top:0; font-size:1rem;">Impact &amp; Revocation</h2>
+          @if (impact(); as imp) {
+            <p>Installationen: <strong>{{ imp.totalInstallations }}</strong> (Exact: {{ imp.exactPins }}, Range: {{ imp.rangePins }})</p>
+            <p>Aktivierungen (7d): <strong>{{ imp.recentActivations7Days }}</strong></p>
+          }
+          <div class="sk-form-grid" style="margin-top:0.75rem;">
+            <label class="sk-field">
+              <span>Widerrufsgrund (Revoke v{{ s.selectedVersion }})</span>
+              <input type="text" [ngModel]="revokeReason()" (ngModelChange)="revokeReason.set($event)" placeholder="z. B. Security Finding" />
+            </label>
+            <label class="sk-field">
+              <span>Behoben in Version (optional)</span>
+              <input type="text" [ngModel]="revokeFixedBy()" (ngModelChange)="revokeFixedBy.set($event)" placeholder="z. B. 1.2.1" />
+            </label>
+          </div>
+          <button type="button" class="tpr-btn tpr-btn--danger tpr-btn--sm" style="margin-top:0.65rem;" (click)="revokeSelectedVersion()">
+            Version widerrufen
+          </button>
+        </div>
+      </section>
+    }
+
+    @if (activeTab() === 'reviews') {
+      <section class="sk-grid">
+        <div class="sk-card">
+          <h2 style="margin-top:0; font-size:1rem;">Bewertung abgeben</h2>
+          @if (ratingSummary(); as rs) {
+            <p class="sk-head__sub">Durchschnitt: ★ {{ rs.average | number:'1.1-1' }} aus {{ rs.count }} Bewertungen</p>
+          }
+          <div class="sk-form-grid" style="margin-top:0.65rem;">
+            <label class="sk-field">
+              <span>Sterne (1–5)</span>
+              <select [ngModel]="myStars()" (ngModelChange)="myStars.set(+$event)">
+                <option [value]="5">5 ★★★★★</option>
+                <option [value]="4">4 ★★★★</option>
+                <option [value]="3">3 ★★★</option>
+                <option [value]="2">2 ★★</option>
+                <option [value]="1">1 ★</option>
+              </select>
+            </label>
+            <label class="sk-field">
+              <span>Kommentar</span>
+              <input type="text" [ngModel]="myReviewComment()" (ngModelChange)="myReviewComment.set($event)" placeholder="Kurzes Feedback" />
+            </label>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.65rem;">
+            <label style="font-size:0.84rem;"><input type="checkbox" [ngModel]="myAnonymous()" (ngModelChange)="myAnonymous.set($event)" /> Anonym</label>
+            <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="submitRating()">Bewerten</button>
+          </div>
+          <hr class="sk-hr" />
+          @for (r of ratings(); track r.id) {
+            <div style="margin-bottom:0.5rem; font-size:0.86rem;">
+              <strong>{{ r.author }}</strong> · ★ {{ r.stars }} · {{ r.comment || '—' }}
+            </div>
+          }
+        </div>
+
+        <div class="sk-card">
+          <h2 style="margin-top:0; font-size:1rem;">Kommentare &amp; Issue melden</h2>
+          <div style="display:flex; gap:0.5rem;">
+            <input
+              type="text"
+              style="flex:1; padding:0.45rem 0.65rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+              [ngModel]="newComment()"
+              (ngModelChange)="newComment.set($event)"
+              placeholder="Kommentar schreiben…"
+            />
+            <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="addComment()">Senden</button>
+          </div>
+          <div style="margin-top:0.75rem; display:flex; flex-direction:column; gap:0.5rem;">
+            @for (c of comments(); track c.id) {
+              <div style="padding:0.45rem 0.6rem; border-radius:8px; background:var(--tpr-surface-2); font-size:0.85rem;">
+                <strong>{{ c.authorName }}</strong>: {{ c.content }}
+              </div>
+            }
+          </div>
+          <hr class="sk-hr" />
+          <div style="display:flex; gap:0.5rem;">
+            <input
+              type="text"
+              style="flex:1; padding:0.45rem 0.65rem; border-radius:8px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);"
+              [ngModel]="issueText()"
+              (ngModelChange)="issueText.set($event)"
+              placeholder="Problem an Kuratoren melden…"
+            />
+            <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="reportIssue()">Issue melden</button>
+          </div>
+        </div>
+      </section>
+    }
+  }
+</div>

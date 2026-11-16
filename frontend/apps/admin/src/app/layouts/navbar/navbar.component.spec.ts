@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from '@tpr/shared/auth';
 import { SearchService } from '@tpr/shared/api';
@@ -34,6 +34,7 @@ describe('NavbarComponent', () => {
       providers: [
         { provide: AuthService, useValue: auth },
         { provide: Router, useValue: router },
+        { provide: ActivatedRoute, useValue: {} },
         { provide: ThemeService, useValue: theme },
         { provide: SearchService, useValue: searchService },
       ],

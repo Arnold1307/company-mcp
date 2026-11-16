@@ -1,0 +1,238 @@
+<div class="sk-page">
+  <header class="sk-head">
+    <div>
+      <h1 class="sk-head__title">Skill Catalog</h1>
+      <p class="sk-head__sub">
+        Gepflegte AI-Skills über Company-, Projekt- und persönliche Scopes hinweg entdecken, bewerten und direkt per MCP einbinden.
+      </p>
+    </div>
+    <div class="sk-head__actions">
+      <a class="tpr-btn tpr-btn--ghost" routerLink="/admin/my-skills">My Personal Skills</a>
+      <a class="tpr-btn tpr-btn--primary" routerLink="/admin/submissions">+ Submit Skill</a>
+    </div>
+  </header>
+
+  @if (metrics(); as m) {
+    <section class="sk-kpi-grid" aria-label="Hub Kennzahlen">
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ m.totalSkills }}</span>
+        <span class="sk-kpi__label">Aktive Skills</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ m.totalInstallations }}</span>
+        <span class="sk-kpi__label">Installationen</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ m.submissionsInReview }}</span>
+        <span class="sk-kpi__label">Submissions im Review</span>
+      </div>
+      <div class="sk-kpi">
+        <span class="sk-kpi__value">{{ m.weeklyActiveUsers }}</span>
+        <span class="sk-kpi__label">Aktive Nutzer (7d)</span>
+      </div>
+    </section>
+  }
+
+  @if (notice()) {
+    <div class="sk-alert sk-alert--success">{{ notice() }}</div>
+  }
+  @if (error()) {
+    <div class="sk-alert sk-alert--error">{{ error() }}</div>
+  }
+
+  <section class="sk-card">
+    <div class="sk-form-grid">
+      <label class="sk-field">
+        <span>Suche (Volltext + Semantik)</span>
+        <input
+          type="search"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+          (keyup.enter)="onSearch()"
+          placeholder="z. B. Spring Boot Virtual Threads, OWASP, Angular…"
+        />
+      </label>
+
+      <label class="sk-field">
+        <span>Scope-Ebene</span>
+        <select [ngModel]="selectedLevel()" (ngModelChange)="selectedLevel.set($event); onSearch()">
+          <option value="">Alle Ebenen</option>
+          <option value="COMPANY">Company</option>
+          <option value="PROJECT">Project</option>
+          <option value="PERSONAL">Personal</option>
+        </select>
+      </label>
+
+      <label class="sk-field">
+        <span>Plattform</span>
+        <select [ngModel]="selectedPlatform()" (ngModelChange)="selectedPlatform.set($event); onSearch()">
+          <option value="">Alle Plattformen</option>
+          <option value="claude-code">Claude Code</option>
+          <option value="cursor">Cursor</option>
+          <option value="codex">Codex</option>
+        </select>
+      </label>
+
+      <label class="sk-field">
+        <span>Sortierung</span>
+        <select [ngModel]="sort()" (ngModelChange)="sort.set($event); onSearch()">
+          <option value="popular">Beliebtheit</option>
+          <option value="rating">Bewertung</option>
+          <option value="recent">Aktualisiert</option>
+          <option value="name">Name (A–Z)</option>
+        </select>
+      </label>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.75rem; margin-top:0.85rem; flex-wrap:wrap;">
+      <div class="sk-chips">
+        <button
+          type="button"
+          class="sk-chip"
+          [class.sk-chip--active]="selectedCategory() === ''"
+          (click)="selectCategory('')"
+        >
+          Alle ({{ facets()?.total ?? total() }})
+        </button>
+        @for (cat of facets()?.categories ?? []; track cat.key) {
+          <button
+            type="button"
+            class="sk-chip"
+            [class.sk-chip--active]="selectedCategory() === cat.key"
+            (click)="selectCategory(cat.key)"
+          >
+            {{ cat.label }} ({{ cat.count }})
+          </button>
+        }
+      </div>
+
+      <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+        <label style="display:inline-flex; gap:0.35rem; align-items:center; font-size:0.84rem; cursor:pointer;">
+          <input
+            type="checkbox"
+            [ngModel]="verifiedOnly()"
+            (ngModelChange)="verifiedOnly.set($event); onSearch()"
+          />
+          Nur Verifizierte
+        </label>
+        @if (scopes().length > 0) {
+          <select
+            style="padding:0.35rem 0.5rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg); font-size:0.82rem;"
+            [ngModel]="installTargetScope()"
+            (ngModelChange)="installTargetScope.set($event)"
+            aria-label="Ziel-Scope für Schnellinstallation"
+          >
+            @for (sc of scopes(); track sc.id) {
+              <option [value]="sc.key">Ziel: {{ sc.key }} ({{ sc.level }})</option>
+            }
+          </select>
+        }
+        <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="onSearch()">Suchen</button>
+      </div>
+    </div>
+  </section>
+
+  @if (trends().length > 0 || recommendations().length > 0) {
+    <section class="sk-card" style="display:flex; gap:1rem; flex-wrap:wrap; align-items:center;">
+      @if (trends().length > 0) {
+        <div class="sk-chips">
+          <span style="font-size:0.78rem; font-weight:700; color:var(--tpr-muted);">TRENDS:</span>
+          @for (t of trends(); track t.skillId) {
+            <a class="sk-badge sk-badge--accent" [routerLink]="['/admin/skills', t.name]">
+              ↗ {{ t.title }} (+{{ t.growthPercent | number:'1.0-0' }}%)
+            </a>
+          }
+        </div>
+      }
+      @if (recommendations().length > 0) {
+        <div class="sk-chips">
+          <span style="font-size:0.78rem; font-weight:700; color:var(--tpr-muted);">EMPFOHLEN:</span>
+          @for (r of recommendations(); track r.skillId) {
+            <a class="sk-badge" [routerLink]="['/admin/skills', r.name]">★ {{ r.name }}</a>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  @if (loading()) {
+    <div class="tpr-state">
+      <div class="tpr-spinner"></div>
+      <span>Lade Skill-Katalog…</span>
+    </div>
+  } @else if (skills().length === 0) {
+    <div class="tpr-state">
+      <strong>Keine passenden Skills gefunden.</strong>
+      <span>Passe die Filter an oder reiche einen neuen Skill über Governance ein.</span>
+    </div>
+  } @else {
+    <section class="sk-grid">
+      @for (skill of skills(); track skill.id) {
+        <article class="sk-card" style="display:flex; flex-direction:column; gap:0.65rem; justify-content:space-between;">
+          <div style="display:flex; flex-direction:column; gap:0.45rem;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:0.5rem;">
+              <a
+                [routerLink]="['/admin/skills', skill.name]"
+                [queryParams]="{ scope: skill.scopeKey }"
+                style="font-weight:700; font-size:1.02rem; color:var(--tpr-accent); text-decoration:none;"
+              >
+                {{ skill.title || skill.name }}
+              </a>
+              <span class="sk-badge">{{ skill.latestVersion || 'draft' }}</span>
+            </div>
+
+            <div class="sk-chips">
+              <span class="sk-badge sk-badge--accent">{{ skill.categoryLabel || skill.category }}</span>
+              <span class="sk-badge">{{ skill.scopeLevel }}: {{ skill.scopeKey }}</span>
+              @if (skill.verified) {
+                <span class="sk-badge sk-badge--green">✓ Verified</span>
+              }
+              @if (skill.locked) {
+                <span class="sk-badge sk-badge--red">Locked</span>
+              }
+            </div>
+
+            <p style="margin:0; font-size:0.86rem; color:var(--tpr-muted); line-height:1.45;">
+              {{ skill.description || 'Keine Beschreibung hinterlegt.' }}
+            </p>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:0.5rem; padding-top:0.5rem; border-top:1px solid var(--tpr-border);">
+            <div style="display:flex; justify-content:space-between; font-size:0.78rem; color:var(--tpr-muted);">
+              <span>★ {{ skill.ratingAvg | number:'1.1-1' }} ({{ skill.ratingCount }}) · Q {{ skill.qualityScore }}</span>
+              <span>⚡ {{ skill.activations }} Aktivierungen</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+              <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="toggleLike(skill, $event)">
+                {{ skill.likedByMe ? '♥' : '♡' }} {{ skill.likeCount }}
+              </button>
+              <div style="display:flex; gap:0.4rem;">
+                @if (installTargetScope()) {
+                  <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="installQuick(skill, $event)">
+                    + Install
+                  </button>
+                }
+                <a
+                  class="tpr-btn tpr-btn--primary tpr-btn--sm"
+                  [routerLink]="['/admin/skills', skill.name]"
+                  [queryParams]="{ scope: skill.scopeKey }"
+                >
+                  Details
+                </a>
+              </div>
+            </div>
+          </div>
+        </article>
+      }
+    </section>
+
+    <div class="browser__pagination">
+      <span class="browser__pagination-info">Gesamt: {{ total() }} Skills</span>
+      <div class="browser__pagination-actions">
+        <button type="button" class="browser__pagination-btn" [disabled]="page() === 0" (click)="prevPage()">Zurück</button>
+        <span class="browser__pagination-current">Seite {{ page() + 1 }}</span>
+        <button type="button" class="browser__pagination-btn" [disabled]="(page() + 1) * 18 >= total()" (click)="nextPage()">Weiter</button>
+      </div>
+    </div>
+  }
+</div>

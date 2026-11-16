@@ -1,0 +1,150 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
+import {
+  GovernanceOpsApiService,
+  InstallationApiService,
+  OrgApiService,
+  SkillCatalogApiService,
+  toApiError,
+} from '@tpr/shared/api';
+import {
+  FacetsDto,
+  HubMetricsDto,
+  ScopeDto,
+  SkillCardDto,
+  SkillRecommendationDto,
+  TrendDto,
+} from '@tpr/shared/types';
+
+@Component({
+  selector: 'app-skills-catalog',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterModule],
+  templateUrl: './skills-catalog.component.html',
+})
+export class SkillsCatalogComponent implements OnInit {
+  private readonly catalogApi = inject(SkillCatalogApiService);
+  private readonly orgApi = inject(OrgApiService);
+  private readonly installApi = inject(InstallationApiService);
+  private readonly opsApi = inject(GovernanceOpsApiService);
+
+  readonly loading = signal(true);
+  readonly error = signal<string | null>(null);
+  readonly notice = signal<string | null>(null);
+
+  readonly skills = signal<SkillCardDto[]>([]);
+  readonly total = signal(0);
+  readonly facets = signal<FacetsDto | null>(null);
+  readonly trends = signal<TrendDto[]>([]);
+  readonly metrics = signal<HubMetricsDto | null>(null);
+  readonly recommendations = signal<SkillRecommendationDto[]>([]);
+  readonly scopes = signal<ScopeDto[]>([]);
+
+  readonly q = signal('');
+  readonly selectedCategory = signal<string>('');
+  readonly selectedLevel = signal<string>('');
+  readonly selectedPlatform = signal<string>('');
+  readonly verifiedOnly = signal(false);
+  readonly sort = signal('popular');
+  readonly page = signal(0);
+  readonly installTargetScope = signal('');
+
+  ngOnInit(): void {
+    this.loadMeta();
+    this.loadSkills();
+  }
+
+  loadMeta(): void {
+    this.orgApi.scopes().subscribe({
+      next: (s) => {
+        this.scopes.set(s);
+        const preferred = s.find((sc) => sc.level === 'PROJECT') ?? s[0];
+        if (preferred) this.installTargetScope.set(preferred.key);
+      },
+    });
+    this.catalogApi.facets().subscribe({ next: (f) => this.facets.set(f) });
+    this.catalogApi.trends().subscribe({ next: (t) => this.trends.set(t) });
+    this.opsApi.metrics().subscribe({ next: (m) => this.metrics.set(m) });
+    this.opsApi.recommendations(4).subscribe({ next: (r) => this.recommendations.set(r) });
+  }
+
+  loadSkills(): void {
+    this.loading.set(true);
+    this.error.set(null);
+    this.catalogApi
+      .search({
+        q: this.q() || undefined,
+        category: this.selectedCategory() || undefined,
+        levels: this.selectedLevel() ? [this.selectedLevel()] : undefined,
+        platform: this.selectedPlatform() || undefined,
+        verified: this.verifiedOnly() ? true : undefined,
+        sort: this.sort(),
+        page: this.page(),
+        size: 18,
+      })
+      .subscribe({
+        next: (res) => {
+          this.skills.set(res.items);
+          this.total.set(res.total);
+          this.loading.set(false);
+        },
+        error: (err) => {
+          this.error.set(toApiError(err).message);
+          this.loading.set(false);
+        },
+      });
+  }
+
+  onSearch(): void {
+    this.page.set(0);
+    this.loadSkills();
+    this.catalogApi.facets(this.q() || undefined).subscribe({ next: (f) => this.facets.set(f) });
+  }
+
+  selectCategory(key: string): void {
+    this.selectedCategory.set(this.selectedCategory() === key ? '' : key);
+    this.page.set(0);
+    this.loadSkills();
+  }
+
+  toggleLike(skill: SkillCardDto, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.catalogApi.toggleLike(skill.name, skill.scopeKey).subscribe({
+      next: (res) => {
+        this.skills.update((list) =>
+          list.map((s) =>
+            s.id === skill.id ? { ...s, likedByMe: res.liked, likeCount: res.likeCount } : s,
+          ),
+        );
+      },
+    });
+  }
+
+  installQuick(skill: SkillCardDto, event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+    const scopeKey = this.installTargetScope();
+    if (!scopeKey) return;
+    this.installApi.install(scopeKey, skill.id, '^1.0.0').subscribe({
+      next: () => this.notice.set(`„${skill.name}“ wurde im Scope ${scopeKey} installiert.`),
+      error: (err) => this.error.set(toApiError(err).message),
+    });
+  }
+
+  prevPage(): void {
+    if (this.page() > 0) {
+      this.page.update((p) => p - 1);
+      this.loadSkills();
+    }
+  }
+
+  nextPage(): void {
+    if ((this.page() + 1) * 18 < this.total()) {
+      this.page.update((p) => p + 1);
+      this.loadSkills();
+    }
+  }
+}

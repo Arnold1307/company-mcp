@@ -34,7 +34,7 @@ describe('SidebarComponent', () => {
 
   it('renders the primary nav items including Subscriptions and Tokens', () => {
     const labels = Array.from(
-      fixture.nativeElement.querySelectorAll('.sidebar__link:not(.sidebar__link--filter) .sidebar__label'),
+      fixture.nativeElement.querySelectorAll('.sidebar__link:not(.sidebar__link--filter):not(.sidebar__link--skill) .sidebar__label'),
     ).map((el) => (el as HTMLElement).textContent?.trim());
     expect(labels).toEqual([
       'Dashboard',
@@ -47,6 +47,27 @@ describe('SidebarComponent', () => {
       'Members',
       'Audit Log',
     ]);
+  });
+
+  it('renders the Skills & Governance links and restricts AI & Audit Ops to ADMIN', () => {
+    const skillLabels = Array.from(
+      fixture.nativeElement.querySelectorAll('.sidebar__link--skill .sidebar__label'),
+    ).map((el) => (el as HTMLElement).textContent?.trim());
+    expect(skillLabels).toEqual([
+      'Skill Catalog',
+      'My Skills',
+      'Discover Repos',
+      'Eval Lab',
+      'Rule Proposals',
+      'Submissions',
+      'Installations',
+      'Notifications',
+      'AI & Audit Ops',
+    ]);
+
+    currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', role: 'EDITOR', projects: [] });
+    fixture.detectChanges();
+    expect(component.skillHubItems().some((i) => i.label === 'AI & Audit Ops')).toBe(false);
   });
 
   it('shows Members only when the current user has the tenant ADMIN role', () => {

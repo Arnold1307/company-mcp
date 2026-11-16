@@ -20,6 +20,25 @@
   </div>
 
   <div class="sidebar__group">
+    <p class="sidebar__heading" id="sidebar-skills-heading">Skills &amp; Governance</p>
+    <ul class="sidebar__list" aria-labelledby="sidebar-skills-heading">
+      @for (item of skillHubItems(); track item.path) {
+        <li>
+          <a
+            class="sidebar__link sidebar__link--skill"
+            [routerLink]="item.path"
+            routerLinkActive="sidebar__link--active"
+            (click)="onNavigate()"
+          >
+            <span class="sidebar__icon" aria-hidden="true">{{ item.icon }}</span>
+            <span class="sidebar__label">{{ item.label }}</span>
+          </a>
+        </li>
+      }
+    </ul>
+  </div>
+
+  <div class="sidebar__group">
     <p class="sidebar__heading" id="sidebar-filter-heading">Filter by type</p>
     <ul class="sidebar__list" aria-labelledby="sidebar-filter-heading">
       <li>

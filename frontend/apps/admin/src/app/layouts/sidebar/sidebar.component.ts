@@ -68,6 +68,23 @@ export class SidebarComponent {
     ? [{ label: 'Audit Log', path: '/admin/audit', icon: 'A' }]
     : []);
 
+  readonly skillHubItems = computed<readonly NavItem[]>(() => {
+    const base: NavItem[] = [
+      { label: 'Skill Catalog', path: '/admin/skills', icon: '✦' },
+      { label: 'My Skills', path: '/admin/my-skills', icon: '✎' },
+      { label: 'Discover Repos', path: '/admin/discover', icon: '⌖' },
+      { label: 'Eval Lab', path: '/admin/evals', icon: '⚗' },
+      { label: 'Rule Proposals', path: '/admin/proposals', icon: '⚡' },
+      { label: 'Submissions', path: '/admin/submissions', icon: '⇄' },
+      { label: 'Installations', path: '/admin/installations', icon: '⚙' },
+      { label: 'Notifications', path: '/admin/notifications', icon: '🔔' },
+    ];
+    if (this.authService.currentUser()?.role === 'ADMIN') {
+      base.push({ label: 'AI & Audit Ops', path: '/admin/ai-governance', icon: '🛡' });
+    }
+    return base;
+  });
+
   readonly typeFilters: readonly { type: ItemType; label: string }[] =
     ITEM_TYPES.map((type) => ({ type, label: TYPE_LABELS[type] }));
 
