@@ -205,6 +205,7 @@ cd frontend && npx nx run-many --target=test --all
 - **V20__sdlc_event_store.sql:** Append-only `sdlc_event` store for sdlc-event/v1 (idempotent on `event_id`; no UPDATE/DELETE grant plus a trigger)
 - **V21__evidence_revision.sql:** Evidence revisions: every build is a new row (`revision` = last + 1), chained via `previous_hash`
 - **V23__review_event_metrics_index.sql:** Index for the tenant/source/event/time window used by the review-event exporter
+- **R__align_app_role_password.sql (repeatable):** Sets the password of `tpr_app` from `TPR_APP_PASSWORD` (Flyway placeholder `tpr_app_password`, default `tpr_app`). Re-runs whenever the configured password changes, so it also applies to existing databases.
 - **V24__consolidated_skill_governance_schema.sql / V25__seed_consolidated_skills.sql:** Consolidated skill-platform schema (catalog, personal skills, discover, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain; `FORCE` RLS) and its seed data
 
 ### RLS Policies
