@@ -1,38 +1,53 @@
 # TPR-Plattform (company-mcp)
 
-Zentraler MCP-Server mit Web-Portal für **T**ools, **P**rompts und **R**esources. Unternehmen, Projekte und einzelne Personen pflegen ihre Agenten-Bausteine an einer Stelle; jeder Agent bekommt über MCP genau den Satz, der für ihn gilt (Vorrang USER > PROJECT > TENANT).
+Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 13.11.2026:** Stufe 1 fertig, Stufe 2 in Arbeit. Spring Boot 4.1.2, Angular 22. Seit 11.11. KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback (WS-03 T1–T7); seit 13.11. Ereignisspeicher `POST /api/v1/events` für `sdlc-event/v1` (WS-06 T2, lokal, nicht committet). Tests: Backend 367 grün (lokal 13.11.); Frontend zuletzt 228 grün (05.11., nicht neu geprüft).
+**Stand 16.11.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Spring Boot 4.1.2 + Spring AI 2.0.2 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22 + Nx 24).
+Zusätzlich integriert:
+- **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
+- **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
+- **Repository Discovery** (`/admin/discover`): Git-Repository-Analyse mit automatischem `SKILL.md`-Import-Vorschlag
+- **Eval Lab** (`/admin/evals`): A/B-Benchmark von Skill-Varianten gegen mehrere Modelle & Testfälle inklusive gespeicherter Lauf-Historie
+- **Rule Proposals & Submissions** (`/admin/proposals`, `/admin/submissions`): Review-Queue für aus Events vorgeschlagene Regeln, Freigabe-Pipeline (`PENDING` → `APPROVED`/`REJECTED`) und automatische `tpr_item`-/MCP-Synchronisation (plus optionale GitLab-MR-Simulation/Integration)
+- **Installationen & Benachrichtigungen** (`/admin/installations`, `/admin/notifications`): Scope-Installationen + Live-SSE-Benachrichtigungen in der Navbar
+- **AI- & Audit-Ops** (`/admin/ai-governance`, ADMIN): Dynamische KI-Routen je Zweck (`draft`, `review`, `semver`, `embedding`, `eval`, `chat`), Data-Boundary/Budget-Leitplanken, Team-/Kategorie-Verwaltung sowie Manipulationserkennung über SHA-256-Hash-Chain (`AuditEvent`)
 
-## Funktionen
+## Basisfunktionen (company-mcp)
 
-- MCP-Server (Spring AI 2.0.2) mit den Meta-Tools `skill_search` und `load_skill`
-- Katalog für Items und Versionen mit Lebenszyklus DRAFT → PUBLISHED → DEPRECATED → ARCHIVED, Versionsvergleich (Diff), Export und Import als Bundle, Paginierung
+- MCP-Server (Spring AI 2.0.2) mit den Meta-Tools `skill_search` und `load_skill` sowie dynamischer Projekt-/Scope-Auflösung (`/mcp/t/{tenantSlug}/p/{projectSlug}`)
+- Katalog für Items und Versionen mit Lebenszyklus `DRAFT` → `PUBLISHED` → `DEPRECATED` → `ARCHIVED`, Versionsvergleich (Diff), Export und Import als Bundle, Paginierung
 - Abos (Opt-in/Opt-out) je Person, Auflösung des wirksamen Satzes mit Vorschau im Portal
-- Hybride Suche (pgvector + Volltext)
-- Mandantentrennung per PostgreSQL Row-Level Security, RBAC je Projekt, Optimistic Locking
-- Anmeldung per Personal Access Token oder OAuth2; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
-- Nutzungsdaten und Analytics-Dashboard; Rate-Limits auf Token- und MCP-Endpunkten. Lauf-Kosten: `POST /api/v1/analytics/kosten` nimmt `tenantId`, `laufRef`, `costEur` und optional `skillHash`, `modelId`, `dataClassification` entgegen. Nur mit Dienst-Token (`X-Company-Mcp-Token`), ruft kein Modell auf. Ein Modell wird nur gespeichert, wenn das Register es für die Datenklasse freigibt. `GET /api/v1/analytics/kosten` (Summen je `laufRef`) und `GET /api/v1/analytics/laeufe` (einzelne Läufe) sind nur für ADMIN. Das Modell-Register ist mandantenspezifisch (`tpr_model_approval`): Lesen mit Anmeldung über `GET /api/v1/models/approved` und `/check`, Pflege über `GET`/`PUT /api/v1/models/registry` nur für ADMIN. Fehlt ein Eintrag, gilt das Modell als nicht freigegeben.
-
-Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`; Pflichtfeld `sha256` der Inhaltsprüfsumme, eine veröffentlichte Version mit anderem Inhalt gibt 409), Kostenmeldung (`POST /api/v1/analytics/kosten`) und die Vergleichsliste (`POST` und `GET /api/v1/models/comparisons?tenantId=`, mandantenspezifisch in der Datenbank) verlangen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`. Fehlt der Wert oder passt der Header nicht, ist die Antwort 401 und der Fachservice wird nicht aufgerufen. `GET /api/v1/models/approved` und `GET /api/v1/models/check` bleiben ohne dieses Token. In `application.yml` steht nur der leere Platzhalter.
+- Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
+- Mandantentrennung per PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`, non-superuser `tpr_app`), RBAC je Projekt, Optimistic Locking
+- Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
+- KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`)
+- Nutzungsdaten, DORA-/Review-Metriken, Analytics-Dashboard & Modell-Register (`tpr_model_approval`). Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`), Kostenmeldung (`POST /api/v1/analytics/kosten`) und Modell-Vergleich (`/api/v1/models/comparisons`) nutzen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`.
 
 ## Schnellstart
 
 ```bash
-docker compose up -d --build     # postgres:5432, backend:8080, portal:4200
+docker compose up -d --build     # postgres (pgvector:pg16):5432, backend:8080, portal:4200
 ```
 
-Portal: http://localhost:4200 (Demo-Login). Lokale Entwicklung ohne Docker-Stack: siehe `project.md`.
+Portal: `http://localhost:4200` (Demo-Login).
+Swagger UI: `http://localhost:4200/swagger-ui.html` (oder `http://localhost:8080/swagger-ui.html`).
+
+### Lokale Tests
+
+```bash
+# Backend (Integrationstests gegen Testcontainers pgvector/pg16)
+cd backend
+.\mvnw.cmd test "-Dtest=!EvidenceBuilderTest"
+
+# Frontend (Windows: kurzen NX_SOCKET_DIR setzen)
+cd frontend
+$env:NX_SOCKET_DIR="C:\nx-s"; $env:NX_DAEMON="false"; npm run test; npm run build
+```
 
 ## Doku
 
 - `project.md` – Überblick, REST-API, MCP-Server, Datenbank, Frontend-Routen
-- `CLAUDE.md` – Arbeitsanleitung für Agenten, letzte Änderungen, Architektur, Tests
-- `docs/superpowers/` – Specs und Pläne, u. a. der Verbesserungsplan vom 24.10.2026
-- `TODO.md` – offene Punkte aus der SDLC-Projektübersicht
+- `CLAUDE.md` – Arbeitsanleitung für Agenten, Architektur, Tests
+- `docs/superpowers/` – Specs und Pläne
+- `TODO.md` / `CHANGELOG.md` / `USE-CASE.md` / `WORKFLOW.md` – Projektdokumente
 
-## Projektdokumente
-
-- `CHANGELOG.md` – Änderungen je Version
-- `USE-CASE.md` – Anwendungsfälle
-- `WORKFLOW.md` – Ablauf, Gates und offene Punkte
