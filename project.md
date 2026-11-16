@@ -170,6 +170,53 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | `GET` | `/api/v1/tenants/{slug}/projects` | List projects |
 | `GET` | `/api/v1/tenants/{slug}/projects/{projectSlug}` | Get project |
 
+### Governed Skill Catalog (`/api/v1/skills`)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/api/v1/skills` | Faceted search (`q`, `category`, `level`, `platform`, `verified`, `sort`, `page`, `size`) |
+| `GET` | `/api/v1/skills/facets` | Facet counts by category, scope level, and platform |
+| `GET` | `/api/v1/skills/trending` | Top trending governed skills |
+| `GET` | `/api/v1/skills/{name}` | Skill detail, versions, files, ratings, and comments |
+| `GET` | `/api/v1/skills/{name}/versions/{v}/diff/{other}` | Line-by-line diff between two skill versions |
+| `POST` | `/api/v1/skills/{name}/fork` | Copy governed skill into personal skills workbench |
+| `POST` | `/api/v1/skills/{name}/like` / `watch` / `ratings` / `comments` | Social & feedback actions |
+
+### Personal Skills Workbench (`/api/v1/my-skills`)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` / `POST` | `/api/v1/my-skills` | List or create personal skills |
+| `PUT` / `DELETE` | `/api/v1/my-skills/{id}` | Update (creates immutable snapshot) or delete personal skill |
+| `POST` | `/api/v1/my-skills/ai-draft` | AI draft assistant |
+| `POST` | `/api/v1/my-skills/{id}/security-scan` / `benchmark` | Run security scan or simulated benchmark |
+| `POST` | `/api/v1/my-skills/{id}/submit` | Create governance submission from personal skill |
+
+### Submissions, Quality Pipeline & Releases (`/api/v1/submissions`)
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` / `POST` | `/api/v1/submissions` | List or create skill submissions |
+| `POST` | `/api/v1/submissions/{id}/submit` | Run 6-stage quality pipeline + license check & open review |
+| `POST` | `/api/v1/submissions/{id}/withdraw` | Withdraw submission |
+| `GET` | `/api/v1/submissions/{id}/checks` / `score` / `approvals` / `diff` | Quality findings, traffic-light score, approval state & diff |
+| `POST` | `/api/v1/submissions/{id}/decide` | Submit `APPROVE` / `REQUEST_CHANGES` / `REJECT` (four-eyes enforced) |
+| `POST` | `/api/v1/submissions/{id}/eval-attestation` | Record eval attestation (`ADMIN` / `SECURITY_CHAMPION`) |
+| `POST` | `/api/v1/submissions/{id}/publish` | Publish immutable version & sync to `tpr_item` (`ADMIN` / `CURATOR`) |
+| `GET` / `POST` | `/api/v1/skills/{name}/versions/{v}/impact` / `revoke` | Impact analysis & emergency version revoke (`Kill-Switch`) |
+
+### Installations, Eval Lab, Discover, Proposals & AI Governance
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` / `POST` | `/api/v1/projects/{key}/installations` | List or install skills in a scope with SemVer range |
+| `GET` | `/api/v1/projects/{key}/updates` / `context-budget` / `manifest` / `mcp-config` | Scope update check, token budget, `kanon.yaml` & MCP JSON config |
+| `GET` / `POST` | `/api/v1/evals/models` / `runs` | List approved eval models, run multi-variant benchmarks & view history |
+| `GET` / `POST` | `/api/v1/discover/repos` / `import` | Register Git repos (SSRF-guarded), inspect `SKILL.md` & import |
+| `GET` / `POST` | `/api/v1/rule-proposals` | Idempotent rule proposal intake & `accept` / `dismiss` triage |
+| `GET` / `PUT` | `/api/v1/admin/ai-routes` / `audit/verify` | Dynamic AI route configuration & SHA-256 audit hash-chain verification |
+| `GET` | `/api/v1/notifications` / `/api/v1/notifications/stream` | Notification inbox & live SSE stream |
+
 ---
 
 ## MCP Server
@@ -227,6 +274,7 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | V11–V23 | `V11`..`V23` | Item optimistic locking, run costs/lineage, model registry & comparison log, LLM gateway/budgets, SDLC event store, evidence revisions & review indices |
 | V24 | `V24__consolidated_skill_governance_schema.sql` | Consolidated schema for teams, scopes, skill catalog, personal skills, discover repos, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain (`FORCE ROW LEVEL SECURITY`) |
 | V25 | `V25__seed_consolidated_skills.sql` | Seed data for teams, scopes, categories, governed skills, personal skills, eval runs, rule proposals & AI routes |
+| R | `R__align_app_role_password.sql` | Repeatable migration aligning `tpr_app` password with `TPR_APP_PASSWORD` |
 
 ### Row-Level Security
 

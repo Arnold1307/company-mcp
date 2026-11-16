@@ -34,20 +34,33 @@ Swagger UI: `http://localhost:4200/swagger-ui.html` (oder `http://localhost:8080
 
 ### Lokale Tests
 
-```bash
-# Backend (Integrationstests gegen Testcontainers pgvector/pg16)
+```powershell
+# Backend (Unit- & Integrationstests gegen Testcontainers pgvector/pg16)
 cd backend
-.\mvnw.cmd test "-Dtest=!EvidenceBuilderTest"
+.\mvnw.cmd test
 
-# Frontend (Windows: kurzen NX_SOCKET_DIR setzen)
+# Frontend Unit-Tests, Lint & Production-Build (Windows: kurzen NX_SOCKET_DIR setzen)
 cd frontend
-$env:NX_SOCKET_DIR="C:\nx-s"; $env:NX_DAEMON="false"; npm run test; npm run build
+$env:NX_DAEMON="false"; $env:NX_SOCKET_DIR="C:\temp\nx"; npm run lint; npx nx run-many --target=test --all; npm run build
+
+# Playwright End-to-End-Tests gegen den laufenden Docker-Stack (:4200 / :8080)
+docker compose up -d --build
+cd frontend
+npx playwright test
+docker compose down -v
 ```
+
+## Archivierte Vorgänger-Repositories
+
+Die folgenden Projekte wurden vollständig in `company-mcp` konsolidiert und auf GitHub als `ARCHIVED` (Read-Only) markiert:
+- [`Arnold1307/company-skill-path`](https://github.com/Arnold1307/company-skill-path) — lokal dokumentiert in [`../company-skill-path/ARCHIVED.md`](../company-skill-path/ARCHIVED.md)
+- [`Arnold1307/KANON`](https://github.com/Arnold1307/KANON) — lokal dokumentiert in [`../KANON/ARCHIVED.md`](../KANON/ARCHIVED.md)
 
 ## Doku
 
-- `project.md` – Überblick, REST-API, MCP-Server, Datenbank, Frontend-Routen
-- `CLAUDE.md` – Arbeitsanleitung für Agenten, Architektur, Tests
-- `docs/superpowers/` – Specs und Pläne
-- `TODO.md` / `CHANGELOG.md` / `USE-CASE.md` / `WORKFLOW.md` – Projektdokumente
-
+- `project.md` – Überblick, Architektur-Layer, vollständige REST-API-Referenz, MCP-Server, Datenbank & Frontend-Routen
+- `CLAUDE.md` – Arbeitsanleitung für Agenten, Architektur, Security-Policies & Tests
+- `WORKFLOW.md` – End-to-End-Abläufe (Skill-Lifecycle, Regelvorschlag-Triage, TPR-Items, Modell-/Kosten-Governance)
+- `USE-CASE.md` – Anwendungsfälle nach Rolle (UC-1 bis UC-8)
+- `CHANGELOG.md` / `TODO.md` – Änderungsprotokoll & Roadmap
+- `docs/superpowers/` – Historische Specs und Pläne
