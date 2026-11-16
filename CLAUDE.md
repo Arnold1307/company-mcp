@@ -21,8 +21,11 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 - `skill_search` returns item descriptions
 - Effective MCP Set Preview on `/admin/projects` (winning scope USER > PROJECT > TENANT)
 - Version Lifecycle Studio UI, cross-tenant slug validation
-- **2026-11-16 — Consolidation:** `company-skill-path` and `KANON` are archived (read-only). Their functionality now lives in this repo: `personalskill/`, `skillcatalog/`, `discover/`, `eval/`, `ruleproposal/`, `ai/` (from skill-path) and `governance/`, `org/`, `installation`, `notification` (from KANON). Schema in Flyway V24–V25. The e2e suite (`frontend/e2e`, Playwright) covers the consolidated flows.
-- Test baseline after 2026-11-16 (consolidation): backend 419 green (`./mvnw test -Dtest=!EvidenceBuilderTest`, 1 skipped); frontend 271 green across 5 Nx projects; Playwright e2e 6/6 against the Docker stack. Previous baseline after 2026-11-05: backend 269, frontend 228. Admin page `/admin/governance` (model registry and run ledger, ADMIN only; the comparison log is not shown because its endpoint needs the service token). Model registry is per tenant (V14, RLS, ADMIN maintenance API). Security: SEC-1..5 (immutable published versions, mandatory sha256, service-token-only cost reporting, ADMIN-only cost views, authenticated model registry). Run ledger V13.
+- **2026-11-16 — Consolidation & Hardening:** `company-skill-path` (`Arnold1307/company-skill-path`) and `KANON` (`Arnold1307/KANON`) are archived on GitHub (`isArchived: true`, read-only). Their functionality now lives in this repo: `personalskill/`, `skillcatalog/`, `discover/`, `eval/`, `ruleproposal/`, `ai/` (from skill-path) and `governance/`, `org/` (from KANON). Schema in Flyway V24–V25 + `R__align_app_role_password.sql`.
+  - **Rate-Limiting Proxy Hardening:** `server.forward-headers-strategy: native` enabled in `application.yml`; `RateLimitingWebFilter` and `RateLimitFilter` use `request.getRemoteAddr()` instead of spoofable raw `X-Forwarded-For` headers.
+  - **Native `pgvector` Cosine Search:** `SemanticEmbeddingIndexer.nearestSkills()` executes `1 - (se.embedding <=> cast(? as vector)) >= 0.15` directly in PostgreSQL when `pgvector` is installed, with automatic JSONB fallback.
+  - **SSE Reconnect & UX Safety:** `openSseStream` (`sse-client.ts`) supports exponential-backoff reconnect on network/5xx errors; `/admin/skills` syncs filter/pagination state with URL query params; destructive actions (version revoke, submission withdraw, installation uninstall) require two-step inline confirmation; `/admin/evals` supports editing both `mustContain` and `mustNotContain` assertions.
+  - **Verified Test Baseline (2026-11-16):** Backend 36 test classes (153 tests, 0 failures); Frontend 5 Nx projects (lint + Jest unit tests + production build all green); Playwright E2E (`frontend/e2e/skill-hub.spec.ts`) 6/6 passed against the live Docker Compose stack.
 
 Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
 
@@ -42,7 +45,7 @@ Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-
 ```bash
 docker compose up -d --build
 ```
-- PostgreSQL runs on `localhost:5432` (DB/user/password: `tpr`/`tpr`/`tpr`)
+- PostgreSQL (`pgvector/pgvector:pg16`) runs on `localhost:5432` (DB/user/password: `tpr`/`tpr`/`tpr`)
 - Backend (Spring Boot) runs on `http://localhost:8080`
 - Frontend (Angular portal) runs on `http://localhost:4200`
 - Flyway migrations run automatically on backend startup
@@ -98,7 +101,7 @@ cd frontend && npm ci
 ```bash
 cd frontend && npm start
 ```
-Dev server starts on `http://localhost:4200` and talks to the backend on `:8080`.
+Dev server starts on `http://localhost:4200` and proxies `/api`, `/mcp`, `/llm`, `/oauth2`, and `/login` to `:8080` via `apps/admin/proxy.conf.json`.
 
 **4. Access the REST API**
 ```bash
@@ -111,28 +114,38 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 ## Architecture Overview
 
 ### Layered Design
-- **`config/`**: Spring Security (PAT auth), virtual-thread Scheduler, MCP transport provider config
+- **`config/`**: Spring Security (PAT + OIDC + CSRF cookie policy), rate limiting (`RateLimitingWebFilter`), virtual-thread executor, MCP transport provider config
 - **`iam/`**: Identity/access — tenants, projects, users, roles, PAT tokens
-- **`catalog/`**: Items, versions (with lifecycle), subscriptions
+- **`catalog/`**: Classic TPR items, versions (with lifecycle), subscriptions
 - **`resolution/`**: Protocol-free resolver (computes effective item sets per user+project)
 - **`mcp/`**: MCP adapter — `skill_search` and `load_skill` meta-tools, context filter, auth service
-- **`portal/`**: REST API controllers (items, versions, subscriptions, tokens, resolve)
+- **`portal/`**: REST API controllers (items, versions, subscriptions, tokens, resolve, catalog sync)
+- **`gateway/`**: OpenAI/Anthropic-compatible LLM gateway (`/llm/v1/chat/completions`, `/messages`, `/embeddings`, `/models`), alias registry, Euro budget guard, run ledger
+- **`evidence/` & `incidents/` & `metrics/`**: SDLC event intake (`/api/v1/events`), release evidence bundles (JSON/HTML/PDF), Alertmanager webhook, DORA metrics
+- **`org/`**: Consolidated organization hierarchy — teams, categories, scopes (`COMPANY`/`PROJECT`/`PERSONAL`)
+- **`skillcatalog/`**: Governed skill catalog (`/api/v1/skills`), faceted search, native `pgvector` similarity search, versions, diffs, likes/ratings/comments/watches
+- **`personalskill/`**: Personal skill workbench (`/api/v1/my-skills`), immutable version snapshots, AI draft SSE chat, benchmark & ZIP export
+- **`discover/`**: GitHub/GitLab repository discovery (`/api/v1/discover`) with SSRF protection & 1-click skill import
+- **`eval/`**: Multi-model / multi-variant skill evaluation runner (`/api/v1/evals`) with `mustContain` / `mustNotContain` assertions
+- **`ruleproposal/`**: Idempotent rule proposal intake (`/api/v1/rule-proposals`) & accept/dismiss triage
+- **`governance/`**: Submissions (`/api/v1/submissions`), 6-stage quality pipeline + license check (SSE), four-eyes approvals, eval attestation, immutable tarball releases, emergency revoke (`Kill-Switch`), scope installations (`/api/v1/projects/{key}/installations`), SSE notifications (`/api/v1/notifications`), SHA-256 audit hash chain
+- **`ai/`**: Dynamic AI route configuration (`/api/v1/admin/ai-routes`), data-boundary & daily budget guardrails (`AiGatewayService`)
 - **`telemetry/`**: Usage event recording (async, fire-and-forget on virtual threads)
 
 ### Data Flow
-1. **Request** → Spring Security extracts PAT token
+1. **Request** → Spring Security extracts PAT token or OAuth2 session (with CSRF check on session-authenticated mutations)
 2. **Auth** → `PatAuthenticationManager` validates token hash, loads user/roles, activates RLS tenant context
-3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant
-4. **Resolver** → Computes effective item set based on scope precedence (USER > PROJECT > TENANT)
-5. **Response** → REST API or MCP tools return resolved items with content
+3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant across all V1–V25 tables
+4. **Resolver / Services** → Computes effective item set (`USER > PROJECT > TENANT`) or executes governed skill workflows
+5. **Response** → REST API, SSE stream, or MCP tools return resolved items/events
 
 ### Key Constraints
 - **Scope precedence:** USER > PROJECT > TENANT. Enforcement levels were removed in V9.
 - **Single published version:** at most one PUBLISHED version per item and channel (DB partial unique index, V10).
 - **Immutable versions:** DRAFT → PUBLISHED → DEPRECATED → ARCHIVED (only one PUBLISHED per channel)
-- **Subscription opt-in carry-over:** User opt-in to a name applies across scopes (e.g., carol's opt-in to "experimental-linter" TENANT applies to PROJECT version too)
+- **Four-eyes governance:** Submission author cannot approve their own submission (`authorId != reviewerId`); publishing requires an eval attestation and `ADMIN`/`CURATOR` role.
 - **5-minute cache TTL** on resolved sets per (userId, projectId), partitioned by tenant with max-size eviction
-- **Virtual-thread blocking I/O** — JPA operations offloaded via `Mono.fromCallable().subscribeOn(virtualScheduler)`
+- **Virtual-thread execution** — Spring MVC + JPA operations run directly on Java 21 virtual threads (`spring.threads.virtual.enabled: true`)
 
 ---
 
@@ -386,39 +399,37 @@ Backend and frontend are strictly separated: each owns its folder, its build
 tooling, and its Dockerfile. Neither build depends on the other.
 
 ```
-├── backend/                       # Spring Boot — MCP server + REST API
+├── backend/                       # Spring Boot 4.1.2 — MCP server + REST API + Skill Governance
 │   ├── src/main/java/de/adesso/ccr/
 │   │   ├── TprPlatformApplication.java
-│   │   ├── config/  iam/  catalog/  resolution/
-│   │   ├── mcp/  portal/  telemetry/
-│   │   └── oauth2/
+│   │   ├── config/  iam/  catalog/  resolution/  mcp/  portal/
+│   │   ├── gateway/  evidence/  incidents/  metrics/  models/  analytics/  audit/
+│   │   ├── org/  skillcatalog/  personalskill/  discover/  eval/  ruleproposal/  governance/  ai/
+│   │   └── oauth2/  search/  telemetry/
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/V{1-11}__*.sql
+│   │   └── db/migration/{V1..V25,R}__*.sql
 │   ├── src/test/java/de/adesso/ccr/
 │   │   ├── BaseIntegrationTest.java
 │   │   ├── TestSeeds.java
-│   │   └── **/Integration*Test.java
+│   │   └── **/*Test.java
 │   ├── pom.xml
 │   ├── mvnw / mvnw.cmd / .mvn/
-│   ├── Dockerfile                 # Maven build → JRE runtime
+│   ├── Dockerfile                 # Multi-stage Maven build → non-root JRE runtime (app)
 │   └── .dockerignore
-├── frontend/                      # Nx 24 + Angular 22 — admin portal
-│   ├── apps/admin/                # Admin application
+├── frontend/                      # Nx 24 + Angular 22 — unified admin & skill hub portal
+│   ├── apps/admin/                # Admin application (18 pages + proxy.conf.json)
 │   │   └── src/environments/      # environment.ts | .docker.ts | .prod.ts
-│   ├── libs/shared/               # auth / api / types / ui
-│   ├── package.json
-│   ├── nx.json / tsconfig.base.json
+│   ├── libs/shared/               # auth / api (with SSE client) / types / ui
+│   ├── e2e/                       # Playwright E2E test suite (skill-hub.spec.ts)
+│   ├── package.json / playwright.config.ts
+│   ├── nx.json / .nxignore / tsconfig.base.json
 │   ├── Dockerfile                 # npm build → nginx runtime
 │   ├── nginx.conf                 # SPA fallback + backend reverse proxy
 │   └── .dockerignore
 ├── docs/
-│   └── superpowers/
-│       ├── specs/2026-07-23-tpr-platform-stage1-design.md
-│       └── plans/2026-07-{23,25}-tpr-platform-stage{1,-2}.md
-├── .claude/                       # Skills, agents, launch config
-├── .superpowers/sdd/              # Progress ledger + task artifacts
-├── docker-compose.yml             # postgres + backend + frontend
+│   └── superpowers/               # Specs and implementation plans
+├── docker-compose.yml             # pgvector:pg16 + backend + frontend
 └── CLAUDE.md                      # This file
 ```
 
@@ -426,9 +437,9 @@ tooling, and its Dockerfile. Neither build depends on the other.
 
 | Service    | Build context | Port           | Runtime |
 |------------|---------------|----------------|---------|
-| `postgres` | image only    | 5432           | postgres:16-alpine |
-| `backend`  | `./backend`   | 8080           | eclipse-temurin:21-jre-alpine |
-| `frontend` | `./frontend`  | 4200 → 80      | nginx:1.27-alpine |
+| `postgres` | image only    | 5432           | `pgvector/pgvector:pg16` |
+| `backend`  | `./backend`   | 8080           | `eclipse-temurin:21-jre` (non-root user `app`) |
+| `frontend` | `./frontend`  | 4200 → 80      | `nginx:1.27-alpine` |
 
 nginx reverse-proxies `/api`, `/oauth2`, `/login`, and `/mcp` to `backend:8080`,
 so the browser sees a single origin and no CORS setup is required.
