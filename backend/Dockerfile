@@ -1,7 +1,8 @@
 # Multi-stage build: compile in Maven image, run in JRE image
-
-FROM scratch AS sdlc_m2
-COPY pom.xml /pom.xml.keep
+#
+# The build needs the internal de.sdlc:sdlc-contracts artifact. It is supplied as the named
+# build context "sdlc_m2" (see docker-compose.yml, SDLC_M2_DIR; default: the local Maven repo
+# under de/sdlc). The context is only read here, so no separate scratch stage is needed.
 
 # Stage 1: Build
 FROM maven:3.9-eclipse-temurin-21 AS builder
@@ -14,8 +15,11 @@ RUN mvn clean package -DskipTests -q
 
 # Stage 2: Runtime
 FROM eclipse-temurin:21-jre-alpine
+# Run as an unprivileged user; the app writes nothing to disk outside /tmp.
+RUN addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=builder /build/target/tpr-platform-*.jar app.jar
+USER app
 
 # Health check
 HEALTHCHECK --interval=10s --timeout=5s --retries=3 \
