@@ -82,6 +82,14 @@ Browser  ──► nginx (:4200)  ──► Angular SPA
 | `search/` | `de.papplic.ccr.search` | pgvector embeddings + FTS hybrid search |
 | `telemetry/` | `de.papplic.ccr.telemetry` | Async usage event recording |
 | `oauth2/` | `de.papplic.ccr.oauth2` | Entra ID OIDC user provisioning + role sync |
+| `org/` | `de.papplic.ccr.org` | Teams, categories, scopes (`COMPANY`/`PROJECT`/`PERSONAL`) & notifications + SSE |
+| `skillcatalog/` | `de.papplic.ccr.skillcatalog` | Governed skill catalog, faceted search, versions, diffs, ratings/likes/comments, installations |
+| `personalskill/` | `de.papplic.ccr.personalskill` | Personal skill workbench, AI draft SSE chat, benchmark & team promotion |
+| `discover/` | `de.papplic.ccr.discover` | Git repository discovery, remote `SKILL.md` inspection & one-click import |
+| `eval/` | `de.papplic.ccr.eval` | Multi-model / multi-variant skill benchmark runner & run history |
+| `ruleproposal/` | `de.papplic.ccr.ruleproposal` | Rule proposal intake & accept/dismiss review workflow |
+| `governance/` | `de.papplic.ccr.governance` | Submission pipeline, eval/quality gates, GitLab MR sync & `tpr_item`/MCP sync |
+| `ai/` | `de.papplic.ccr.ai` | Dynamic AI routing, data-boundary/budget guardrails & audit hash-chain verification |
 
 ---
 
@@ -216,6 +224,9 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | V8 | `V8__analytics_usage_indexes.sql` | Indexes for usage analytics queries |
 | V9 | `V9__remove_enforcement.sql` | Drops `tpr_item.enforcement` (enforcement concept removed) |
 | V10 | `V10__partial_unique_published_version.sql` | At most one PUBLISHED version per item and channel (partial unique index) |
+| V11–V23 | `V11`..`V23` | Item optimistic locking, run costs/lineage, model registry & comparison log, LLM gateway/budgets, SDLC event store, evidence revisions & review indices |
+| V24 | `V24__consolidated_skill_governance_schema.sql` | Consolidated schema for teams, scopes, skill catalog, personal skills, discover repos, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain (`FORCE ROW LEVEL SECURITY`) |
+| V25 | `V25__seed_consolidated_skills.sql` | Seed data for teams, scopes, categories, governed skills, personal skills, eval runs, rule proposals & AI routes |
 
 ### Row-Level Security
 
@@ -236,14 +247,20 @@ The app connects as non-superuser `tpr_app` — RLS is always enforced. Startup 
 frontend/
 ├── apps/admin/         Admin portal (Angular 22, standalone components, OnPush, built-in control flow)
 │   └── src/app/
-│       ├── pages/      login, dashboard, tokens, projects
+│       ├── pages/      login, dashboard, tokens, projects, governance, evidence, members, audit,
+│       │               skills-catalog, skill-detail, my-skills, discover, evals,
+│       │               rule-proposals, submissions, installations, notifications, ai-governance-admin
 │       ├── items/      item browser, detail, CRUD forms
 │       ├── subscriptions/ subscription list
-│       └── layouts/    dashboard layout (navbar with live hybrid search + sidebar)
+│       ├── pipes/      SafeMarkdownPipe
+│       └── layouts/    dashboard layout (navbar with live hybrid search + SSE notifications, sidebar)
 └── libs/shared/
     ├── auth/           AuthService, AuthGuard, AuthInterceptor
-    ├── api/            ItemService, VersionService, SubscriptionService, TokenService, ProjectService, SearchService
-    ├── types/          TprItem, TprItemVersion, Subscription, Project, Search, Token models + canUserEditItem helper
+    ├── api/            ItemService, VersionService, SubscriptionService, TokenService, ProjectService, SearchService,
+    │                   OrgApiService, SkillCatalogApiService, PersonalSkillApiService, DiscoverApiService,
+    │                   EvalApiService, RuleProposalApiService, SubmissionApiService, InstallationApiService,
+    │                   NotificationApiService, GovernanceOpsApiService, openAuthorizedSse
+    ├── types/          TprItem, TprItemVersion, Subscription, Project, Search, Token & Skill Governance models
     └── ui/             Shared UI components
 ```
 
@@ -252,13 +269,23 @@ frontend/
 | Path | Component | Auth | Description |
 |---|---|---|---|
 | `/login` | LoginComponent | Public | Sign-in page (Demo accounts Alice/Bob/Carol, OAuth2, PAT) |
-| `/admin` | DashboardLayout | AuthGuard | Layout shell with navbar (hybrid search) and sidebar |
+| `/admin` | DashboardLayout | AuthGuard | Layout shell with navbar (hybrid search + live notifications) and sidebar |
 | `/admin/items` | Item browser | AuthGuard | Filterable MCP items table (tools, prompts, resources) |
 | `/admin/items/:id` | Item detail + versions + subscription | AuthGuard | Item inspector with RBAC-protected edit & version publishing |
 | `/admin/items/new` | Create item form | AuthGuard | New skill/prompt/tool creation |
 | `/admin/subscriptions` | Subscriptions list | AuthGuard | Personal skill opt-ins / opt-outs |
 | `/admin/tokens` | TokensComponent | AuthGuard | PAT token generator, one-time reveal, copy & revocation |
 | `/admin/projects` | ProjectsComponent | AuthGuard | Team workspaces with 1-click MCP Client Config snippets |
+| `/admin/skills` | SkillsCatalogComponent | AuthGuard | Governed skill catalog with faceted search, likes & install actions |
+| `/admin/skills/:name` | SkillDetailComponent | AuthGuard | Skill overview, files, diff viewer, usage, ratings & impact analysis |
+| `/admin/my-skills` | MySkillsComponent | AuthGuard | Personal skills editor, AI draft SSE studio, lint/eval & team promotion |
+| `/admin/discover` | DiscoverComponent | AuthGuard | Git repository discovery, `SKILL.md` preview & catalog import |
+| `/admin/evals` | EvalsComponent | AuthGuard | Multi-model / multi-variant skill eval lab & run history |
+| `/admin/proposals` | RuleProposalsComponent | AuthGuard | Review queue for event-derived rule proposals |
+| `/admin/submissions` | SubmissionsComponent | AuthGuard | Governance submissions queue, checks, diff & approval pipeline |
+| `/admin/installations` | InstallationsComponent | AuthGuard | Scope installations, updates, context budget & MCP config |
+| `/admin/notifications` | NotificationsComponent | AuthGuard | Inbox & read state for skill/governance notifications |
+| `/admin/ai-governance` | AiGovernanceAdminComponent | AuthGuard | ADMIN AI route tuning, audit hash-chain verifier, teams & categories |
 
 ## Scope Precedence
 

@@ -10,7 +10,7 @@
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     container_name: tpr-postgres
     ports:
       - "5432:5432"
@@ -32,6 +32,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      additional_contexts:
+        sdlc_m2: ${SDLC_M2_DIR:-${USERPROFILE:-${HOME}}/.m2/repository/de/sdlc}
     container_name: tpr-backend
     ports:
       - "8080:8080"
@@ -45,15 +47,21 @@ services:
       SPRING_FLYWAY_USER: tpr
       SPRING_FLYWAY_PASSWORD: tpr
       SPRING_THREADS_VIRTUAL_ENABLED: "true"
+      COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
+      KANON_AI_MAX_DATA_BOUNDARY: ${KANON_AI_MAX_DATA_BOUNDARY:-EXTERNAL}
+      KANON_GITLAB_ENABLED: ${KANON_GITLAB_ENABLED:-false}
+      KANON_GITLAB_BASE_URL: ${KANON_GITLAB_BASE_URL:-https://gitlab.com}
+      KANON_GITLAB_TOKEN: ${KANON_GITLAB_TOKEN:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - tpr-network
     healthcheck:
-      # /api/** answers 401 without a token, so probe the listening port rather
-      # than an HTTP status code.
-      test: ["CMD-SHELL", "nc -z localhost 8080 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"' || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
