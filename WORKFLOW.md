@@ -1,48 +1,84 @@
-# Workflow – company-mcp (TPR-Plattform)
+# Workflow – company-mcp (Konsolidierte TPR- & Skill-Governance-Plattform)
 
-Drei Abläufe bestimmen das Verhalten: der Lebenszyklus eines Katalogeintrags, der Sync aus KANON und die Freigabe eines Modells. Alle Schreibzugriffe von Diensten verlangen das Dienst-Token.
+Vier Kernabläufe bestimmen das Verhalten der konsolidierten Plattform:
+1. **Skill-Autoren- & Governance-Workflow** (von der persönlichen Entwurfswerkstatt über die 6-stufige Qualitätsprüfung und Vier-Augen-Freigabe bis zur Veröffentlichung & MCP-Auslieferung)
+2. **Regelvorschlag-Triage** (Befund-Rückkanal aus externen Prüfsystemen)
+3. **Lebenszyklus klassischer TPR-Katalogeinträge** (Tools, Prompts, Resources)
+4. **KI-Modellfreigabe, Gateway-Budgetierung & Lauf-Kostenmeldung**
 
-## 1. Lebenszyklus eines Katalogeintrags
+---
+
+## 1. Konsolidierter Skill-Lebenszyklus (Authoring → Governance → Release → MCP)
+
+```
+Persönlicher Entwurf (/admin/my-skills, KI-Draft / Live-Lint / Eval Lab)
+   │
+   ▼
+Einreichung (Submission DRAFT ──► SUBMITTED ──► 6-stufige Qualitätsprüfung + Lizenzcheck per SSE)
+   │                                                    │
+   │                                                    ▼
+   │                                                IN_REVIEW
+   │                                                    │
+   │                             Vier-Augen-Freigabe (Autor ≠ Reviewer, evtl. Security Champion)
+   │                                                    ▼
+   │                                                 APPROVED
+   │                                                    │
+   │                             Eval-Attestierung + Veröffentlichung (CURATOR / ADMIN)
+   ▼                                                    ▼
+PUBLISHED ──► Tarball-Bundle + interner Sync in tpr_item (PUBLISHED) ──► Scope-Installation & MCP-Auslieferung
+   │
+   └────────► Notfall-Sperre (Kill-Switch / REVOKE mit Wirkungsanalyse & Benachrichtigung)
+```
+
+| Schritt | Wer | Gate / Prüfung | Ergebnis |
+|---|---|---|---|
+| **1. Entwurf & Test** | Entwickler / Autor | Live-Validierung, KI-Security-Scan, Multi-Modell-Eval (`/admin/evals`) | Persönlicher Skill oder Einreichungs-Entwurf |
+| **2. Einreichung** | Autor | Pflichtfelder, Scope/Kategorie, optionaler GitLab-MR (`kanon.gitlab.enabled`) | 6-stufige Qualitätskette startet |
+| **3. Qualitätskette** | Automatisch | Struktur, Frontmatter, Prompt-Sicherheit, Secrets, Lizenz, KI-Review | Score (0–100), Ampel (`GREEN`/`YELLOW`/`RED`), Findings |
+| **4. Review & Freigabe** | Reviewer / Curator | Vier-Augen-Prinzip (`authorId != reviewerId`), keine blockierenden Findings | Status `APPROVED` oder `CHANGES_REQUESTED` / `REJECTED` |
+| **5. Eval-Attestierung** | Security / Admin | Nachweis eines bestandenen Regressions-/Eval-Laufs | `skill_eval_attestation` gespeichert |
+| **6. Veröffentlichung** | Curator / Admin | Eval-Attestierung liegt vor | Unveränderliche `skill_version` (`PUBLISHED`) + Tarball + automatischer Sync als `tpr_item` |
+| **7. Installation & MCP** | Projektteam / Agent | SemVer-Range-Auflösung (`^1.0.0`), Context-Budget-Prüfung | `kanon.yaml`, `kanon.lock.yaml`, Auslieferung über `/mcp/t/{tenant}/p/{project}` |
+| **8. Notfall-Sperre** | Admin / Curator | Wirkungsanalyse (`ImpactReport`) + zweistufige Bestätigung | Status `REVOKED`, Benachrichtigung betroffener Scopes, Audit-Hash-Chain-Eintrag |
+
+---
+
+## 2. Regelvorschlag-Weg (Befund-Rückkanal)
+
+```
+Prüfstand / CI-Befund ──► POST /api/v1/rule-proposals (X-Skill-Path-Token / X-Company-Mcp-Token oder Auth)
+                                 │
+                                 ▼
+                    Eingang (OPEN, idempotent über origin_system + external_source_id)
+                                 │
+                                 ▼
+                    Triage in /admin/proposals (ADMIN / EDITOR)
+                      ├── ACCEPT  ──► Erzeugt neuen Skill im Katalog
+                      └── DISMISS ──► Ablehnung mit Pflichtbegründung
+```
+
+---
+
+## 3. Lebenszyklus eines TPR-Katalogeintrags (`/admin/items`)
 
 ```
 DRAFT ──► PUBLISHED ──► DEPRECATED ──► ARCHIVED
   │           │
-  │           └─ Diff und Vorschau im Portal; Abos bestimmen die Auslieferung
-  └─ Bearbeitung mit Optimistic Locking
+  │           └─ Diff und Vorschau im Portal; Scope-Auflösung (USER > PROJECT > TENANT)
+  └─ Bearbeitung mit Optimistic Locking (@Version, HTTP 409 bei Konflikt)
 ```
 
-| Übergang | Wer | Hinweis |
-|---|---|---|
-| DRAFT → PUBLISHED | Editor, Admin | Version wird für Agenten sichtbar |
-| PUBLISHED → DEPRECATED | Editor, Admin | Bleibt auffindbar, wird nicht mehr empfohlen |
-| → ARCHIVED | Admin | Nicht mehr im wirksamen Satz |
+---
 
-## 2. Sync aus KANON
-
-1. KANON veröffentlicht eine Skill-Version (nur `CURATOR` oder `PLATFORM_ADMIN`).
-2. KANON sendet sie an `POST /api/v1/catalog/sync` oder `POST /api/v1/items/sync-from-kanon` mit Header `X-Company-Mcp-Token`.
-3. company-mcp prüft das Token. Fehlt es oder passt es nicht, antwortet der Dienst mit 401.
-4. Das Item wird mit `sha256` angelegt. Eine veröffentlichte Version mit anderem Inhalt gibt 409.
-5. Der Eintrag erscheint im wirksamen Satz der Projekte, die ihn abonniert haben.
-
-Ohne Token sendet KANON keine Veröffentlichung.
-
-## 3. Modellfreigabe und Kostenmeldung
+## 4. Modellfreigabe, KI-Gateway und Kostenmeldung
 
 ```
-Admin pflegt Register je Datenklasse ──► Fachservice meldet Lauf mit modelId + dataClassification
-        │                                              │
-        ▼                                              ▼
-  Fehlt Eintrag → nicht freigegeben           Speicherung nur bei Freigabe
+Admin pflegt Modell-Register (/admin/governance) & KI-Routen (/admin/ai-governance)
+        │
+        ├──► KI-Gateway (/llm/v1/chat/completions, /messages, /embeddings) prüft Alias, Datenklasse & Euro-Budget
+        │
+        └──► Fachservice meldet Laufkosten (POST /api/v1/analytics/kosten mit X-Company-Mcp-Token)
                                                        │
                                                        ▼
-                                  Admin wertet Kosten je laufRef aus
+                                  Admin wertet Kosten je laufRef & Einzel-Läufe aus
 ```
-
-- Vergleichslog: nur Kennzahlen, je Mandant (RLS). Kein Modellaufruf durch company-mcp.
-- Kostenmeldung: Dienst-Token erforderlich; Auswertung nur für ADMIN.
-
-## Offen
-
-- Regressionsläufe bei Modell- und Skill-Wechsel (vor Schritt 2 einzuordnen).
-- Klärung, ob Team-Regeln an den Prüfstand ausgeliefert werden.

@@ -1,20 +1,27 @@
-# TODO – TPR-Platform (company-mcp)
+# TODO – TPR-Plattform (`company-mcp`)
 
-Quelle: `C:\Develop\SDLC\Projektuebersicht.docx`, Kapitel 8 und 9. Die Nummern entsprechen der Reihenfolge aus Abschnitt 9.3 (1 = zuerst). Die Einordnung ist eine Einschätzung.
+Stand nach der Konsolidierung von `company-mcp`, `company-skill-path` und `KANON` am **16.11.2026**.
+Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANON` sind vollständig in `company-mcp` überführt und auf GitHub als `ARCHIVED` markiert.
 
-## 1. Befund-Rückkanal und Team-Regeln
+## Abgeschlossen (Konsolidierung & Härtung)
 
-- [ ] Klären, ob company-mcp die Team-Regeln auch an den Prüfstand ausliefert. Das Dokument ist hier offen.
+- [x] **Plattform-Konsolidierung in `company-mcp`:** Alle Module aus `company-skill-path` (`personalskill`, `skillcatalog`, `discover`, `eval`, `ruleproposal`, `ai`) und `KANON` (`org`, `governance`, Submissions, 6-Stufen-Qualitätskette, 4-Augen-Freigabe, Eval-Attestierung, Tarball-Releases, Scope-Installationen, SSE-Notifications, Audit-Hash-Chain) in das Spring-Boot-4.1.2-Backend und das Angular-22-Nx-Portal integriert.
+- [x] **Mandantentrennung & RLS (`V24`–`V25`, `R__align_app_role_password.sql`):** Alle konsolidierten Tabellen unterliegen PostgreSQL `ENABLE + FORCE ROW LEVEL SECURITY` über die Rolle `tpr_app`.
+- [x] **Interne Katalog-Synchronisation & Webhook-Kompatibilität:** Veröffentlichte Governance-Submissions synchronisieren ihren Skill-Inhalt direkt in `tpr_item` / `tpr_item_version` (`PUBLISHED`); die externen Sync-Endpunkte (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon` mit `X-Company-Mcp-Token`) bleiben für Drittsysteme kompatibel erhalten.
+- [x] **Befund-Rückkanal & Triage (`/admin/proposals`):** Idempotente Annahme von Regelvorschlägen (`origin_system` + `external_source_id`, SHA-256-Hash) mit Annahme (`ACCEPT`) und begründungspflichtiger Ablehnung (`DISMISS`).
+- [x] **Security- & Resilienz-Härtung:**
+  - Session-basierter CSRF-Schutz (`XSRF-TOKEN` / `X-XSRF-TOKEN`) aktiv (`CsrfCookieFilter`, `SecurityConfig`), PAT- und Service-Token-Aufrufe ausgenommen.
+  - Proxy-sicheres Rate-Limiting (`server.forward-headers-strategy: native`, keine ungeprüfte `X-Forwarded-For`-Auswertung).
+  - Native `pgvector`-Cosine-Similarity-Suche (`<=>`) im `SemanticEmbeddingIndexer` mit automatischem JSONB-Fallback.
+  - Automatischer SSE-Reconnect mit Exponential Backoff im Frontend (`sse-client.ts`).
+  - Zweistufige Inline-Bestätigung vor destruktiven Aktionen (Versions-Widerruf, Submission zurückziehen, Skill-Installation entfernen).
+- [x] **Durchgehende Testabdeckung:**
+  - Backend: 36 Testklassen (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Rate-Limiting).
+  - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
+  - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
 
-## 4. Gemeinsame Agenten-Evaluation und Kostensicht
+## Offene Ausbaupunkte (Roadmap)
 
-- [ ] Regressionsläufe bei Modell- und Skill-Wechsel auf Basis der Nutzungsdaten einrichten. Ein Vergleichsdatensatz wird nur nach Freigabe durch das Modellregister gespeichert. Es wird kein Modelllauf ausgeführt. Das Vergleichslog ist persistent (V15), wird aber nicht im Frontend angezeigt.
-- [x] Kosten pro Ticket oder Agentenlauf in der Nutzungsstatistik sichtbar machen. `GET /api/v1/analytics/kosten` (nur ADMIN) summiert gemeldete Beträge je `laufRef`. `GET /api/v1/analytics/laeufe` zeigt einzelne Läufe mit Skill-Hash, Modell und Datenklasse. Es wird kein Modell aufgerufen.
-- [x] Modell-Register anlegen: mandantenspezifisch in der Datenbank (V14, RLS), Pflege über `PUT /api/v1/models/registry` (ADMIN). Die MCP-Prüfpfade und das Kostenmelden nutzen den Mandanten.
-- [x] Vergleichslog persistent und mandantenspezifisch (V15, RLS). Es werden nur Kennzahlen gespeichert.
-- [x] Frontend-Seite `/admin/governance` für Modell-Register und Lauf-Protokoll (ADMIN). Das Vergleichslog fehlt absichtlich im Frontend, weil sein Endpunkt das Dienst-Token braucht und dieses nicht in den Browser gehört.
-
-## 5. Katalog- und Tool-Synchronisation
-
-- [x] Sync-Receiver-Endpunkte (`POST /api/v1/catalog/sync` und `POST /api/v1/items/sync-from-kanon`) implementiert: Empfängt freigegebene Skills aus KANON und trägt diese als TPR-Item (`ItemType.RESOURCE`, `ContentType.SKILL_MARKDOWN`) mit Scope TENANT oder PROJECT in den Katalog ein, inklusive automatischer Veröffentlichung (`Lifecycle.PUBLISHED`), Deprecation vorheriger Versionen und RLS/TenantContext-Aktivierung. Vollständig getestet mit Unit- und WebTestClient-Integrationstests.
-- Katalog-Sync und Vergleichsliste verlangen COMPANY_MCP_SERVICE_TOKEN.
+- [ ] **Automatische Regressionsläufe bei Modellwechsel:** Bei Änderung einer Modellfreigabe im Modell-Register (`/admin/governance`) optional einen automatischen Hintergrund-Eval-Lauf für produktiv installierte Skills anstoßen.
+- [ ] **Mandantenspezifische Service-Tokens:** `X-Company-Mcp-Token` perspektivisch pro Mandant in der Datenbank verwalten statt als globalen Umgebungswert (`COMPANY_MCP_SERVICE_TOKEN`).
+- [ ] **Provenance-Signatur für externe Git-Importe:** Neben der bestehenden Lizenzprüfung (`LicenseCheck`) und dem SSRF-Schutz (`GitService`) optional Commit-Signaturen (GPG/SSH) beim Import über `/admin/discover` verifizieren.
