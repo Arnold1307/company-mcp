@@ -35,7 +35,7 @@ public class EventController {
             @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
             @RequestHeader(value = ChatCompletionsController.HEADER_TENANT, required = false) UUID tenantId,
             @RequestBody JsonNode body) {
-        if (!serviceTokenGuard.matches(serviceToken)) {
+        if (!serviceTokenGuard.allowsTenant(serviceToken, tenantId)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(rejection("UNAUTHORIZED", "Dienst-Token fehlt oder ist ungültig."));
         }

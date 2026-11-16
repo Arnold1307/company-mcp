@@ -30,7 +30,7 @@ public class ModelComparisonController {
     public ResponseEntity<?> record(
             @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
             @RequestBody ModelComparisonRequest request) {
-        if (!serviceTokenGuard.matches(serviceToken)) {
+        if (!serviceTokenGuard.allowsTenant(serviceToken, request == null ? null : request.tenantId())) {
             return serviceTokenGuard.unauthorized();
         }
         if (request == null || request.qualityScore() == null || request.costEur() == null) {
@@ -54,7 +54,7 @@ public class ModelComparisonController {
     public ResponseEntity<?> list(
             @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
             @RequestParam java.util.UUID tenantId) {
-        if (!serviceTokenGuard.matches(serviceToken)) {
+        if (!serviceTokenGuard.allowsTenant(serviceToken, tenantId)) {
             return serviceTokenGuard.unauthorized();
         }
         return ResponseEntity.ok(modelComparisonService.list(tenantId));
