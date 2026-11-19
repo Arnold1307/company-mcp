@@ -2,8 +2,22 @@ name: CI
 
 on:
   push:
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".superpowers/**"
+      - ".claude/**"
+      - ".agents/**"
+      - "LICENSE"
     branches: [ master, main ]
   pull_request:
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - ".superpowers/**"
+      - ".claude/**"
+      - ".agents/**"
+      - "LICENSE"
     branches: [ master, main ]
 
 concurrency:
@@ -14,6 +28,7 @@ jobs:
   backend:
     name: Backend (Java 21 / Spring Boot)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,6 +60,7 @@ jobs:
   frontend:
     name: Frontend (Node 24 / Angular 22 / Nx 24)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
