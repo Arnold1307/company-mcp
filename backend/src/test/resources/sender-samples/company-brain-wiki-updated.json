@@ -4,8 +4,8 @@
   "occurred_at": "2026-11-13T20:43:52.201Z",
   "trace_id": "75143fe8282384ced1c501adb1a63cb5",
   "source": {
-    "system": "openwiki",
-    "instance": "hub"
+    "system": "company-brain",
+    "instance": "wiki"
   },
   "payload": {
     "page": "passwd-reset.md",
