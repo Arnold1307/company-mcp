@@ -144,9 +144,15 @@ Done: `PUT /api/v1/models/registry` with `alias` retargets that alias in `maxCla
 
 ---
 
-### Tasks 11–14: Consumer cutover + key scrub
+### Task 11: SpecLab cutover (T11) ✅
 
-SpecLab, ACTOR, Pontix, contextchat, company-brain, ai-learning, company-skill-path, KANON → `base-url` to gateway; `sdlc-plattform/scripts/check-no-provider-keys.sh`.
+`SPECLAB_AI_PROVIDER=gateway` calls company-mcp `POST {base}/chat/completions` (OpenAI-compatible). Fail-fast without base URL, service token, or tenant UUID. `golden-path` still uses `ScriptedLlmGateway`. Default provider stays `anthropic`.
+
+Done: `GatewayLlmGateway`, `AiConfig` branch, catalog allows `gateway` only when that provider is active. Tests: `AiConfigFailFastTest` 7/7, `GatewayLlmGatewayTest` 1/1, `ModelSelectionTest` 5/5.
+
+### Tasks 12–14: Remaining consumer cutover + key scrub
+
+ACTOR, Pontix, contextchat, company-brain, ai-learning, company-skill-path, KANON → `base-url` to gateway; `sdlc-plattform/scripts/check-no-provider-keys.sh`.
 
 ---
 
@@ -164,4 +170,4 @@ SpecLab, ACTOR, Pontix, contextchat, company-brain, ai-learning, company-skill-p
 | A-8 keys only in mcp | 14 |
 | A-9 failure/fallback | 7 |
 | A-10 test alias | 8 |
-| AK-1…5 | 2, 4, 5, 10, 14 |
+| AK-1…5 | 2, 4, 5, 10, 11, 14 |
