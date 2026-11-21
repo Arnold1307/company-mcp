@@ -122,9 +122,11 @@ Done: `GatewayService` retries once on `ProviderErrorException` when `AliasResol
 
 ---
 
-### Task 8: embeddings, models, messages, alias `test` (T8)
+### Task 8: embeddings, models, messages, alias `test` (T8) ✅
 
 Controllers + file-backed `test` responses under `classpath:gateway/test-responses/`.
+
+Done: `EmbeddingsController`, `ModelsController`, `MessagesController`, `TestResponseCatalog`. `GatewayEndpointsTest` covers provider forward, file-backed alias `test` (no provider call), model listing, and Anthropic `messages`.
 
 ---
 
@@ -134,9 +136,11 @@ Controllers + file-backed `test` responses under `classpath:gateway/test-respons
 
 ---
 
-### Task 10: `model.changed` (T10)
+### Task 10: `model.changed` (T10) ✅
 
 On registry/alias PUT, emit event with old and new model ids.
+
+Done: `PUT /api/v1/models/registry` with `alias` retargets that alias in `maxClassification` and, when the model id changes, stores `model.changed` (`old_model_id`, `new_model_id`) in `sdlc_event`. The next `AliasRegistryService.resolve` uses the new model without a restart. Test: `registry_aliasChange_emitsModelChangedAndNextResolveUsesNewModel`.
 
 ---
 
