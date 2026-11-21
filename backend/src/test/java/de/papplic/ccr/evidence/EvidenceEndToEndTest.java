@@ -30,11 +30,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * End-to-End: die echten Umschläge der Sender (Pipeline {@code review.completed}, openwiki
+ * End-to-End: die echten Umschläge der Sender (Pipeline {@code review.completed}, company-brain
  * {@code wiki.updated}) laufen durch Intake, Ereignisauswahl und Nachweis-Builder.
  *
  * <p>Die Beispiele unter {@code sender-samples/} sind echte Ausgaben der Sender-Funktionen
- * (siehe Testressourcen). Sie tragen feste Werte ({@code TASK-1}, Merge {@code bbbbbbb}), deshalb
+ * (siehe Testressourcen). Das {@code wiki.updated}-Beispiel stammt vom frueheren Code-Wiki-Sender und
+ * traegt nun company-brain als Quellsystem; company-brain sendet das Ereignis selbst noch nicht. Sie tragen feste Werte ({@code TASK-1}, Merge {@code bbbbbbb}), deshalb
  * bekommt jeder Test einen eigenen Mandanten mit eigenem Benutzer: Der Builder liest Ereignisse je
  * Aufgabe über den ganzen Mandanten, und gleiche Werte aus anderen Tests würden sonst mitzählen.
  * Pro Lauf bekommt jeder Umschlag eine frische {@code event_id}; der übrige Inhalt bleibt unverändert.
@@ -50,7 +51,7 @@ class EvidenceEndToEndTest extends BaseIntegrationTest {
     private static final String AUTH = "Authorization";
     private static final String OCCURRED = "2026-11-13T10:00:00Z";
     private static final String PIPELINE_SAMPLE = "sender-samples/pipeline-review-completed.json";
-    private static final String WIKI_SAMPLE = "sender-samples/openwiki-wiki-updated.json";
+    private static final String WIKI_SAMPLE = "sender-samples/company-brain-wiki-updated.json";
     /** Task und Merge-Commit aus dem Pipeline-Beispiel; Review und Merge müssen dazu passen. */
     private static final String TASK = "TASK-1";
     private static final String MERGE_COMMIT = "bbbbbbb";

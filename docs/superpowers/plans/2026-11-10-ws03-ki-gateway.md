@@ -142,7 +142,7 @@ On registry/alias PUT, emit event with old and new model ids.
 
 ### Tasks 11–14: Consumer cutover + key scrub
 
-SpecLab, ACTOR, Pontix, contextchat, company-brain, ai-learning, company-skill-path, KANON, openwiki → `base-url` to gateway; `sdlc-plattform/scripts/check-no-provider-keys.sh`.
+SpecLab, ACTOR, Pontix, contextchat, company-brain, ai-learning, company-skill-path, KANON → `base-url` to gateway; `sdlc-plattform/scripts/check-no-provider-keys.sh`.
 
 ---
 
