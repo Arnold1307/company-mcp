@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -26,6 +27,7 @@ public class AliasRegistryService {
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final ModelRegistryService modelRegistryService;
+    private final ModelChangedPublisher modelChangedPublisher;
 
     public AliasResolution resolve(UUID tenantId, String alias, DataClassification dataClass) {
         if (tenantId == null) {
@@ -80,11 +82,26 @@ public class AliasRegistryService {
         });
     }
 
+    /**
+     * Points an existing or new alias at {@code newModelId}, keeping fallback and timeout.
+     * A changed model id emits {@code model.changed}.
+     */
+    public ModelAlias retarget(UUID tenantId, String alias, DataClassification dataClass, String newModelId) {
+        String normalized = alias.trim().toLowerCase(Locale.ROOT);
+        ModelAlias current = loadAlias(tenantId, normalized, dataClass).orElse(null);
+        int timeout = current == null ? 60_000 : current.timeoutMs();
+        String fallback = current == null ? null : current.fallbackModelId();
+        return saveAlias(tenantId, new ModelAlias(normalized, dataClass, newModelId, fallback, timeout));
+    }
+
     /** Upsert alias mapping (used by admin APIs and tests). */
     public ModelAlias saveAlias(UUID tenantId, ModelAlias alias) {
         String normalized = alias.alias().trim().toLowerCase(Locale.ROOT);
-        transactionTemplate.execute(status -> {
+        String modelId = alias.modelId().trim().toLowerCase(Locale.ROOT);
+        String fallback = blankToNull(alias.fallbackModelId());
+        Map<String, Object> emitted = transactionTemplate.execute(status -> {
             tenantContext.activate(tenantId);
+            Optional<ModelAlias> previous = loadAlias(tenantId, normalized, alias.dataClassification());
             entityManager.createNativeQuery("""
                             INSERT INTO tpr_model_alias
                                 (tenant_id, alias, data_classification, model_id, fallback_model_id, timeout_ms)
@@ -97,16 +114,24 @@ public class AliasRegistryService {
                     .setParameter("tenantId", tenantId)
                     .setParameter("alias", normalized)
                     .setParameter("dataClass", alias.dataClassification().name())
-                    .setParameter("modelId", alias.modelId().trim().toLowerCase(Locale.ROOT))
-                    .setParameter("fallback", blankToNull(alias.fallbackModelId()))
+                    .setParameter("modelId", modelId)
+                    .setParameter("fallback", fallback)
                     .setParameter("timeoutMs", alias.timeoutMs())
                     .executeUpdate();
+            if (previous.isPresent() && !previous.get().modelId().equals(modelId)) {
+                return modelChangedPublisher.persist(
+                        tenantId,
+                        normalized,
+                        alias.dataClassification().name(),
+                        previous.get().modelId(),
+                        modelId);
+            }
             return null;
         });
-        return new ModelAlias(normalized, alias.dataClassification(),
-                alias.modelId().trim().toLowerCase(Locale.ROOT),
-                blankToNull(alias.fallbackModelId()),
-                alias.timeoutMs());
+        if (emitted != null) {
+            modelChangedPublisher.remember(emitted);
+        }
+        return new ModelAlias(normalized, alias.dataClassification(), modelId, fallback, alias.timeoutMs());
     }
 
     private Optional<ModelAlias> loadAlias(UUID tenantId, String alias, DataClassification classification) {

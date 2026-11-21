@@ -2,6 +2,7 @@ package de.adesso.ccr.portal;
 
 import de.adesso.ccr.config.RBACAuthorizer;
 import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.gateway.AliasRegistryService;
 import de.adesso.ccr.models.ApprovedModel;
 import de.adesso.ccr.models.DataClassification;
 import de.adesso.ccr.models.ModelComplianceResult;
@@ -33,6 +34,7 @@ import java.util.List;
 public class ModelRegistryController {
 
     private final ModelRegistryService modelRegistryService;
+    private final AliasRegistryService aliasRegistryService;
     private final RBACAuthorizer rbacAuthorizer;
 
     @Operation(summary = "Get approved models for a data classification",
@@ -72,14 +74,19 @@ public class ModelRegistryController {
     public ApprovedModel saveRegistryEntry(@Valid @RequestBody ModelApprovalRequest request,
                                            @AuthenticationPrincipal TprPrincipal principal) {
         rbacAuthorizer.requireAdmin(principal.tenantId(), principal);
+        DataClassification classification = DataClassification.parse(request.maxClassification());
         ApprovedModel model = new ApprovedModel(
                 request.modelId(),
                 request.displayName(),
                 request.provider(),
-                DataClassification.parse(request.maxClassification()),
+                classification,
                 request.hostingType(),
                 request.description(),
                 request.active() == null || request.active());
-        return modelRegistryService.save(principal.tenantId(), model);
+        ApprovedModel saved = modelRegistryService.save(principal.tenantId(), model);
+        if (request.alias() != null && !request.alias().isBlank()) {
+            aliasRegistryService.retarget(principal.tenantId(), request.alias(), classification, saved.modelId());
+        }
+        return saved;
     }
 }

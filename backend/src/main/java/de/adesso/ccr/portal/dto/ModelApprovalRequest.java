@@ -24,6 +24,14 @@ public record ModelApprovalRequest(
 
         @NotBlank @Size(max = 40) String hostingType,
         @Size(max = 1000) String description,
-        Boolean active
+        Boolean active,
+
+        /**
+         * Wenn gesetzt, zeigt dieser Alias in der Datenklasse {@code maxClassification}
+         * danach auf {@code modelId}. Ein Wechsel des bisherigen Modells erzeugt {@code model.changed}.
+         */
+        @Size(max = 80)
+        @Pattern(regexp = "^[A-Za-z0-9._-]{1,80}$", message = "alias has an invalid format")
+        String alias
 ) {
 }

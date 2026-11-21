@@ -2,11 +2,21 @@ package de.adesso.ccr.portal;
 
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
+import de.adesso.ccr.gateway.AliasRegistryService;
+import de.adesso.ccr.gateway.ModelChangedEventBuffer;
+import de.adesso.ccr.models.DataClassification;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Modell-Register über die REST-API: Lesen mit Anmeldung, Pflege nur für ADMIN.
@@ -18,6 +28,18 @@ class ModelRegistryApiIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private WebTestClient client;
+
+    @Autowired
+    private ModelChangedEventBuffer modelChangedEventBuffer;
+
+    @Autowired
+    private AliasRegistryService aliasRegistryService;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
+    private TransactionTemplate transactionTemplate;
 
     @Test
     void approved_withoutAuthentication_isUnauthorized() {
@@ -98,6 +120,41 @@ class ModelRegistryApiIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void registry_aliasChange_emitsModelChangedAndNextResolveUsesNewModel() {
+        modelChangedEventBuffer.clear();
+        putApproval("ws03-t10-old", "ws03-t10");
+        assertThat(modelChangedEventBuffer.snapshot()).isEmpty();
+
+        putApproval("ws03-t10-new", "ws03-t10");
+
+        assertThat(modelChangedEventBuffer.snapshot()).hasSize(1);
+        Map<String, Object> envelope = modelChangedEventBuffer.snapshot().getFirst();
+        assertThat(envelope.get("event_type")).isEqualTo("model.changed");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> payload = (Map<String, Object>) envelope.get("payload");
+        assertThat(payload)
+                .containsEntry("alias", "ws03-t10")
+                .containsEntry("data_classification", "INTERNAL")
+                .containsEntry("old_model_id", "ws03-t10-old")
+                .containsEntry("new_model_id", "ws03-t10-new")
+                .containsEntry("tenant_id", TestSeeds.TENANT_ADESSO.toString());
+
+        assertThat(aliasRegistryService
+                .resolve(TestSeeds.TENANT_ADESSO, "ws03-t10", DataClassification.INTERNAL)
+                .model().modelId()).isEqualTo("ws03-t10-new");
+
+        String storedNew = transactionTemplate.execute(status -> {
+            activate(TestSeeds.TENANT_ADESSO);
+            return (String) entityManager.createNativeQuery(
+                            "SELECT envelope -> 'payload' ->> 'new_model_id' FROM sdlc_event "
+                                    + "WHERE event_type = 'model.changed' "
+                                    + "AND envelope -> 'payload' ->> 'alias' = 'ws03-t10'")
+                    .getSingleResult();
+        });
+        assertThat(storedNew).isEqualTo("ws03-t10-new");
+    }
+
+    @Test
     void registry_rejectsUnknownClassification() {
         client.put().uri("/api/v1/models/registry")
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
@@ -107,17 +164,37 @@ class ModelRegistryApiIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isBadRequest();
     }
 
+    private void putApproval(String modelId, String alias) {
+        client.put().uri("/api/v1/models/registry")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(approval(modelId, "INTERNAL", true, alias))
+                .exchange()
+                .expectStatus().isOk();
+    }
+
+    private void activate(UUID tenantId) {
+        entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :id, true)")
+                .setParameter("id", tenantId.toString())
+                .getSingleResult();
+    }
+
     private static String approval(String modelId, String maxClass, boolean active) {
+        return approval(modelId, maxClass, active, null);
+    }
+
+    private static String approval(String modelId, String maxClass, boolean active, String alias) {
+        String aliasField = alias == null ? "" : ",\n                    \"alias\": \"%s\"".formatted(alias);
         return """
                 {
                     "modelId": "%s",
                     "displayName": "Test Model",
-                    "provider": "Test",
+                    "provider": "OpenAI",
                     "maxClassification": "%s",
                     "hostingType": "PUBLIC_CLOUD",
                     "description": "Integrationstest",
-                    "active": %s
+                    "active": %s%s
                 }
-                """.formatted(modelId, maxClass, active);
+                """.formatted(modelId, maxClass, active, aliasField);
     }
 }
