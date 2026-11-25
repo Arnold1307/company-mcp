@@ -26,8 +26,13 @@
         <span class="sk-kpi__label">Max. Data Boundary</span>
       </div>
       <div class="sk-kpi">
-        <span class="sk-kpi__value">{{ ai.providers.length }}</span>
-        <span class="sk-kpi__label">Konfigurierte Provider</span>
+        @if (ai.gateway) {
+          <span class="sk-kpi__value">{{ ai.aliases?.length ?? 0 }}</span>
+          <span class="sk-kpi__label">Gateway-Aliase</span>
+        } @else {
+          <span class="sk-kpi__value">{{ ai.providers.length }}</span>
+          <span class="sk-kpi__label">Konfigurierte Provider</span>
+        }
       </div>
     </section>
 
@@ -35,19 +40,37 @@
 
     <section class="sk-card">
       <table class="sk-table">
-        <thead><tr><th>Zweck</th><th>Provider</th><th>Modell</th><th>Max Tokens</th><th>Aktionen</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Zweck</th>
+            <th>{{ ai.gateway ? 'Alias' : 'Provider' }}</th>
+            @if (!ai.gateway) { <th>Modell</th> }
+            <th>Max Tokens</th>
+            <th>Aktionen</th>
+          </tr>
+        </thead>
         <tbody>
           @for (r of ai.routes; track r.purpose) {
             <tr>
               <td><strong>{{ r.purpose }}</strong></td>
               <td>
-                <select style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.provider">
-                  @for (p of ai.providers; track p.name) {
-                    <option [value]="p.name">{{ p.name }} ({{ p.dataBoundary }})</option>
-                  }
-                </select>
+                @if (ai.gateway) {
+                  <select style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.model">
+                    @for (alias of aliasOptions(ai, r); track alias) {
+                      <option [value]="alias">{{ alias }}</option>
+                    }
+                  </select>
+                } @else {
+                  <select style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.provider">
+                    @for (p of ai.providers; track p.name) {
+                      <option [value]="p.name">{{ p.name }} ({{ p.dataBoundary }})</option>
+                    }
+                  </select>
+                }
               </td>
-              <td><input type="text" style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.model" /></td>
+              @if (!ai.gateway) {
+                <td><input type="text" style="padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.model" /></td>
+              }
               <td><input type="number" style="width:5.5rem; padding:0.3rem; border-radius:6px; border:1px solid var(--tpr-border); background:var(--tpr-surface); color:var(--tpr-fg);" [(ngModel)]="r.maxTokens" /></td>
               <td style="display:flex; gap:0.4rem;">
                 <button type="button" class="tpr-btn tpr-btn--ghost tpr-btn--sm" (click)="testRoute(r)">Test</button>
