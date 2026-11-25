@@ -33,3 +33,9 @@ gateway:
   rate-limit:
     requests-per-minute: 10000
 
+management:
+  opentelemetry:
+    tracing:
+      export:
+        enabled: false
+
