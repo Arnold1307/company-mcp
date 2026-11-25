@@ -1,11 +1,16 @@
 package de.adesso.ccr.gateway;
 
+import de.adesso.ccr.evidence.EventStoreService;
 import de.adesso.ccr.iam.TenantContext;
+import de.sdlc.contracts.events.Receipt;
+import de.sdlc.contracts.events.ReceiptStatus;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -21,6 +26,7 @@ import java.util.UUID;
  * Euro budget check and spend tracking per tenant × project × month (WS-03 T5 / A-6).
  * No configured row → open (calls allowed). {@code spent >= limit} → {@link BudgetExceededException}.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class BudgetGuard {
@@ -31,6 +37,8 @@ public class BudgetGuard {
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final BudgetEventBuffer eventBuffer;
+    private final EventStoreService eventStoreService;
+    private final ObjectMapper objectMapper;
 
     @Value("${gateway.instance-id:gateway-1}")
     private String instanceId;
@@ -92,7 +100,9 @@ public class BudgetGuard {
                     .executeUpdate();
 
             if (crossesWarn(spentBefore, spentAfter, limit)) {
-                eventBuffer.offer(warningEnvelope(tenantId, projectId, yearMonth, limit, spentAfter));
+                Map<String, Object> envelope = warningEnvelope(tenantId, projectId, yearMonth, limit, spentAfter);
+                persistWarning(tenantId, envelope);
+                eventBuffer.offer(envelope);
             }
             return null;
         });
@@ -181,6 +191,19 @@ public class BudgetGuard {
                 instanceId == null || instanceId.isBlank() ? "gateway" : instanceId));
         envelope.put("payload", payload);
         return envelope;
+    }
+
+    private void persistWarning(UUID tenantId, Map<String, Object> envelope) {
+        try {
+            Receipt receipt = eventStoreService.submit(tenantId, objectMapper.valueToTree(envelope));
+            if (receipt.status() == ReceiptStatus.REJECTED) {
+                log.warn("budget.warning event {} rejected by event store for tenant {}: {}",
+                        envelope.get("event_id"), tenantId, receipt.reason());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Failed to persist budget.warning event {} for tenant {}: {}",
+                    envelope.get("event_id"), tenantId, e.toString());
+        }
     }
 
     private static BigDecimal money(Object value) {
