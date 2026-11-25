@@ -1,0 +1,33 @@
+# Vorlage für die lokale Entwicklung (dev). Kopieren nach `env-dev` und ausfüllen:
+#   cp env-dev.example env-dev
+# `env-dev` steht in .gitignore und darf nie committet werden.
+# Produktion: env-prod.example ausfüllen und als Secret RUNTIME_ENV im GitHub-Environment `prod` hinterlegen.
+
+SPRING_PROFILES_ACTIVE=dev
+
+# Datenbank (Owner-Rolle für Flyway, Laufzeitrolle für die Anwendung)
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/tpr
+SPRING_DATASOURCE_USERNAME=tpr_app
+SPRING_DATASOURCE_PASSWORD=tpr_app
+SPRING_FLYWAY_USER=tpr
+SPRING_FLYWAY_PASSWORD=tpr
+TPR_APP_PASSWORD=tpr_app
+
+# Dienst-Token für Ereignisse und Dienstaufrufe ohne Mandant (X-Company-Mcp-Token)
+COMPANY_MCP_SERVICE_TOKEN=local-only-mcp-token
+
+# Anmeldung über Entra (lokal nicht nötig; die Demo-Anmeldung der Compose-Umgebung genügt)
+ENTRA_CLIENT_ID=tpr-platform-client
+ENTRA_CLIENT_SECRET=local-only-entra-secret
+ENTRA_TENANT_ID=common
+
+# Anbieter-Schlüssel für echte Modelle (nur hier, nie in den Diensten). Leer: Skript-Anbieter
+ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+OPENROUTER_API_KEY=
+
+# Optional
+GIT_PERSONAL_TOKEN=
+SEARCH_EMBEDDING_API_KEY=
+SEARCH_EMBEDDING_URL=
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318/v1/traces
