@@ -166,6 +166,14 @@ kanon:
     budget:
       daily-total-eur: ${KANON_AI_BUDGET_TOTAL_EUR:20}
       daily-per-user-eur: ${KANON_AI_BUDGET_USER_EUR:2}
+    # Opt-in. KANON_AI_GATEWAY_BASE_URL endet auf /llm; der Client hängt /v1 an.
+    # Ohne Token bleibt die Anbieterauswahl. Mit Token wird sie zur Aliasauswahl.
+    gateway:
+      token: ${KANON_AI_GATEWAY_TOKEN:}
+      tenant-id: ${KANON_AI_GATEWAY_TENANT_ID:}
+      base-url: ${KANON_AI_GATEWAY_BASE_URL:}
+      alias: ${KANON_AI_GATEWAY_ALIAS:standard}
+      data-class: ${KANON_AI_DATA_CLASS:vertraulich}
     providers:
       script:     { type: SCRIPT, data-boundary: LOCAL }
       openai:     { type: OPENAI_COMPATIBLE, base-url: "https://api.openai.com/v1", api-key: "${OPENAI_API_KEY:}", data-boundary: EXTERNAL }

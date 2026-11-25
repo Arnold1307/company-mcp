@@ -898,6 +898,9 @@ export interface AiSettingsDto {
   dailyTotalEur: number;
   dailyPerUserEur: number;
   spentTodayEur: number;
+  gateway?: boolean;
+  aliases?: string[];
+  gatewayProvider?: string | null;
 }
 
 export interface AiTestRequest {
