@@ -123,6 +123,12 @@ management:
   tracing:
     sampling:
       probability: ${SDLC_TRACE_SAMPLING:1.0}
+    baggage:
+      remote-fields:
+        - sdlc.spec_ref
+      correlation:
+        fields:
+          - sdlc.spec_ref
   opentelemetry:
     tracing:
       export:

@@ -1,13 +1,17 @@
 package de.papplic.ccr.gateway;
 
 import de.papplic.ccr.catalog.CatalogSyncService;
+import de.papplic.ccr.evidence.EventStoreService;
 import de.papplic.ccr.iam.TenantContext;
+import de.sdlc.contracts.events.Receipt;
+import de.sdlc.contracts.events.ReceiptStatus;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -30,6 +34,8 @@ public class LedgerWriter {
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final LlmRunEventBuffer eventBuffer;
+    private final EventStoreService eventStoreService;
+    private final ObjectMapper objectMapper;
 
     @Value("${gateway.instance-id:gateway-1}")
     private String instanceId;
@@ -44,13 +50,34 @@ public class LedgerWriter {
         }
         Thread.startVirtualThread(() -> {
             try {
-                GatewayLedgerRecord stored = writeSync(record);
-                eventBuffer.offer(LlmRunEvent.fromLedger(stored, instanceId));
+                recordAndPublish(record);
             } catch (RuntimeException e) {
                 log.warn("Failed to write gateway ledger for alias {} tenant {}: {}",
                         record.alias(), record.tenantId(), e.toString());
             }
         });
+    }
+
+    /** Persists the ledger row, submits {@code llm.run} to the event store, and buffers it locally. */
+    LlmRunEvent recordAndPublish(GatewayLedgerRecord record) {
+        GatewayLedgerRecord stored = writeSync(record);
+        LlmRunEvent event = LlmRunEvent.fromLedger(stored, instanceId);
+        persistEvent(stored.tenantId(), event);
+        eventBuffer.offer(event);
+        return event;
+    }
+
+    private void persistEvent(UUID tenantId, LlmRunEvent event) {
+        try {
+            Receipt receipt = eventStoreService.submit(tenantId, objectMapper.valueToTree(event.asEnvelope()));
+            if (receipt.status() == ReceiptStatus.REJECTED) {
+                log.warn("llm.run event {} rejected by event store for tenant {}: {}",
+                        event.eventId(), tenantId, receipt.reason());
+            }
+        } catch (RuntimeException e) {
+            log.warn("Failed to persist llm.run event {} for tenant {}: {}",
+                    event.eventId(), tenantId, e.toString());
+        }
     }
 
     /** Synchronous write for tests that need the row immediately. */

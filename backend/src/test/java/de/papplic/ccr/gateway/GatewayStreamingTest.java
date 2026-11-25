@@ -247,10 +247,10 @@ class GatewayStreamingTest {
                     HttpClient.newHttpClient(),
                     (url, body, timeoutMs) -> responses[providerCalls.getAndIncrement()],
                     properties);
-            LedgerWriter ledger = new LedgerWriter(null, null, null, null) {
+            LedgerWriter ledger = new LedgerWriter(null, null, null, null, null, null) {
                 @Override public void writeAsync(GatewayLedgerRecord record) { records.add(record); }
             };
-            BudgetGuard budget = new BudgetGuard(null, null, null, null) {
+            BudgetGuard budget = new BudgetGuard(null, null, null, null, null, null) {
                 @Override public void check(UUID tenant, UUID project) { }
                 @Override public void recordSpend(UUID tenant, UUID project, BigDecimal cost) { spend.add(cost); }
             };
