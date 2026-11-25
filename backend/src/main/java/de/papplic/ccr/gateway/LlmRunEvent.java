@@ -49,7 +49,7 @@ public record LlmRunEvent(
         envelope.put("occurred_at", occurredAt);
         envelope.put("trace_id", traceId);
         envelope.put("source", Map.copyOf(source));
-        envelope.put("payload", Map.copyOf(payload));
+        envelope.put("payload", payload);
         return envelope;
     }
 
