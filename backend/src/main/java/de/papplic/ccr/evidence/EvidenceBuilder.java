@@ -65,6 +65,7 @@ public final class EvidenceBuilder {
     private static final String LLM_RUN = "llm.run";
     private static final String SPEC_APPROVED = "spec.approved";
     private static final String WIKI_UPDATED = "wiki.updated";
+    private static final String TEST_COMPLETED = "test.completed";
 
     private static final Set<String> ENVIRONMENTS = Set.of("simulated", "staging", "production");
     private static final Comparator<SpecKey> SPEC_ORDER = Comparator.comparing(SpecKey::ref)
@@ -74,6 +75,8 @@ public final class EvidenceBuilder {
     private static final String REASON_NO_REVIEW_REPORT = "kein Prüfstand-Bericht";
     private static final String REASON_NO_HUMAN_APPROVAL = "keine menschliche Freigabe des Merges";
     private static final String REASON_NO_SPEC_APPROVAL = "kein spec.approved (Gate 1)";
+    private static final String REASON_E2E_MISSING = "E2E-Teststufe fehlt";
+    private static final String REASON_E2E_FAILED = "E2E-Teststufe fehlgeschlagen";
 
     private EvidenceBuilder() {}
 
@@ -103,7 +106,7 @@ public final class EvidenceBuilder {
 
         List<Change> changes = changes(ordered);
         List<Spec> specs = specs(ordered);
-        List<Gap> gaps = gaps(changes, specs);
+        List<Gap> gaps = gaps(release, ordered, changes, specs);
 
         int revision = previous != null && previous.release().id().equals(release.id())
                 ? previous.release().revision() + 1
@@ -248,6 +251,8 @@ public final class EvidenceBuilder {
                     }
                 } else if (REVIEW_COMPLETED.equals(event.eventType())) {
                     collectEvidence(event, evidence);
+                } else if (TEST_COMPLETED.equals(event.eventType())) {
+                    collectTestCriteriaEvidence(event, evidence);
                 }
             }
             List<Criterion> criteria = new ArrayList<>();
@@ -277,6 +282,20 @@ public final class EvidenceBuilder {
                 for (Object item : list) {
                     items.add(String.valueOf(item));
                 }
+            }
+        }
+    }
+
+    /**
+     * Übernimmt bestandene Kriterien-Belege aus {@code test.completed} (WS-21 A-5, A-7).
+     * Flaky-, übersprungene und fehlgeschlagene Tests zählen ausdrücklich nicht als Beleg.
+     */
+    private static void collectTestCriteriaEvidence(EvidenceEvent event, Map<String, Set<String>> evidence) {
+        for (Map<?, ?> item : mapList(event, "criteria_evidence")) {
+            if ("passed".equals(item.get("status"))) {
+                String criterionId = mapText(item, "criterion_id", event);
+                String test = mapText(item, "test", event);
+                evidence.computeIfAbsent(criterionId, k -> new LinkedHashSet<>()).add(test);
             }
         }
     }
@@ -319,8 +338,11 @@ public final class EvidenceBuilder {
 
     // ---- Lücken -------------------------------------------------------------
 
-    private static List<Gap> gaps(List<Change> changes, List<Spec> specs) {
+    private static List<Gap> gaps(ReleaseInfo release, List<EvidenceEvent> events, List<Change> changes, List<Spec> specs) {
         List<Gap> gaps = new ArrayList<>();
+        List<EvidenceEvent> testRuns = events.stream()
+                .filter(e -> TEST_COMPLETED.equals(e.eventType()))
+                .toList();
         for (Change change : changes) {
             String subject = change.taskRef() + " / " + change.mergeCommit();
             if (change.reviewReport() == null) {
@@ -329,6 +351,12 @@ public final class EvidenceBuilder {
             if (change.humanApproval() == null) {
                 gaps.add(new Gap("MERGE_WITHOUT_HUMAN_APPROVAL", subject, REASON_NO_HUMAN_APPROVAL));
             }
+            if (!testRuns.isEmpty()) {
+                checkE2eGap(subject, matchingTestRuns(testRuns, change, release.commitTo()), gaps);
+            }
+        }
+        if (changes.isEmpty() && !testRuns.isEmpty()) {
+            checkE2eGap(release.id(), testRuns, gaps);
         }
         for (Spec spec : specs) {
             if (spec.approvals().isEmpty()) {
@@ -342,6 +370,39 @@ public final class EvidenceBuilder {
             }
         }
         return gaps;
+    }
+
+    private static List<EvidenceEvent> matchingTestRuns(List<EvidenceEvent> testRuns, Change change, String releaseCommitTo) {
+        List<EvidenceEvent> matched = new ArrayList<>();
+        for (EvidenceEvent run : testRuns) {
+            String taskRef = optionalText(run, "task_ref");
+            String commit = optionalText(run, "commit");
+            if (change.taskRef().equals(taskRef)
+                    || (commit != null && (commit.equals(change.mergeCommit())
+                            || change.commits().contains(commit)
+                            || commit.equals(releaseCommitTo)))) {
+                matched.add(run);
+            }
+        }
+        return matched;
+    }
+
+    /** WS-21 A-6: Pro Änderung zählt der letzte {@code test.completed} der Stufe {@code e2e}. */
+    private static void checkE2eGap(String subject, List<EvidenceEvent> runs, List<Gap> gaps) {
+        EvidenceEvent latestE2e = null;
+        for (EvidenceEvent run : runs) {
+            if ("e2e".equals(optionalText(run, "stage"))) {
+                latestE2e = run;
+            }
+        }
+        if (latestE2e == null) {
+            gaps.add(new Gap("E2E_NOT_PASSED", subject, REASON_E2E_MISSING));
+            return;
+        }
+        Map<?, ?> counts = requireMap(latestE2e, "counts");
+        if (intValue(counts, "failed", latestE2e) > 0) {
+            gaps.add(new Gap("E2E_NOT_PASSED", subject, REASON_E2E_FAILED));
+        }
     }
 
     // ---- Payload-Zugriff ----------------------------------------------------

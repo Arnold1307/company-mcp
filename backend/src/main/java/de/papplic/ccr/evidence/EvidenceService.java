@@ -65,6 +65,14 @@ public class EvidenceService {
             SELECT CAST(envelope AS text) FROM sdlc_event
             WHERE trace_id IN (:values) AND event_type = 'wiki.updated'
             """;
+    private static final String SQL_TESTS_BY_COMMIT = """
+            SELECT CAST(envelope AS text) FROM sdlc_event
+            WHERE event_type = 'test.completed' AND envelope -> 'payload' ->> 'commit' IN (:values)
+            """;
+    private static final String SQL_TESTS_BY_TRACE = """
+            SELECT CAST(envelope AS text) FROM sdlc_event
+            WHERE trace_id IN (:values) AND event_type = 'test.completed'
+            """;
 
     /** Eine gespeicherte Revision. {@code document} ist das JSON wie gespeichert (inkl. integrity.hash). */
     public record StoredRevision(int revision, String hash, String document) {}
@@ -118,7 +126,7 @@ public class EvidenceService {
                     text(payload, "commit_from"),
                     text(payload, "commit_to"));
 
-            List<EvidenceEvent> events = selectEvents(strings(payload, "tasks"));
+            List<EvidenceEvent> events = selectEvents(strings(payload, "tasks"), text(payload, "commit_to"));
             EvidenceDocument previous = latestRevision(releaseId)
                     .map(stored -> previousPlaceholder(releaseId, stored))
                     .orElse(null);
@@ -132,7 +140,7 @@ public class EvidenceService {
 
     // ---- Auswahl der Ereignisse --------------------------------------------
 
-    private List<EvidenceEvent> selectEvents(List<String> tasks) {
+    private List<EvidenceEvent> selectEvents(List<String> tasks, String commitTo) {
         Map<UUID, EvidenceEvent> byId = new LinkedHashMap<>();
         if (tasks.isEmpty()) {
             return List.of();
@@ -143,10 +151,25 @@ public class EvidenceService {
 
         Set<String> specKeys = new HashSet<>();
         TreeSet<String> specRefs = new TreeSet<>();
+        TreeSet<String> commits = new TreeSet<>();
+        if (commitTo != null && !commitTo.isBlank()) {
+            commits.add(commitTo);
+        }
         for (EvidenceEvent event : taskEvents) {
             if (event.specRef() != null) {
                 specKeys.add(specKey(event.specRef()));
                 specRefs.add(event.specRef().ref());
+            }
+            Object mergeCommit = event.payload().get("merge_commit");
+            if (mergeCommit instanceof String s && !s.isBlank()) {
+                commits.add(s);
+            }
+            if (event.payload().get("commits") instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof String s && !s.isBlank()) {
+                        commits.add(s);
+                    }
+                }
             }
         }
 
@@ -165,6 +188,10 @@ public class EvidenceService {
         specEvents.forEach(e -> traces.add(e.traceId()));
         if (!traces.isEmpty()) {
             put(byId, toEvents(envelopes(SQL_WIKI_BY_TRACE, traces)));
+            put(byId, toEvents(envelopes(SQL_TESTS_BY_TRACE, traces)));
+        }
+        if (!commits.isEmpty()) {
+            put(byId, toEvents(envelopes(SQL_TESTS_BY_COMMIT, commits)));
         }
         return new ArrayList<>(byId.values());
     }
