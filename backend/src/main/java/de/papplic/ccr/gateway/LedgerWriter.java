@@ -81,7 +81,8 @@ public class LedgerWriter {
     @Value("${gateway.ledger.warten-auf-commit:false}")
     private boolean wartenAufCommit;
 
-    private record Eintrag(GatewayLedgerRecord record, CompletableFuture<Void> fertig) {}
+    /** Paketsichtbar, damit Tests einen Batch gezielt schreiben können. */
+    record Eintrag(GatewayLedgerRecord record, CompletableFuture<Void> fertig) {}
 
     private record Ereignis(UUID tenantId, LlmRunEvent event) {}
 
@@ -224,7 +225,12 @@ public class LedgerWriter {
                 });
                 for (int i = 0; i < zeilen.size(); i++) {
                     gruppe.getValue().get(i).fertig().complete(null);
-                    reiheEreignisEin(gruppe.getKey(), zeilen.get(i));
+                    // Ein nicht erzeugbares Ereignis betrifft nur diesen Lauf, nicht die übrigen.
+                    try {
+                        reiheEreignisEin(gruppe.getKey(), zeilen.get(i));
+                    } catch (RuntimeException e) {
+                        log.warn("llm.run-Ereignis für Lauf {} nicht erzeugt: {}", zeilen.get(i).runId(), e.toString());
+                    }
                 }
             } catch (RuntimeException e) {
                 log.warn("Ledger-Zeilen für Mandant {} nicht gespeichert: {}", gruppe.getKey(), e.toString());
