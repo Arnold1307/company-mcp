@@ -95,6 +95,9 @@ search:
 # Catalog sync and the model comparison log. An empty value rejects every caller.
 company-mcp:
   service-token: ${COMPANY_MCP_SERVICE_TOKEN:}
+  evidence:
+    # WS-06 A-3: baut bei jedem neuen release.deployed-Ereignis automatisch eine Nachweis-Revision.
+    auto-build-on-deploy: ${COMPANY_MCP_EVIDENCE_AUTO_BUILD:true}
   observability:
     review-events:
       enabled: ${COMPANY_MCP_REVIEW_METRICS_ENABLED:false}
