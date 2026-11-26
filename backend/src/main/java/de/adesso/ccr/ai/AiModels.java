@@ -79,7 +79,10 @@ public final class AiModels {
             String maxDataBoundary,
             java.math.BigDecimal dailyTotalEur,
             java.math.BigDecimal dailyPerUserEur,
-            java.math.BigDecimal spentTodayEur
+            java.math.BigDecimal spentTodayEur,
+            boolean gateway,
+            List<String> aliases,
+            String gatewayProvider
     ) {}
 
     public record AiTestRequest(@NotBlank String purpose, @NotBlank String provider, @NotBlank String model) {}
