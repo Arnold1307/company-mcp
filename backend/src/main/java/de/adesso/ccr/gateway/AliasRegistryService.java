@@ -2,12 +2,14 @@ package de.adesso.ccr.gateway;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import de.adesso.ccr.models.ModelFreigabeGeaendertEvent;
 import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.models.ApprovedModel;
 import de.adesso.ccr.models.DataClassification;
 import de.adesso.ccr.models.ModelRegistryService;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -80,6 +82,15 @@ public class AliasRegistryService {
         AliasResolution resolved = new AliasResolution(normalizedAlias, classification, model, fallback, mapping.timeoutMs());
         resolutionCache.put(key, resolved);
         return resolved;
+    }
+
+    /**
+     * Eine geänderte Modellfreigabe macht Alias-Auflösungen ungültig. Der Cache ist pro Instanz,
+     * deshalb wirkt das nur hier; andere Instanzen laufen bis zum Ablauf der 30 s.
+     */
+    @EventListener
+    public void onModelFreigabeGeaendert(ModelFreigabeGeaendertEvent event) {
+        resolutionCache.invalidateAll();
     }
 
     /** Distinct alias names for a tenant (OpenAI {@code /models} listing). */

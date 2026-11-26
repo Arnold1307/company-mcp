@@ -3,6 +3,7 @@ package de.adesso.ccr.models;
 import de.adesso.ccr.iam.TenantContext;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -29,6 +30,7 @@ public class ModelRegistryService {
     private final EntityManager entityManager;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
+    private final ApplicationEventPublisher events;
 
     /** Alle Einträge des Mandanten, auch deaktivierte (für die Pflege). */
     public List<ApprovedModel> listAll(UUID tenantId) {
@@ -137,6 +139,8 @@ public class ModelRegistryService {
                     .executeUpdate();
             return null;
         });
+        // Erst nach dem Commit veröffentlichen, damit Zwischenspeicher den neuen Stand neu laden.
+        events.publishEvent(new ModelFreigabeGeaendertEvent(tenantId, id));
         return new ApprovedModel(id, model.displayName(), model.provider(), model.maxClassification(),
                 model.hostingType(), model.description() == null ? "" : model.description(), model.active());
     }
