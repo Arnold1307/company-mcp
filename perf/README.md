@@ -12,6 +12,10 @@ mvn -B -f backend/pom.xml -Dtest=GatewayLatencyBenchmarkTest test
 ```
 Der Test startet das echte Spring-Boot-Gateway gegen PostgreSQL (Testcontainers) und einen WireMock-Anbieter, fährt 50 parallele Clients (Warm-up + 500 gemessene Requests direkt gegen WireMock und 500 gemessene Requests über das Gateway), prüft `errors == 0` und `medianOverheadMs < 30.0` und schreibt die Messwerte nach `perf/BERICHT.md`.
 
+### Ledger-Modus (`gateway.ledger.warten-auf-commit`)
+- **`false` (Standard, `GATEWAY_LEDGER_WAIT_FOR_COMMIT=false`):** Ein dedizierter Schreiber-Thread bündelt Kostenzeilen in Batches je Mandant; Anfragen warten nicht auf den DB-Commit (Median-Aufschlag **~20,8 ms < 30 ms**, `0` Fehler). Beim geordneten Herunterfahren (`@PreDestroy`) werden ausstehende Zeilen noch geschrieben.
+- **`true` (`GATEWAY_LEDGER_WAIT_FOR_COMMIT=true`):** Haltbarkeit vor Latenz – jede Anfrage wartet auf den Group-Commit ihrer Kostenzeile (4 parallele Schreiber; verifiziert durch `LedgerDurabilityIntegrationTest`, Median-Aufschlag ca. 30–40 ms).
+
 ### 2. Optional mit k6 gegen eine laufende Instanz
 ```bash
 k6 run \

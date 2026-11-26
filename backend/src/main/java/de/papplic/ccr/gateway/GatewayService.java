@@ -72,7 +72,7 @@ public class GatewayService {
             Integer promptTokens = canned.usage() == null ? null : canned.usage().promptTokens();
             Integer completionTokens = canned.usage() == null ? null : canned.usage().completionTokens();
             BigDecimal cost = TokenCostEstimator.estimate(promptTokens, completionTokens);
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, resolved.model(), false,
                     promptTokens, completionTokens, cost, elapsedMs(started), "OK"));
             budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
@@ -100,14 +100,14 @@ public class GatewayService {
             Integer promptTokens = response.usage() == null ? null : response.usage().promptTokens();
             Integer completionTokens = response.usage() == null ? null : response.usage().completionTokens();
             BigDecimal cost = TokenCostEstimator.estimate(promptTokens, completionTokens);
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, usedModel, fallbackUsed,
                     promptTokens, completionTokens, cost, durationMs, "OK"));
             budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
             return response;
         } catch (RuntimeException e) {
             int durationMs = elapsedMs(started);
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, usedModel, fallbackUsed,
                     null, null, BigDecimal.ZERO.setScale(4), durationMs, "PROVIDER_ERROR"));
             throw e;
@@ -187,7 +187,7 @@ public class GatewayService {
                 GatewayLedgerRecord record = buildRecord(context, resolved, usedModel, fallbackUsed,
                         promptTokens.get(), completionTokens.get(), cost, elapsedMs(started), status);
                 Thread.startVirtualThread(() -> {
-                    ledgerWriter.writeAsync(record);
+                    ledgerWriter.schreibe(record);
                     try {
                         budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
                     } catch (RuntimeException error) {
@@ -241,7 +241,7 @@ public class GatewayService {
             OpenAiEmbeddingResponse canned = testResponseCatalog.embeddings();
             Integer promptTokens = canned.usage() == null ? null : canned.usage().promptTokens();
             BigDecimal cost = TokenCostEstimator.estimate(promptTokens, 0);
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, resolved.model(), false,
                     promptTokens, 0, cost, elapsedMs(started), "OK"));
             budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
@@ -264,13 +264,13 @@ public class GatewayService {
             }
             Integer promptTokens = response.usage() == null ? null : response.usage().promptTokens();
             BigDecimal cost = TokenCostEstimator.estimate(promptTokens, 0);
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, usedModel, fallbackUsed,
                     promptTokens, 0, cost, elapsedMs(started), "OK"));
             budgetGuard.recordSpend(context.tenantId(), context.projectId(), cost);
             return response;
         } catch (RuntimeException e) {
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, usedModel, fallbackUsed,
                     null, null, BigDecimal.ZERO.setScale(4), elapsedMs(started), "PROVIDER_ERROR"));
             throw e;
@@ -282,7 +282,7 @@ public class GatewayService {
             AliasResolution resolved = resolve(context, TestResponseCatalog.ALIAS);
             budgetGuard.check(context.tenantId(), context.projectId());
             Map<String, Object> canned = testResponseCatalog.messages();
-            ledgerWriter.writeAsync(buildRecord(
+            ledgerWriter.schreibe(buildRecord(
                     context, resolved, resolved.model(), false,
                     1, 1, TokenCostEstimator.estimate(1, 1), 0, "OK"));
             return canned;
