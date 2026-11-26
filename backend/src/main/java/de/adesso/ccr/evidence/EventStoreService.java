@@ -2,10 +2,12 @@ package de.adesso.ccr.evidence;
 
 import de.adesso.ccr.iam.TenantContext;
 import de.sdlc.contracts.events.Receipt;
+import de.sdlc.contracts.events.ReceiptStatus;
 import de.sdlc.contracts.events.SdlcEvent;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
@@ -59,6 +61,7 @@ public class EventStoreService {
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock = Clock.systemUTC();
 
     /** Verarbeitet einen eingereichten Umschlag für den Mandanten. */
@@ -83,7 +86,18 @@ public class EventStoreService {
         String taskRef = textOrNull(body.get("payload"), "task_ref");
 
         try {
-            return transactionTemplate.execute(status -> store(tenantId, event, canonical, contentHash, taskRef, receivedAt));
+            Receipt receipt = transactionTemplate.execute(
+                    status -> store(tenantId, event, canonical, contentHash, taskRef, receivedAt));
+            if (receipt != null
+                    && receipt.status() == ReceiptStatus.ACCEPTED
+                    && "release.deployed".equals(event.eventType())) {
+                String releaseId = textOrNull(body.get("payload"), "release_id");
+                if (releaseId != null && !releaseId.isBlank()) {
+                    eventPublisher.publishEvent(
+                            new ReleaseDeployedStoredEvent(tenantId, releaseId.trim(), event.eventId()));
+                }
+            }
+            return receipt;
         } catch (PersistenceException e) {
             if (isForeignKeyViolation(e)) {
                 // Der Mandant existiert nicht (Fremdschlüssel auf tenant(id)). Nichts wurde gespeichert.

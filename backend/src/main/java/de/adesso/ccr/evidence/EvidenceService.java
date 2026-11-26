@@ -122,7 +122,7 @@ public class EvidenceService {
                     releaseId,
                     Instant.now(),
                     builtBy,
-                    text(payload, "environment"),
+                    normalizeEnvironment(text(payload, "environment")),
                     text(payload, "commit_from"),
                     text(payload, "commit_to"));
 
@@ -314,6 +314,11 @@ public class EvidenceService {
     }
 
     // ---- JSON-Helfer --------------------------------------------------------
+
+    /** Vereinheitlicht den Umgebungsnamen aus deploy.yml ({@code prod}) auf das Schema-Enum ({@code production}). */
+    private static String normalizeEnvironment(String raw) {
+        return "prod".equals(raw) ? "production" : raw;
+    }
 
     /** Textwert eines Feldes; leer, wenn das Feld fehlt oder null ist. */
     private static String text(JsonNode node, String field) {
