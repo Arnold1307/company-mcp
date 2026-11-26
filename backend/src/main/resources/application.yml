@@ -144,6 +144,10 @@ gateway:
   rate-limit:
     requests-per-minute: ${GATEWAY_RATE_LIMIT_RPM:120}
   instance-id: ${GATEWAY_INSTANCE_ID:gateway-1}
+  ledger:
+    # false (Standard): asynchroner Batch (< 30 ms Median-Aufschlag laut WS-03 T9).
+    # true: Anfrage wartet auf Group-Commit der Kostenzeile (Haltbarkeit vor Latenz).
+    warten-auf-commit: ${GATEWAY_LEDGER_WAIT_FOR_COMMIT:false}
 
 springdoc:
   api-docs:
