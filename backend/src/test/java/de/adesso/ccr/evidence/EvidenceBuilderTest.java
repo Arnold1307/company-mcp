@@ -250,6 +250,76 @@ class EvidenceBuilderTest {
 
     // ---- kanonische Form (Python-Regel) --------------------------------------
 
+    // ---- WS-21 T7: test.completed und E2E_NOT_PASSED -------------------------
+
+    @Test
+    void ws21_t7_gruener_e2e_lauf_und_criteria_evidence_zaehlen_ohne_flaky() {
+        List<EvidenceEvent> events = new ArrayList<>(completeEvents());
+        // Entferne review-Kriterienbelege nicht, sondern pruefe zusaetzliche test.completed-Belege
+        events.add(testCompleted(20, "TASK-1", "bbbbbbb", "contract", 10, 0, "2026-11-13T18:46:00Z", List.of(
+                Map.of("criterion_id", "AK-1", "test", "contract::ak1_passed", "status", "passed"),
+                Map.of("criterion_id", "AK-2", "test", "contract::ak2_flaky", "status", "flaky"),
+                Map.of("criterion_id", "AK-3", "test", "contract::ak3_skipped", "status", "skipped"))));
+        events.add(testCompleted(21, "TASK-1", "bbbbbbb", "e2e", 5, 0, "2026-11-13T18:48:00Z", List.of()));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.status()).isEqualTo("complete");
+        assertThat(doc.gaps()).isEmpty();
+        assertThat(doc.specs().getFirst().criteria().get(0).evidence()).contains("contract::ak1_passed");
+        assertThat(doc.specs().getFirst().criteria().get(1).evidence()).doesNotContain("contract::ak2_flaky");
+        assertThat(doc.specs().getFirst().criteria().get(2).evidence()).doesNotContain("contract::ak3_skipped");
+    }
+
+    @Test
+    void ws21_t7_fehlende_e2e_stufe_ergibt_luecke_e2e_not_passed() {
+        List<EvidenceEvent> events = new ArrayList<>(completeEvents());
+        events.add(testCompleted(22, "TASK-1", "bbbbbbb", "unit", 42, 0, "2026-11-13T18:46:00Z", List.of()));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.status()).isEqualTo("with_gaps");
+        assertThat(doc.gaps()).containsExactly(new EvidenceDocument.Gap(
+                "E2E_NOT_PASSED", "TASK-1 / bbbbbbb", "E2E-Teststufe fehlt"));
+    }
+
+    @Test
+    void ws21_t7_roter_e2e_lauf_ergibt_luecke_e2e_not_passed() {
+        List<EvidenceEvent> events = new ArrayList<>(completeEvents());
+        events.add(testCompleted(23, "TASK-1", "bbbbbbb", "e2e", 4, 1, "2026-11-13T18:48:00Z", List.of()));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.status()).isEqualTo("with_gaps");
+        assertThat(doc.gaps()).containsExactly(new EvidenceDocument.Gap(
+                "E2E_NOT_PASSED", "TASK-1 / bbbbbbb", "E2E-Teststufe fehlgeschlagen"));
+    }
+
+    @Test
+    void ws21_t7_spaeterer_gruener_e2e_lauf_heilt_frueheren_fehler() {
+        List<EvidenceEvent> events = new ArrayList<>(completeEvents());
+        events.add(testCompleted(24, "TASK-1", "bbbbbbb", "e2e", 4, 1, "2026-11-13T18:47:00Z", List.of()));
+        events.add(testCompleted(25, "TASK-1", "bbbbbbb", "e2e", 5, 0, "2026-11-13T18:49:00Z", List.of()));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.status()).isEqualTo("complete");
+        assertThat(doc.gaps()).isEmpty();
+    }
+
+    private static EvidenceEvent testCompleted(int n, String taskRef, String commit, String stage,
+                                               int passed, int failed, String at,
+                                               List<Map<String, Object>> criteriaEvidence) {
+        return event(n, "test.completed", at, SPEC, Map.of(
+                "task_ref", taskRef,
+                "repo", "example-org/demo-service",
+                "commit", commit,
+                "stage", stage,
+                "counts", Map.of("passed", passed, "failed", failed, "skipped", 0),
+                "duration_seconds", 12,
+                "criteria_evidence", criteriaEvidence));
+    }
+
     @Test
     void kanonische_form_entspricht_der_python_regel() {
         assertThat(EvidenceCanonicalJson.write(Map.of("b", 1, "a", 0.0123)))
