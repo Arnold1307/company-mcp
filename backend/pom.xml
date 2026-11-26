@@ -116,7 +116,6 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <scope>runtime</scope>
         </dependency>
 
         <!-- Flyway. Boot 4 moved its auto-configuration into spring-boot-flyway, so the starter is

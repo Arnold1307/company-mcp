@@ -5,6 +5,8 @@ import de.papplic.ccr.evidence.EventStoreService;
 import de.papplic.ccr.iam.TenantContext;
 import de.sdlc.contracts.events.Receipt;
 import de.sdlc.contracts.events.ReceiptStatus;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,17 +20,31 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
- * Async gateway run-ledger writer (WS-03 T4). Fire-and-forget on a virtual thread;
- * failures are logged and never reach the chat caller.
+ * Gateway-Ledger (WS-03 T4). Ein Lauf landet in einer begrenzten Warteschlange; ein einziger
+ * Schreiber-Thread speichert die Zeilen in Batches, je Mandant eine Transaktion. So belegt jede
+ * Anfrage keinen eigenen Datenbankzugriff mehr. Fehler werden protokolliert und erreichen den
+ * Aufrufer nicht. Die Warteschlange liegt im Speicher: Stürzt die Instanz, gehen die Läufe der
+ * letzten Millisekunden verloren; {@link #stop()} schreibt beim geordneten Herunterfahren den Rest.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class LedgerWriter {
+
+    /** Obergrenze der Warteschlange; danach schreibt der Aufrufer selbst, damit nichts verloren geht. */
+    static final int MAX_WARTESCHLANGE = 10_000;
+    /** Größte Zahl Zeilen je Batch. */
+    static final int MAX_BATCH = 200;
 
     private final EntityManager entityManager;
     private final TenantContext tenantContext;
@@ -40,22 +56,97 @@ public class LedgerWriter {
     @Value("${gateway.instance-id:gateway-1}")
     private String instanceId;
 
+    private final BlockingQueue<GatewayLedgerRecord> warteschlange = new ArrayBlockingQueue<>(MAX_WARTESCHLANGE);
+    private volatile boolean laeuft;
+    private Thread schreiber;
+
+    @PostConstruct
+    void start() {
+        laeuft = true;
+        schreiber = Thread.ofPlatform().name("gateway-ledger-writer").daemon(true).unstarted(this::schleife);
+        schreiber.start();
+    }
+
+    /** Stoppt den Schreiber und speichert, was noch in der Warteschlange liegt. */
+    @PreDestroy
+    void stop() {
+        laeuft = false;
+        if (schreiber != null) {
+            schreiber.interrupt();
+            try {
+                schreiber.join(10_000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        List<GatewayLedgerRecord> rest = new ArrayList<>();
+        warteschlange.drainTo(rest);
+        schreibeBatch(rest);
+    }
+
     /**
-     * Persist a successful or failed gateway call and emit {@code llm.run}.
-     * Safe to call from the request thread; work runs asynchronously.
+     * Stellt den Lauf in die Warteschlange. Der Aufruf kehrt sofort zurück. Ist die Warteschlange
+     * voll, schreibt der Aufrufer den Lauf selbst.
      */
     public void writeAsync(GatewayLedgerRecord record) {
         if (record == null || record.tenantId() == null) {
             return;
         }
-        Thread.startVirtualThread(() -> {
+        if (!warteschlange.offer(record)) {
+            log.warn("Ledger-Warteschlange voll ({} Einträge), schreibe direkt", MAX_WARTESCHLANGE);
+            schreibeBatch(List.of(record));
+        }
+    }
+
+    private void schleife() {
+        while (laeuft) {
             try {
-                recordAndPublish(record);
+                GatewayLedgerRecord erster = warteschlange.poll(50, TimeUnit.MILLISECONDS);
+                if (erster == null) {
+                    continue;
+                }
+                List<GatewayLedgerRecord> batch = new ArrayList<>(MAX_BATCH);
+                batch.add(erster);
+                warteschlange.drainTo(batch, MAX_BATCH - 1);
+                schreibeBatch(batch);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
             } catch (RuntimeException e) {
-                log.warn("Failed to write gateway ledger for alias {} tenant {}: {}",
-                        record.alias(), record.tenantId(), e.toString());
+                log.warn("Ledger-Batch fehlgeschlagen: {}", e.toString());
             }
-        });
+        }
+    }
+
+    /**
+     * Schreibt einen Batch: je Mandant eine Transaktion für die Ledger-Zeilen, danach je Lauf das
+     * Ereignis {@code llm.run}. Fehler werden protokolliert.
+     */
+    void schreibeBatch(List<GatewayLedgerRecord> records) {
+        if (records.isEmpty()) {
+            return;
+        }
+        List<GatewayLedgerRecord> normalisiert = records.stream().map(this::normalisiere).toList();
+        Map<UUID, List<GatewayLedgerRecord>> nachMandant = normalisiert.stream()
+                .collect(Collectors.groupingBy(GatewayLedgerRecord::tenantId, LinkedHashMap::new, Collectors.toList()));
+        for (Map.Entry<UUID, List<GatewayLedgerRecord>> gruppe : nachMandant.entrySet()) {
+            try {
+                transactionTemplate.execute(status -> {
+                    tenantContext.activate(gruppe.getKey());
+                    for (GatewayLedgerRecord zeile : gruppe.getValue()) {
+                        insertZeile(zeile);
+                    }
+                    return null;
+                });
+            } catch (RuntimeException e) {
+                log.warn("Ledger-Zeilen für Mandant {} nicht gespeichert: {}", gruppe.getKey(), e.toString());
+            }
+        }
+        for (GatewayLedgerRecord zeile : normalisiert) {
+            LlmRunEvent event = LlmRunEvent.fromLedger(zeile, instanceId);
+            persistEvent(zeile.tenantId(), event);
+            eventBuffer.offer(event);
+        }
     }
 
     /** Persists the ledger row, submits {@code llm.run} to the event store, and buffers it locally. */
@@ -82,46 +173,21 @@ public class LedgerWriter {
 
     /** Synchronous write for tests that need the row immediately. */
     public GatewayLedgerRecord writeSync(GatewayLedgerRecord record) {
+        GatewayLedgerRecord normalisiert = normalisiere(record);
+        transactionTemplate.execute(status -> {
+            tenantContext.activate(normalisiert.tenantId());
+            insertZeile(normalisiert);
+            return null;
+        });
+        return normalisiert;
+    }
+
+    /** Ergänzt Lauf-ID, Laufreferenz, Zeitpunkt und Kosten, falls sie fehlen. */
+    private GatewayLedgerRecord normalisiere(GatewayLedgerRecord record) {
         UUID runId = record.runId() != null ? record.runId() : UUID.randomUUID();
         String laufRef = record.laufRef() != null ? record.laufRef() : runId.toString();
         Instant createdAt = record.createdAt() != null ? record.createdAt() : Instant.now();
         BigDecimal cost = record.costEur() != null ? record.costEur() : BigDecimal.ZERO.setScale(4);
-
-        transactionTemplate.execute(status -> {
-            tenantContext.activate(record.tenantId());
-            entityManager.createNativeQuery("""
-                            INSERT INTO tpr_run_cost
-                                (id, tenant_id, user_id, lauf_ref, cost_eur, skill_hash, model_id, data_classification,
-                                 alias, trace_id, spec_ref, task_ref, prompt_sha256, fallback_used,
-                                 prompt_tokens, completion_tokens, duration_ms, status, source_system, created_at)
-                            VALUES
-                                (:id, :tenantId, :userId, :laufRef, :costEur, NULL, :modelId, :classification,
-                                 :alias, :traceId, :specRef, :taskRef, :promptSha, :fallback,
-                                 :promptTokens, :completionTokens, :durationMs, :status, :sourceSystem, :createdAt)
-                            """)
-                    .setParameter("id", runId)
-                    .setParameter("tenantId", record.tenantId())
-                    .setParameter("userId", CatalogSyncService.SYSTEM_USER_ID)
-                    .setParameter("laufRef", truncate(laufRef, 80))
-                    .setParameter("costEur", cost)
-                    .setParameter("modelId", record.modelId())
-                    .setParameter("classification", record.dataClassification())
-                    .setParameter("alias", record.alias())
-                    .setParameter("traceId", record.traceId())
-                    .setParameter("specRef", truncate(record.specRef(), 256))
-                    .setParameter("taskRef", truncate(record.taskRef(), 256))
-                    .setParameter("promptSha", record.promptSha256())
-                    .setParameter("fallback", record.fallbackUsed())
-                    .setParameter("promptTokens", record.promptTokens())
-                    .setParameter("completionTokens", record.completionTokens())
-                    .setParameter("durationMs", record.durationMs())
-                    .setParameter("status", record.status())
-                    .setParameter("sourceSystem", truncate(record.sourceSystem(), 120))
-                    .setParameter("createdAt", Timestamp.from(createdAt))
-                    .executeUpdate();
-            return null;
-        });
-
         return new GatewayLedgerRecord(
                 runId,
                 record.tenantId(),
@@ -141,6 +207,40 @@ public class LedgerWriter {
                 record.durationMs(),
                 record.status(),
                 createdAt);
+    }
+
+    /** Eine Ledger-Zeile in der laufenden Transaktion; der Mandant ist bereits aktiviert. */
+    private void insertZeile(GatewayLedgerRecord z) {
+        entityManager.createNativeQuery("""
+                        INSERT INTO tpr_run_cost
+                            (id, tenant_id, user_id, lauf_ref, cost_eur, skill_hash, model_id, data_classification,
+                             alias, trace_id, spec_ref, task_ref, prompt_sha256, fallback_used,
+                             prompt_tokens, completion_tokens, duration_ms, status, source_system, created_at)
+                        VALUES
+                            (:id, :tenantId, :userId, :laufRef, :costEur, NULL, :modelId, :classification,
+                             :alias, :traceId, :specRef, :taskRef, :promptSha, :fallback,
+                             :promptTokens, :completionTokens, :durationMs, :status, :sourceSystem, :createdAt)
+                        """)
+                .setParameter("id", z.runId())
+                .setParameter("tenantId", z.tenantId())
+                .setParameter("userId", CatalogSyncService.SYSTEM_USER_ID)
+                .setParameter("laufRef", truncate(z.laufRef(), 80))
+                .setParameter("costEur", z.costEur())
+                .setParameter("modelId", z.modelId())
+                .setParameter("classification", z.dataClassification())
+                .setParameter("alias", z.alias())
+                .setParameter("traceId", z.traceId())
+                .setParameter("specRef", truncate(z.specRef(), 256))
+                .setParameter("taskRef", truncate(z.taskRef(), 256))
+                .setParameter("promptSha", z.promptSha256())
+                .setParameter("fallback", z.fallbackUsed())
+                .setParameter("promptTokens", z.promptTokens())
+                .setParameter("completionTokens", z.completionTokens())
+                .setParameter("durationMs", z.durationMs())
+                .setParameter("status", z.status())
+                .setParameter("sourceSystem", truncate(z.sourceSystem(), 120))
+                .setParameter("createdAt", Timestamp.from(z.createdAt()))
+                .executeUpdate();
     }
 
     /**
