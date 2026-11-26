@@ -2,7 +2,9 @@ package de.adesso.ccr.gateway;
 
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
+import de.adesso.ccr.models.ApprovedModel;
 import de.adesso.ccr.models.DataClassification;
+import de.adesso.ccr.models.ModelRegistryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -23,6 +25,9 @@ class AliasRegistryCacheTest extends BaseIntegrationTest {
 
     @Autowired
     private AliasRegistryService aliases;
+
+    @Autowired
+    private ModelRegistryService models;
 
     /** Eindeutiger Alias pro Testlauf, damit geteilte Datenbanken keine Kollisionen erzeugen. */
     private static String uniqueAlias(String prefix) {
@@ -77,5 +82,21 @@ class AliasRegistryCacheTest extends BaseIntegrationTest {
 
         assertThat(aliases.resolve(TENANT, alias, DataClassification.INTERNAL).timeoutMs()).isEqualTo(1_000);
         assertThat(aliases.resolve(TENANT, alias, DataClassification.CONFIDENTIAL).timeoutMs()).isEqualTo(5_000);
+    }
+
+    @Test
+    void modellfreigabeDeaktiviert_wirktSofortTrotzCache() {
+        assertThat(aliases.resolve(TENANT, "standard", DataClassification.INTERNAL).model().modelId())
+                .isEqualTo("gpt-4o"); // Cache befüllen
+        ApprovedModel original = models.findModel(TENANT, "gpt-4o").orElseThrow();
+        try {
+            models.save(TENANT, new ApprovedModel(original.modelId(), original.displayName(), original.provider(),
+                    original.maxClassification(), original.hostingType(), original.description(), false));
+
+            assertThatThrownBy(() -> aliases.resolve(TENANT, "standard", DataClassification.INTERNAL))
+                    .isInstanceOf(UnknownAliasException.class);
+        } finally {
+            models.save(TENANT, original);
+        }
     }
 }
