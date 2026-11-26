@@ -50,9 +50,9 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
                 .expectBody(String.class)
                 .consumeWith(result -> {
                     String body = result.getResponseBody();
-                    assertThat(body).contains("pruefstand_review_started_events_28d{service=\"company-mcp\"} 1.0");
-                    assertThat(body).contains("pruefstand_review_completed_events_28d{service=\"company-mcp\"} 1.0");
-                    assertThat(body).contains("pruefstand_review_failed_events_28d{service=\"company-mcp\"} 1.0");
+                    assertThat(body).contains("pruefstand_review_started_events_28d{application=\"company-mcp\",service=\"company-mcp\"} 1.0");
+                    assertThat(body).contains("pruefstand_review_completed_events_28d{application=\"company-mcp\",service=\"company-mcp\"} 1.0");
+                    assertThat(body).contains("pruefstand_review_failed_events_28d{application=\"company-mcp\",service=\"company-mcp\"} 1.0");
                     assertThat(body).doesNotContain("tenant=").doesNotContain("project=");
                 });
     }
@@ -75,7 +75,7 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
                 .expectBody(String.class)
                 .consumeWith(result -> {
                     String body = result.getResponseBody();
-                    assertThat(body).contains("gateway_budget_usage_ratio_max{service=\"company-mcp\"} 0.95");
+                    assertThat(body).contains("gateway_budget_usage_ratio_max{application=\"company-mcp\",service=\"company-mcp\"} 0.95");
                     assertThat(body).doesNotContain("tenant=").doesNotContain("project=");
                 });
     }
@@ -97,7 +97,7 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .consumeWith(result -> assertThat(result.getResponseBody())
-                        .contains("gateway_budget_usage_ratio_max{service=\"company-mcp\"} NaN"));
+                        .contains("gateway_budget_usage_ratio_max{application=\"company-mcp\",service=\"company-mcp\"} NaN"));
     }
 
     private void post(UUID tenantId, String eventType, String source, String occurredAt) {
