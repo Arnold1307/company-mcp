@@ -31,10 +31,20 @@ class GatewayEventPersistenceTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Test
-    void ledgerWriter_persistsLlmRunToEventStoreAndBuffer_withNullableFields() {
+    void ledgerWriter_persistsLlmRunToEventStoreAndBuffer_withNullableFields() throws Exception {
         EntityManager em = mock(EntityManager.class);
         Query insertQuery = mock(Query.class);
         when(em.createNativeQuery(anyString())).thenReturn(insertQuery);
+        // Ledger-Zeilen laufen als JDBC-Batch über die Hibernate-Session
+        org.hibernate.Session session = mock(org.hibernate.Session.class);
+        java.sql.Connection connection = mock(java.sql.Connection.class);
+        java.sql.PreparedStatement batch = mock(java.sql.PreparedStatement.class);
+        when(em.unwrap(org.hibernate.Session.class)).thenReturn(session);
+        when(connection.prepareStatement(anyString())).thenReturn(batch);
+        org.mockito.Mockito.doAnswer(inv -> {
+            ((org.hibernate.jdbc.Work) inv.getArgument(0)).execute(connection);
+            return null;
+        }).when(session).doWork(any());
         when(insertQuery.setParameter(anyString(), any())).thenReturn(insertQuery);
         when(insertQuery.executeUpdate()).thenReturn(1);
 
