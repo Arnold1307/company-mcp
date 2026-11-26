@@ -17,7 +17,18 @@ public final class ProviderFactory {
 
     public static ChatModel chat(AiProperties.Provider p, String model, Double temperature, Integer maxTokens,
                                  Integer timeoutSeconds) {
+        return chat(p, model, temperature, maxTokens, timeoutSeconds, null);
+    }
+
+    public static ChatModel chat(AiProperties.Provider p, String model, Double temperature, Integer maxTokens,
+                                 Integer timeoutSeconds, InternalAiGatewayHeaders gateway) {
         Duration timeout = Duration.ofSeconds(timeoutSeconds == null ? 60 : timeoutSeconds);
+        if (useGateway(p, gateway)) {
+            return OpenAiChatModel.builder().options(OpenAiChatOptions.builder()
+                    .baseUrl(gateway.openAiBaseUrl()).apiKey("gateway").model(gateway.chatModel(model))
+                    .temperature(temperature).maxTokens(maxTokens).timeout(timeout).maxRetries(0).build())
+                    .httpClientBuilderCustomizer(gateway.openAiCustomizer()).build();
+        }
         return switch (p.type()) {
             case SCRIPT -> new ScriptChatModel(model);
             case OPENAI_COMPATIBLE, OLLAMA -> OpenAiChatModel.builder().options(OpenAiChatOptions.builder()
@@ -32,7 +43,18 @@ public final class ProviderFactory {
     }
 
     public static EmbeddingModel embedding(AiProperties.Provider p, String model, Integer timeoutSeconds) {
+        return embedding(p, model, timeoutSeconds, null);
+    }
+
+    public static EmbeddingModel embedding(AiProperties.Provider p, String model, Integer timeoutSeconds,
+                                           InternalAiGatewayHeaders gateway) {
         Duration timeout = Duration.ofSeconds(timeoutSeconds == null ? 20 : timeoutSeconds);
+        if (useGateway(p, gateway)) {
+            return OpenAiEmbeddingModel.builder().options(OpenAiEmbeddingOptions.builder()
+                    .baseUrl(gateway.openAiBaseUrl()).apiKey("gateway").model(gateway.embeddingModel(model))
+                    .timeout(timeout).maxRetries(0).build())
+                    .httpClientBuilderCustomizer(gateway.openAiCustomizer()).build();
+        }
         return switch (p.type()) {
             case SCRIPT -> new ScriptEmbeddingModel(model);
             case OPENAI_COMPATIBLE, OLLAMA -> OpenAiEmbeddingModel.builder().options(OpenAiEmbeddingOptions.builder()
@@ -41,6 +63,12 @@ public final class ProviderFactory {
             case ANTHROPIC, GOOGLE_GENAI -> throw new BadInputException("UNSUPPORTED_EMBEDDING_PROVIDER",
                     "Für Embeddings bitte einen OpenAI-kompatiblen, Ollama- (/v1) oder Skript-Anbieter wählen.");
         };
+    }
+
+    /** SCRIPT bleibt lokal. Google GenAI bleibt ungestützt und fällt in den bisherigen Fehlerpfad. */
+    private static boolean useGateway(AiProperties.Provider p, InternalAiGatewayHeaders gateway) {
+        return gateway != null && gateway.isGateway()
+                && p.type() != ProviderType.SCRIPT && p.type() != ProviderType.GOOGLE_GENAI;
     }
 
     private static String normalizeOpenAiUrl(String baseUrl, ProviderType type) {

@@ -1,0 +1,36 @@
+# Vorlage für die Produktion (prod). Nicht geheime Werte sind Variablen, geheime Werte Secrets.
+# Ausgefüllt wird die Datei als Secret RUNTIME_ENV im GitHub-Environment `prod`.
+# Kein Wert gehört in dieses Repository.
+# Legende: [Secret] = geheim, [Variable] = nicht geheim, [optional] = leer lassen, wenn nicht genutzt.
+# Der Start mit Profil prod verweigert den Entra-Default `change-me` sowie die Passwörter `tpr_app` und `tpr`.
+
+SPRING_PROFILES_ACTIVE=prod           # [Variable]
+
+# Datenbank
+SPRING_DATASOURCE_URL=                # [Variable] Pflicht, jdbc:postgresql://<host>:5432/tpr
+SPRING_DATASOURCE_USERNAME=tpr_app    # [Variable]
+SPRING_DATASOURCE_PASSWORD=           # [Secret] Pflicht, nicht tpr_app
+SPRING_FLYWAY_USER=tpr                # [Variable] Owner-Rolle für Migrationen
+SPRING_FLYWAY_PASSWORD=               # [Secret] Pflicht, nicht tpr
+TPR_APP_PASSWORD=                     # [Secret] Pflicht, Passwort der Laufzeitrolle (R__-Migration)
+
+# Entra-Anmeldung (Pflicht in prod)
+ENTRA_CLIENT_ID=                      # [Variable] Pflicht
+ENTRA_CLIENT_SECRET=                  # [Secret] Pflicht, nicht change-me
+ENTRA_TENANT_ID=                      # [Variable] Pflicht, Mandanten-ID des Verzeichnisses
+
+# Dienst-Token für Ereignisse und Dienstaufrufe ohne Mandant
+COMPANY_MCP_SERVICE_TOKEN=            # [Secret] Pflicht
+
+# Anbieter-Schlüssel für Modelle (nur hier; Dienste sprechen über das Gateway)
+ANTHROPIC_API_KEY=                    # [Secret] optional, für Claude-Modelle
+OPENAI_API_KEY=                       # [Secret] optional
+OPENROUTER_API_KEY=                   # [Secret] optional
+
+# Weitere Integrationen (optional)
+GIT_PERSONAL_TOKEN=                   # [Secret] optional
+KANON_GITLAB_ENABLED=false            # [Variable]
+KANON_GITLAB_TOKEN=                   # [Secret] optional
+SEARCH_EMBEDDING_API_KEY=             # [Secret] optional, Vektorsuche
+SEARCH_EMBEDDING_URL=                 # [Variable] optional
+OTEL_EXPORTER_OTLP_ENDPOINT=          # [Variable] Pflicht, wenn Traces exportiert werden

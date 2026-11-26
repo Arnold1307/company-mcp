@@ -13,11 +13,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public class ModelRegistry {
 
     private final AiProperties props;
+    private final InternalAiGatewayHeaders gateway;
     private final Map<String, ChatModel> chat = new ConcurrentHashMap<>();
     private final Map<String, EmbeddingModel> embed = new ConcurrentHashMap<>();
 
-    public ModelRegistry(AiProperties props) {
+    public ModelRegistry(AiProperties props, InternalAiGatewayHeaders gateway) {
         this.props = props;
+        this.gateway = gateway;
     }
 
     public AiProperties.Provider provider(String name) {
@@ -36,12 +38,13 @@ public class ModelRegistry {
         AiProperties.Provider p = provider(provider);
         String key = provider + "|" + model + "|" + params.temperature() + "|" + params.maxTokens() + "|" + params.timeoutSeconds();
         return chat.computeIfAbsent(key, k -> ProviderFactory.chat(p, model, params.temperature(), params.maxTokens(),
-                params.timeoutSeconds()));
+                params.timeoutSeconds(), gateway));
     }
 
     public EmbeddingModel embedding(String provider, String model, Integer timeoutSeconds) {
         AiProperties.Provider p = provider(provider);
-        return embed.computeIfAbsent(provider + "|" + model, k -> ProviderFactory.embedding(p, model, timeoutSeconds));
+        return embed.computeIfAbsent(provider + "|" + model,
+                k -> ProviderFactory.embedding(p, model, timeoutSeconds, gateway));
     }
 
     public AiProperties.Price price(String provider, String model) {

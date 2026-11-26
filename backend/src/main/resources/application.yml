@@ -3,6 +3,8 @@ server:
   forward-headers-strategy: native
 
 spring:
+  application:
+    name: company-mcp
   main:
     web-application-type: servlet
   threads:
@@ -107,13 +109,35 @@ management:
   metrics:
     tags:
       service: company-mcp
+      application: ${spring.application.name}
   endpoints:
     web:
       exposure:
         include: health,prometheus
   endpoint:
+    health:
+      probes:
+        enabled: true
     prometheus:
       access: unrestricted
+  tracing:
+    sampling:
+      probability: ${SDLC_TRACE_SAMPLING:1.0}
+    baggage:
+      remote-fields:
+        - sdlc.spec_ref
+      correlation:
+        fields:
+          - sdlc.spec_ref
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
 
 # WS-03 gateway: LLM rate limit per service client (requests / minute).
 gateway:
@@ -166,6 +190,14 @@ kanon:
     budget:
       daily-total-eur: ${KANON_AI_BUDGET_TOTAL_EUR:20}
       daily-per-user-eur: ${KANON_AI_BUDGET_USER_EUR:2}
+    # Opt-in. KANON_AI_GATEWAY_BASE_URL endet auf /llm; der Client hängt /v1 an.
+    # Ohne Token bleibt die Anbieterauswahl. Mit Token wird sie zur Aliasauswahl.
+    gateway:
+      token: ${KANON_AI_GATEWAY_TOKEN:}
+      tenant-id: ${KANON_AI_GATEWAY_TENANT_ID:}
+      base-url: ${KANON_AI_GATEWAY_BASE_URL:}
+      alias: ${KANON_AI_GATEWAY_ALIAS:standard}
+      data-class: ${KANON_AI_DATA_CLASS:vertraulich}
     providers:
       script:     { type: SCRIPT, data-boundary: LOCAL }
       openai:     { type: OPENAI_COMPATIBLE, base-url: "https://api.openai.com/v1", api-key: "${OPENAI_API_KEY:}", data-boundary: EXTERNAL }
