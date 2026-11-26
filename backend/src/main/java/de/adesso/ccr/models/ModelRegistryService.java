@@ -137,6 +137,11 @@ public class ModelRegistryService {
                     .setParameter("description", model.description() == null ? "" : model.description())
                     .setParameter("active", model.active())
                     .executeUpdate();
+            // Alle Instanzen leeren ihre Alias-Auflösungen; die Benachrichtigung gilt erst mit dem Commit.
+            entityManager.createNativeQuery("SELECT pg_notify(:kanal, :nutzlast)")
+                    .setParameter("kanal", "gateway_freigaben")
+                    .setParameter("nutzlast", tenantId + ":" + id)
+                    .getSingleResult();
             return null;
         });
         // Erst nach dem Commit veröffentlichen, damit Zwischenspeicher den neuen Stand neu laden.
