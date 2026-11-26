@@ -2,7 +2,10 @@ package de.papplic.ccr.gateway;
 
 import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -22,8 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * bereits committet und damit lesbar. Die Anfrage darf also nicht antworten, bevor ihre Kosten
  * gespeichert sind. Dazu gleichzeitige Schreiber, die sich Batches teilen.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "gateway.ledger.warten-auf-commit=true")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LedgerDurabilityIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
@@ -34,6 +36,17 @@ class LedgerDurabilityIntegrationTest extends BaseIntegrationTest {
                 UUID.randomUUID(), tenant, null, quelle, "standard", "gpt-4o", "INTERNAL",
                 "4bf92f3577b34da6a3ce929d0e0e4736", null, null, null, false, 10, 5,
                 new BigDecimal("0.0010"), 42, "OK", Instant.now());
+    }
+
+    /** Schaltet das Warten am gemeinsamen Singleton ein, ohne einen eigenen Kontext zu erzeugen. */
+    @BeforeEach
+    void wartenAktivieren() {
+        ReflectionTestUtils.setField(ledger, "wartenAufCommit", true);
+    }
+
+    @AfterEach
+    void wartenZuruecksetzen() {
+        ReflectionTestUtils.setField(ledger, "wartenAufCommit", false);
     }
 
     @Test

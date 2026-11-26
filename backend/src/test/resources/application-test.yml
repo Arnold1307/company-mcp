@@ -1,4 +1,9 @@
 spring:
+  datasource:
+    hikari:
+      # Jede gecachte Testkontext-Variante hat einen eigenen Pool. Mit dem Standard (20) erschöpfen die
+      # Verbindungsplätze des Testcontainer-Postgres (SUPERUSER-Reserve), sobald mehrere Varianten laufen.
+      maximum-pool-size: 5
   jpa:
     show-sql: true
     hibernate:
@@ -36,6 +41,10 @@ search:
 gateway:
   rate-limit:
     requests-per-minute: 10000
+  # Jeder gecachte Spring-Kontext würde sonst eine dauerhafte LISTEN-Verbindung halten und die
+  # Verbindungsplätze des Testcontainer-Postgres erschöpfen. CacheInvalidierungTest testet den Kanal direkt.
+  cache-sync:
+    enabled: false
 
 management:
   opentelemetry:
