@@ -11,6 +11,10 @@ spring:
 # the Testcontainers Postgres connection slots.
 company-mcp:
   service-token: test-service-token
+  evidence:
+    # Bestehende manuelle :build-Tests pruefen 404 vor dem ersten :build; EvidenceAutoBuildIntegrationTest
+    # aktiviert auto-build-on-deploy gezielt mit true.
+    auto-build-on-deploy: false
   observability:
     review-events:
       enabled: true
