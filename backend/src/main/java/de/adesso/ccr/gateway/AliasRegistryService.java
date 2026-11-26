@@ -1,5 +1,7 @@
 package de.adesso.ccr.gateway;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import de.adesso.ccr.iam.TenantContext;
 import de.adesso.ccr.models.ApprovedModel;
 import de.adesso.ccr.models.DataClassification;
@@ -9,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -22,6 +25,13 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class AliasRegistryService {
+
+    private record CacheKey(UUID tenantId, String alias, DataClassification classification) {}
+
+    private final Cache<CacheKey, AliasResolution> resolutionCache = Caffeine.newBuilder()
+            .expireAfterWrite(Duration.ofSeconds(30))
+            .maximumSize(10_000)
+            .build();
 
     private final EntityManager entityManager;
     private final TenantContext tenantContext;
@@ -38,6 +48,11 @@ public class AliasRegistryService {
         }
         DataClassification classification = dataClass != null ? dataClass : DataClassification.CONFIDENTIAL;
         String normalizedAlias = alias.trim().toLowerCase(Locale.ROOT);
+        CacheKey key = new CacheKey(tenantId, normalizedAlias, classification);
+        AliasResolution cached = resolutionCache.getIfPresent(key);
+        if (cached != null) {
+            return cached;
+        }
 
         ModelAlias mapping = loadAlias(tenantId, normalizedAlias, classification)
                 .orElseThrow(() -> new UnknownAliasException(normalizedAlias));
@@ -62,7 +77,9 @@ public class AliasRegistryService {
                     .orElse(null);
         }
 
-        return new AliasResolution(normalizedAlias, classification, model, fallback, mapping.timeoutMs());
+        AliasResolution resolved = new AliasResolution(normalizedAlias, classification, model, fallback, mapping.timeoutMs());
+        resolutionCache.put(key, resolved);
+        return resolved;
     }
 
     /** Distinct alias names for a tenant (OpenAI {@code /models} listing). */
@@ -128,6 +145,7 @@ public class AliasRegistryService {
             }
             return null;
         });
+        resolutionCache.invalidate(new CacheKey(tenantId, normalized, alias.dataClassification()));
         if (emitted != null) {
             modelChangedPublisher.remember(emitted);
         }

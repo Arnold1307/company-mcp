@@ -113,7 +113,7 @@ class LedgerSupportTest {
         assertThat(envelope.get("event_type")).isEqualTo("llm.run");
         @SuppressWarnings("unchecked")
         Map<String, Object> payload = (Map<String, Object>) envelope.get("payload");
-        assertThat(payload).containsKey("spec_ref");
-        assertThat(payload.get("spec_ref")).isNull();
+        assertThat(payload).doesNotContainKeys("spec_ref", "task_ref", "prompt_sha256", "cost_eur");
+        assertThat(payload).containsEntry("alias", "standard");
     }
 }
