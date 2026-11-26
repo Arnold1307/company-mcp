@@ -34,6 +34,18 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <!-- Align okio with okhttp-jvm 5.3.2 (pulled by spring-boot-starter-opentelemetry)
+                 so spring-ai-openai's transitive okio 3.6.0 does not shadow Okio.socket(Socket). -->
+            <dependency>
+                <groupId>com.squareup.okio</groupId>
+                <artifactId>okio-jvm</artifactId>
+                <version>3.16.4</version>
+            </dependency>
+            <dependency>
+                <groupId>com.squareup.okio</groupId>
+                <artifactId>okio</artifactId>
+                <version>3.16.4</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -42,6 +54,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- RestClientCustomizer lives in this starter on Boot 4. Hand-built RestClient.builder() calls are unaffected. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.ai</groupId>
@@ -60,10 +77,14 @@
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
 
-        <!-- WS-23 T2: Prometheus scrape endpoint for tenant-scoped operational metrics. -->
+        <!-- WS-23 T2 + WS-02: Prometheus scrape endpoint and OpenTelemetry tracing. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
         <dependency>
             <groupId>io.micrometer</groupId>

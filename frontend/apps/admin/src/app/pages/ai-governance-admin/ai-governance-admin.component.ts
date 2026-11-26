@@ -57,8 +57,17 @@ export class AiGovernanceAdminComponent implements OnInit {
     });
   }
 
+  aliasOptions(ai: AiSettingsDto, route: AiRouteDto): string[] {
+    const names = [...(ai.aliases ?? [])];
+    if (route.model && !names.includes(route.model)) {
+      names.unshift(route.model);
+    }
+    return names;
+  }
+
   saveRoute(route: AiRouteDto): void {
-    this.opsApi.updateAiRoute(route.purpose, route).subscribe({
+    const payload = this.payload(route);
+    this.opsApi.updateAiRoute(payload.purpose, payload).subscribe({
       next: () => {
         this.notice.set(`AI-Route für ${route.purpose} gespeichert.`);
         this.loadAi();
@@ -68,7 +77,8 @@ export class AiGovernanceAdminComponent implements OnInit {
   }
 
   testRoute(route: AiRouteDto): void {
-    this.opsApi.testAiConnection({ purpose: route.purpose, provider: route.provider, model: route.model }).subscribe({
+    const payload = this.payload(route);
+    this.opsApi.testAiConnection({ purpose: payload.purpose, provider: payload.provider, model: payload.model }).subscribe({
       next: (res) => this.testResult.set(`${route.purpose}: ${res.ok ? 'OK' : 'Fehler'} (${res.latencyMs} ms) — ${res.message}`),
       error: (err) => this.error.set(toApiError(err).message),
     });
@@ -120,6 +130,14 @@ export class AiGovernanceAdminComponent implements OnInit {
       },
       error: (err) => this.error.set(toApiError(err).message),
     });
+  }
+
+  private payload(route: AiRouteDto): AiRouteDto {
+    const settings = this.aiSettings();
+    if (settings?.gateway && settings.gatewayProvider && settings.aliases?.includes(route.model)) {
+      return { ...route, provider: settings.gatewayProvider };
+    }
+    return route;
   }
 
   triggerReindex(): void {

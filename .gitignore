@@ -50,3 +50,7 @@ Thumbs.db
 # Playwright e2e artifacts
 frontend/playwright-report/
 frontend/test-results/
+
+# Ausgefüllte Umgebungsdateien (Vorlagen: env-dev.example, env-prod.example)
+env-dev
+env-prod
