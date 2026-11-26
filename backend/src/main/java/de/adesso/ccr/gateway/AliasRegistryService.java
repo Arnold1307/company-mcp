@@ -90,6 +90,11 @@ public class AliasRegistryService {
      */
     @EventListener
     public void onModelFreigabeGeaendert(ModelFreigabeGeaendertEvent event) {
+        leereCache();
+    }
+
+    /** Leert den Auflösungs-Cache dieser Instanz (durch Modell- oder Alias-Änderungen anderer Instanzen). */
+    public void leereCache() {
         resolutionCache.invalidateAll();
     }
 
@@ -146,6 +151,10 @@ public class AliasRegistryService {
                     .setParameter("fallback", fallback)
                     .setParameter("timeoutMs", alias.timeoutMs())
                     .executeUpdate();
+            entityManager.createNativeQuery("SELECT pg_notify(:kanal, :nutzlast)")
+                    .setParameter("kanal", CacheInvalidierung.KANAL)
+                    .setParameter("nutzlast", tenantId + ":" + normalized)
+                    .getSingleResult();
             if (previous.isPresent() && !previous.get().modelId().equals(modelId)) {
                 return modelChangedPublisher.persist(
                         tenantId,
