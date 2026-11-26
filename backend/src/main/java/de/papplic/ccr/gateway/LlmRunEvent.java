@@ -63,13 +63,21 @@ public record LlmRunEvent(
         payload.put("model_id", row.modelId());
         payload.put("data_classification", row.dataClassification());
         payload.put("trace_id", row.traceId());
-        payload.put("spec_ref", row.specRef());
-        payload.put("task_ref", row.taskRef());
-        payload.put("prompt_sha256", row.promptSha256());
+        if (row.specRef() != null) {
+            payload.put("spec_ref", row.specRef());
+        }
+        if (row.taskRef() != null) {
+            payload.put("task_ref", row.taskRef());
+        }
+        if (row.promptSha256() != null) {
+            payload.put("prompt_sha256", row.promptSha256());
+        }
         payload.put("fallback_used", row.fallbackUsed());
         payload.put("prompt_tokens", row.promptTokens());
         payload.put("completion_tokens", row.completionTokens());
-        payload.put("cost_eur", row.costEur() == null ? null : row.costEur().toPlainString());
+        if (row.costEur() != null) {
+            payload.put("cost_eur", row.costEur().toPlainString());
+        }
         payload.put("duration_ms", row.durationMs());
         payload.put("status", row.status());
         // Explicitly no prompt/response plaintext keys.
