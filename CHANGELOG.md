@@ -2,6 +2,11 @@
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Release-Tag; die Einträge folgen der Git-Historie.
 
+## [Unveröffentlicht]
+
+### Added
+- Integrationstest `EventStoreConcurrencyIntegrationTest` (Testcontainers PostgreSQL, Spring Boot mit Zufallsport): gleichzeitige Einreichungen am Ereignisspeicher über acht Threads, jeder mit eigener Verbindung. Gleiches `event_id` mit gleichem Inhalt ergibt genau ein `accepted`, die übrigen `duplicate` und eine Zeile in der Datenbank. Gleiches `event_id` mit abweichendem Inhalt speichert genau eines, die übrigen werden mit `EVENT_ID_CONFLICT` abgelehnt. Verschiedene Ereignisse werden alle akzeptiert. Ergebnis 3 von 3 grün; ohne `ON CONFLICT` in `EventStoreService` schlagen zwei Fälle fehl (Mutationsprüfung). Der Lauf erfolgt in einer JVM über mehrere Verbindungen, nicht über zwei getrennte Prozesse.
+
 ## [2026-11-16] – Plattform-Konsolidierung (`company-mcp` + `company-skill-path` + `KANON`)
 
 ### Added
