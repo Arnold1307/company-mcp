@@ -13,7 +13,8 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * File-backed responses for alias {@code test} (WS-03 A-10). Never calls a provider.
+ * File-backed replies for the reserved alias (WS-03 A-10). Never calls a provider.
+ * On only when {@code gateway.test-mode.enabled} is true and no production profile is active.
  */
 @Component
 public class TestResponseCatalog {
@@ -22,13 +23,15 @@ public class TestResponseCatalog {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Set<String> PRODUCTION_PROFILES = Set.of("prod", "production", "kubernetes");
+    private static final String CHAT_RESOURCE = "gateway/fixed-replies/chat-completions.json";
+    private static final String EMBEDDINGS_RESOURCE = "gateway/fixed-replies/embeddings.json";
     private final boolean enabled;
 
     public TestResponseCatalog(Environment environment) {
         boolean production = Arrays.stream(environment.getActiveProfiles())
                 .map(profile -> profile.toLowerCase(Locale.ROOT)).anyMatch(PRODUCTION_PROFILES::contains);
-        this.enabled = !production && environment.getProperty("gateway.test-mode.enabled", Boolean.class,
-                environment.matchesProfiles("test"));
+        Boolean flag = environment.getProperty("gateway.test-mode.enabled", Boolean.class, Boolean.FALSE);
+        this.enabled = !production && Boolean.TRUE.equals(flag);
     }
 
     public boolean isEnabled() {
@@ -43,12 +46,12 @@ public class TestResponseCatalog {
 
     public OpenAiChatResponse chatCompletions() {
         requireEnabled();
-        return read("gateway/test-responses/chat-completions.json", OpenAiChatResponse.class);
+        return read(CHAT_RESOURCE, OpenAiChatResponse.class);
     }
 
     public OpenAiEmbeddingResponse embeddings() {
         requireEnabled();
-        return read("gateway/test-responses/embeddings.json", OpenAiEmbeddingResponse.class);
+        return read(EMBEDDINGS_RESOURCE, OpenAiEmbeddingResponse.class);
     }
 
     @SuppressWarnings("unchecked")
@@ -63,7 +66,7 @@ public class TestResponseCatalog {
         int inputTokens = chat.usage() == null ? 0 : chat.usage().promptTokens();
         int outputTokens = chat.usage() == null ? 0 : chat.usage().completionTokens();
         return Map.of(
-                "id", chat.id() == null ? "msg-test" : chat.id(),
+                "id", chat.id() == null ? "msg-fixed" : chat.id(),
                 "type", "message",
                 "role", "assistant",
                 "content", java.util.List.of(Map.of("type", "text", "text", text)),
@@ -76,7 +79,7 @@ public class TestResponseCatalog {
         try (InputStream in = new ClassPathResource(path).getInputStream()) {
             return JSON.readValue(in, type);
         } catch (IOException e) {
-            throw new IllegalStateException("Missing test response resource: " + path, e);
+            throw new IllegalStateException("Missing fixed reply resource: " + path, e);
         }
     }
 

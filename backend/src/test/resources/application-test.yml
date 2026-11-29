@@ -39,6 +39,8 @@ search:
 # High enough that gateway integration suites do not trip the LLM rate limit.
 # RateLimitFilterTest covers the n+1 → 429 path with a dedicated low limit.
 gateway:
+  test-mode:
+    enabled: true
   rate-limit:
     requests-per-minute: 10000
   # Jeder gecachte Spring-Kontext würde sonst eine dauerhafte LISTEN-Verbindung halten und die
