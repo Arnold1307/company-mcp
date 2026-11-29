@@ -254,8 +254,8 @@ class GatewayStreamingTest {
                 @Override public void check(UUID tenant, UUID project) { }
                 @Override public void recordSpend(UUID tenant, UUID project, BigDecimal cost) { spend.add(cost); }
             };
-            MockEnvironment environment = new MockEnvironment();
-            environment.setActiveProfiles("test");
+            MockEnvironment environment = new MockEnvironment()
+                    .withProperty("gateway.test-mode.enabled", "true");
             service = new GatewayService(aliases, provider, ledger, budget, new TestResponseCatalog(environment));
         }
 
