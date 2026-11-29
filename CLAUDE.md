@@ -120,7 +120,7 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 - **`resolution/`**: Protocol-free resolver (computes effective item sets per user+project)
 - **`mcp/`**: MCP adapter — `skill_search` and `load_skill` meta-tools, context filter, auth service
 - **`portal/`**: REST API controllers (items, versions, subscriptions, tokens, resolve, catalog sync)
-- **`gateway/`**: OpenAI/Anthropic-compatible LLM gateway (`/llm/v1/chat/completions`, `/messages`, `/embeddings`, `/models`), alias registry, Euro budget guard, run ledger
+- **`gateway/`**: OpenAI/Anthropic-compatible LLM gateway (`/llm/v1/chat/completions`, `/messages`, `/embeddings`, `/models`), alias registry, Euro budget guard, run ledger. Alias `test` is off unless `gateway.test-mode.enabled` is true, and stays off for profiles `prod`, `production`, and `kubernetes`. Prepared replies live in `src/test/resources/gateway/fixed-replies/`, not on the runtime classpath. The Spring profile `test` does not enable them.
 - **`evidence/` & `incidents/` & `metrics/`**: SDLC event intake (`/api/v1/events`), release evidence bundles (JSON/HTML/PDF), Alertmanager webhook, DORA metrics
 - **`org/`**: Consolidated organization hierarchy — teams, categories, scopes (`COMPANY`/`PROJECT`/`PERSONAL`)
 - **`skillcatalog/`**: Governed skill catalog (`/api/v1/skills`), faceted search, native `pgvector` similarity search, versions, diffs, likes/ratings/comments/watches
