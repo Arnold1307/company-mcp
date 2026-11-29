@@ -20,7 +20,7 @@ Zusätzlich integriert:
 - Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
 - Mandantentrennung per PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`, non-superuser `tpr_app`), RBAC je Projekt, Optimistic Locking
 - Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
-- KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`)
+- KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`). Der Alias `test` liefert vorbereitete Antworten nur bei `gateway.test-mode.enabled=true` und nie in `prod`, `production` oder `kubernetes`. Die Dateien liegen auf der Test-Classpath, nicht im Laufzeit-Jar.
 - Nutzungsdaten, DORA-/Review-Metriken, Analytics-Dashboard & Modell-Register (`tpr_model_approval`). Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`), Kostenmeldung (`POST /api/v1/analytics/kosten`) und Modell-Vergleich (`/api/v1/models/comparisons`) nutzen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`.
 
 ## Schnellstart

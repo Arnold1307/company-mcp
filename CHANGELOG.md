@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Relea
 
 ## [Unveröffentlicht]
 
+### Changed
+- **Gateway-Alias `test` (`427e881`):** Das Spring-Profil `test` schaltet die vorbereiteten Antworten nicht mehr ein. Der Alias ist nur aktiv, wenn `gateway.test-mode.enabled` wahr ist, und bleibt in den Profilen `prod`, `production` und `kubernetes` aus. Die JSON-Dateien liegen unter `backend/src/test/resources/gateway/fixed-replies/` und nicht mehr auf dem Laufzeit-Classpath. Nachweis: `TestResponseCatalogTest` 7/7, `GatewayStreamingTest` 7/7.
+
 ### Added
 - Integrationstest `EventStoreConcurrencyIntegrationTest` (Testcontainers PostgreSQL, Spring Boot mit Zufallsport): gleichzeitige Einreichungen am Ereignisspeicher über acht Threads, jeder mit eigener Verbindung. Gleiches `event_id` mit gleichem Inhalt ergibt genau ein `accepted`, die übrigen `duplicate` und eine Zeile in der Datenbank. Gleiches `event_id` mit abweichendem Inhalt speichert genau eines, die übrigen werden mit `EVENT_ID_CONFLICT` abgelehnt. Verschiedene Ereignisse werden alle akzeptiert. Ergebnis 3 von 3 grün; ohne `ON CONFLICT` in `EventStoreService` schlagen zwei Fälle fehl (Mutationsprüfung). Der Lauf erfolgt in einer JVM über mehrere Verbindungen, nicht über zwei getrennte Prozesse.
 
