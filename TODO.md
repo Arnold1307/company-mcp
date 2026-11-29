@@ -20,6 +20,10 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
   - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
   - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
 
+## Stand 29.11.2026
+
+- [x] **Gateway-Alias `test`:** Antworten liegen nur auf der Test-Classpath (`src/test/resources/gateway/fixed-replies/`). Das Spring-Profil `test` schaltet sie nicht ein. Aktiv nur mit `gateway.test-mode.enabled=true` und außerhalb von `prod`, `production`, `kubernetes` (`427e881`).
+
 ## Offene Ausbaupunkte (Roadmap)
 
 - [ ] **Automatische Regressionsläufe bei Modellwechsel:** Bei Änderung einer Modellfreigabe im Modell-Register (`/admin/governance`) optional einen automatischen Hintergrund-Eval-Lauf für produktiv installierte Skills anstoßen.
