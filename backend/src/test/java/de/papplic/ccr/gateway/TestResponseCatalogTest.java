@@ -19,10 +19,21 @@ class TestResponseCatalogTest {
     }
 
     @Test
-    void testProfileCanReadPreparedResponses() {
+    void springProfileNamedTestDoesNotEnablePreparedReplies() {
         MockEnvironment environment = new MockEnvironment();
         environment.setActiveProfiles("test");
         TestResponseCatalog catalog = catalog(environment);
+        assertThat(catalog.isEnabled()).isFalse();
+        assertThatThrownBy(catalog::chatCompletions).isInstanceOf(UnknownAliasException.class);
+        assertThatThrownBy(catalog::embeddings).isInstanceOf(UnknownAliasException.class);
+        assertThatThrownBy(catalog::messages).isInstanceOf(UnknownAliasException.class);
+    }
+
+    @Test
+    void explicitSwitchReadsPreparedRepliesFromTheTestClasspath() {
+        MockEnvironment environment = new MockEnvironment().withProperty("gateway.test-mode.enabled", "true");
+        TestResponseCatalog catalog = catalog(environment);
+        assertThat(catalog.isEnabled()).isTrue();
         assertThat(catalog.chatCompletions().choices().getFirst().message().content()).isEqualTo("TEST_RESPONSE");
         assertThat(catalog.embeddings().model()).isEqualTo("test");
         assertThat(catalog.messages()).containsEntry("model", "test");
