@@ -88,14 +88,8 @@ public class EventStoreService {
         try {
             Receipt receipt = transactionTemplate.execute(
                     status -> store(tenantId, event, canonical, contentHash, taskRef, receivedAt));
-            if (receipt != null
-                    && receipt.status() == ReceiptStatus.ACCEPTED
-                    && "release.deployed".equals(event.eventType())) {
-                String releaseId = textOrNull(body.get("payload"), "release_id");
-                if (releaseId != null && !releaseId.isBlank()) {
-                    eventPublisher.publishEvent(
-                            new ReleaseDeployedStoredEvent(tenantId, releaseId.trim(), event.eventId()));
-                }
+            if (receipt != null && receipt.status() == ReceiptStatus.ACCEPTED) {
+                publishAcceptedFollowUp(tenantId, event, body);
             }
             return receipt;
         } catch (PersistenceException e) {
@@ -226,6 +220,58 @@ public class EventStoreService {
             throw new IllegalArgumentException(field + " fehlt oder ist kein Text");
         }
         return value.stringValue();
+    }
+
+    private void publishAcceptedFollowUp(UUID tenantId, SdlcEvent event, JsonNode body) {
+        JsonNode payload = body.get("payload");
+        switch (event.eventType()) {
+            case "release.deployed" -> {
+                String releaseId = textOrNull(payload, "release_id");
+                if (releaseId != null && !releaseId.isBlank()) {
+                    eventPublisher.publishEvent(
+                            new ReleaseDeployedStoredEvent(tenantId, releaseId.trim(), event.eventId()));
+                }
+            }
+            case "model.changed" -> {
+                String alias = textOrNull(payload, "alias");
+                String oldModel = textOrNull(payload, "old_model_id");
+                String newModel = textOrNull(payload, "new_model_id");
+                String targetRef = composeModelTargetRef(alias, oldModel, newModel);
+                eventPublisher.publishEvent(
+                        new RegressionTriggerStoredEvent(tenantId, event.eventId(), "model.changed", targetRef));
+            }
+            case "skill.publish_requested" -> {
+                String skillName = textOrNull(payload, "skill_name");
+                String version = textOrNull(payload, "proposed_version");
+                String submissionKey = textOrNull(payload, "submission_key");
+                String targetRef = composeSkillTargetRef(skillName, version, submissionKey);
+                eventPublisher.publishEvent(new RegressionTriggerStoredEvent(
+                        tenantId, event.eventId(), "skill.publish_requested", targetRef));
+            }
+            default -> {
+            }
+        }
+    }
+
+    private static String composeModelTargetRef(String alias, String oldModel, String newModel) {
+        String a = alias != null && !alias.isBlank() ? alias.trim() : "model";
+        String o = oldModel != null && !oldModel.isBlank() ? oldModel.trim() : "?";
+        String n = newModel != null && !newModel.isBlank() ? newModel.trim() : "?";
+        return truncateTargetRef(a + ":" + o + "->" + n);
+    }
+
+    private static String composeSkillTargetRef(String skillName, String version, String submissionKey) {
+        if (skillName != null && !skillName.isBlank()) {
+            String ver = version != null && !version.isBlank() ? "@" + version.trim() : "";
+            return truncateTargetRef(skillName.trim() + ver);
+        }
+        return truncateTargetRef(submissionKey != null && !submissionKey.isBlank()
+                ? submissionKey.trim()
+                : "skill.publish_requested");
+    }
+
+    private static String truncateTargetRef(String value) {
+        return value.length() <= 256 ? value : value.substring(0, 256);
     }
 
     private static String textOrNull(JsonNode node, String field) {
