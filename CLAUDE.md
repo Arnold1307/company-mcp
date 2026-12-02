@@ -25,7 +25,7 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
   - **Rate-Limiting Proxy Hardening:** `server.forward-headers-strategy: native` enabled in `application.yml`; `RateLimitingWebFilter` and `RateLimitFilter` use `request.getRemoteAddr()` instead of spoofable raw `X-Forwarded-For` headers.
   - **Native `pgvector` Cosine Search:** `SemanticEmbeddingIndexer.nearestSkills()` executes `1 - (se.embedding <=> cast(? as vector)) >= 0.15` directly in PostgreSQL when `pgvector` is installed, with automatic JSONB fallback.
   - **SSE Reconnect & UX Safety:** `openSseStream` (`sse-client.ts`) supports exponential-backoff reconnect on network/5xx errors; `/admin/skills` syncs filter/pagination state with URL query params; destructive actions (version revoke, submission withdraw, installation uninstall) require two-step inline confirmation; `/admin/evals` supports editing both `mustContain` and `mustNotContain` assertions.
-  - **Verified Test Baseline (2026-11-16):** Backend 36 test classes (153 tests, 0 failures); Frontend 5 Nx projects (lint + Jest unit tests + production build all green); Playwright E2E (`frontend/e2e/skill-hub.spec.ts`) 6/6 passed against the live Docker Compose stack.
+  - **Verified Test Baseline (2026-12-02):** Backend `mvn test` 509 tests, 0 failures, 0 errors, 1 skipped (after fixing a duplicate `company-mcp:` key in `application.yml`); previous baseline 2026-11-16: 153 tests. Frontend 5 Nx projects (lint + Jest unit tests + production build all green); Playwright E2E (`frontend/e2e/skill-hub.spec.ts`) 6/6 passed against the live Docker Compose stack.
 
 Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
 
@@ -310,7 +310,7 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 - Admin (ADMIN role of the tenant): `POST /api/v1/admin/service-tokens` `{name}` returns the token once (prefix `cst_`); `GET` lists (no values); `DELETE /{id}` revokes (404 if unknown or already revoked).
 
 ### Events (WS-06, sdlc-event/v1)
-- `POST /api/v1/events` — sdlc-event/v1 intake from service senders. Headers: `X-Company-Mcp-Token` (ServiceTokenGuard, not a PAT) and `X-SDLC-Tenant-Id`. Answers with a sdlc-receipt/v1 body (`accepted` 201, `duplicate` 200 for the same event_id with identical content, `rejected` 400 for `SCHEMA_INVALID`, 409 `EVENT_ID_CONFLICT` for the same event_id with different content). Storage: table `sdlc_event` (V20), RLS per tenant, append-only (no UPDATE/DELETE grant plus trigger). Validation uses the `de.sdlc:sdlc-contracts:1.0.0` records; CI checks out tag `v1.0.0`.
+- `POST /api/v1/events` — sdlc-event/v1 intake from service senders. Headers: `X-Company-Mcp-Token` (ServiceTokenGuard, not a PAT) and `X-SDLC-Tenant-Id`. Answers with a sdlc-receipt/v1 body (`accepted` 201, `duplicate` 200 for the same event_id with identical content, `rejected` 400 for `SCHEMA_INVALID`, 409 `EVENT_ID_CONFLICT` for the same event_id with different content). Storage: table `sdlc_event` (V20), RLS per tenant, append-only (no UPDATE/DELETE grant plus trigger). Validation uses the `de.sdlc:sdlc-contracts:2.1.0` records; CI checks out tag `v2.1.0`.
 
 ### Analytics (Dashboard)
 - `GET /analytics/top-items?limit=10&from=2026-01-01&to=2026-12-31` — most-used items, ranked by event count (`from`/`to` optional, inclusive, default last 30 days)
