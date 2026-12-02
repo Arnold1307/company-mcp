@@ -107,6 +107,12 @@ company-mcp:
       enabled: ${COMPANY_MCP_BUDGET_METRICS_ENABLED:false}
       tenant-ids: ${COMPANY_MCP_BUDGET_METRICS_TENANT_IDS:}
       refresh-interval: ${COMPANY_MCP_BUDGET_METRICS_REFRESH_INTERVAL:60000}
+  incidents:
+    feedback-enabled: ${INCIDENT_FEEDBACK_ENABLED:true}
+    ai-learning-url: ${AI_LEARNING_INCIDENT_URL:}
+    ai-learning-token: ${AI_LEARNING_INCIDENT_TOKEN:}
+    speclab-url: ${SPECLAB_INCIDENT_URL:}
+    speclab-token: ${SPECLAB_INCIDENT_TOKEN:}
 
 management:
   metrics:
