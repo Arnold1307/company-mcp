@@ -16,9 +16,33 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
   - Automatischer SSE-Reconnect mit Exponential Backoff im Frontend (`sse-client.ts`).
   - Zweistufige Inline-Bestätigung vor destruktiven Aktionen (Versions-Widerruf, Submission zurückziehen, Skill-Installation entfernen).
 - [x] **Durchgehende Testabdeckung:**
-  - Backend: 509 Tests in 99 Testdateien, Stand 2026-12-02 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting).
+  - Backend: 515 Tests, voller Lauf am 2026-12-02 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting).
   - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
   - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
+
+## Stand 2026-12-02
+
+**Erledigt (lokal committet, Branch `hardening/fail-closed-security-and-docs`, noch nicht gepusht):**
+- [x] **Default-deny:** `anyRequest().denyAll()` statt `permitAll()`, enge Allowlist (`dc32fca`).
+- [x] **Datenklassifikation fail-closed:** unbekannter Wert wird `RESTRICTED` (`99a7866`).
+- [x] **Postgres nur auf Loopback** im Compose (`7d2132a`).
+- [x] **YAML-Guard-Test** gegen doppelte Schlüssel (`a7b1cd9`).
+- [x] **Doku angeglichen:** Migrationskommentare ohne V26, CLAUDE.md-Migrationsliste bis V30 (`abb1fd9`).
+- [x] **Raw-SQL geprüft:** kein Injection-Befund. Die `.formatted(...)`-Stelle in `SkillCatalogService` bekommt nur feste Fragmente mit Bind-Parametern.
+
+**Blocker:**
+- [ ] **CI ist seit 27.11. rot.** Der Checkout des privaten Repos `Arnold1307/sdlc-contracts` schlägt mit `Repository not found` fehl, weil das Standard-`GITHUB_TOKEN` keinen Zugriff hat und keine Secrets hinterlegt sind. Fix: Fine-grained PAT (Contents read auf `sdlc-contracts`) als Secret `CONTRACTS_READ_TOKEN` anlegen und in `.github/workflows/ci.yml` als `token:` im Checkout übergeben.
+- [ ] **Branches sind nur lokal:** `hardening/fail-closed-security-and-docs` und `fix/config-duplicate-key-contracts-2.1.0` (in `company-mcp`) sowie `release/2.1.0` mit Tag `v2.1.0` (in `sdlc-contracts`, nur lokal committet) noch nicht auf GitHub.
+
+**Entscheidungen:**
+- [ ] **Fehlende Datenklassifikation:** Hat ein Skill eine Modellangabe, aber keine Klassifikation, gilt heute `INTERNAL`. Die 16 Seed-Skills in `V25` haben weder Modell noch Klassifikation, betroffen sind also nur selbst angelegte Skills mit Modellangabe. Vorschlag: `RESTRICTED`, mit Test.
+- [ ] **`/actuator/prometheus` öffentlich lassen?** Aktuell bewusst öffentlich. Das Repo enthält keine Scrape-Konfiguration. Wenn der Endpunkt nur intern erreichbar sein soll, über Netzwerk oder Service-Token lösen.
+
+**Offen (Qualität):**
+- [ ] **Uncommittete Incident-Arbeit:** 15 Dateien (u. a. `IncidentClosedListener`, `V30__incident_closed.sql`) sind nicht committet. `SecurityConfig.java` enthält dafür noch die Zeile `/api/v1/incidents/closed`.
+- [ ] **Große Klassen aufteilen:** `SkillCatalogService` (1269 Zeilen), `IncidentFeedbackService` (596), `SubmissionService` (585).
+- [ ] **Fehlerbehandlung vereinheitlichen:** 89 Stellen mit `catch (Exception …)`. Einheitlich loggen und als Problem-Details antworten.
+- [ ] **CI-Lücken:** Playwright-E2E, Docker-Build, Backend-Lint und Dependency-/CVE-Scan fehlen in der CI.
 
 ## Stand 29.11.2026
 

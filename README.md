@@ -26,7 +26,7 @@ Zusätzlich integriert:
 ## Schnellstart
 
 ```bash
-docker compose up -d --build     # postgres (pgvector:pg16):5432, backend:8080, portal:4200
+docker compose up -d --build     # postgres (pgvector:pg16, nur 127.0.0.1:5432), backend:8080, portal:4200
 ```
 
 Portal: `http://localhost:4200` (Demo-Login).
@@ -49,6 +49,13 @@ cd frontend
 npx playwright test
 docker compose down -v
 ```
+
+> **CI-Hinweis:** Die GitHub-Actions-Pipeline ist derzeit rot. Der Checkout des privaten Repos `sdlc-contracts` braucht ein Read-Token als Secret. Details und Fix stehen in `TODO.md`.
+
+## Sicherheits-Defaults
+
+- Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, Prometheus-Endpunkt, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`.
+- Unbekannte Datenklassifikationen werden als `RESTRICTED` behandelt.
 
 ## Archivierte Vorgänger-Repositories
 
