@@ -16,7 +16,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
   - Automatischer SSE-Reconnect mit Exponential Backoff im Frontend (`sse-client.ts`).
   - Zweistufige Inline-Bestätigung vor destruktiven Aktionen (Versions-Widerruf, Submission zurückziehen, Skill-Installation entfernen).
 - [x] **Durchgehende Testabdeckung:**
-  - Backend: 531 Tests, voller Lauf am 2026-12-02 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting, Skill-Katalog-Charakterisierung).
+  - Backend: 534 Tests, voller Lauf am 2026-12-03 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting, Skill-Katalog-Charakterisierung).
   - Hinweis: Nach dem Löschen einer Testklasse `target/` aufräumen (`mvn clean`), sonst läuft die kompilierte Klasse noch mit. Das hat hier eine Zahl um 3 aufgeblasen.
   - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
   - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
@@ -37,6 +37,8 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 
 **Entscheidungen:**
 - [ ] **Fehlende Datenklassifikation:** Hat ein Skill eine Modellangabe, aber keine Klassifikation, gilt heute `INTERNAL`. Die 16 Seed-Skills in `V25` haben weder Modell noch Klassifikation, betroffen sind also nur selbst angelegte Skills mit Modellangabe. Vorschlag: `RESTRICTED`, mit Test.
+- [ ] **Audit-Log append-only machen?** `governance_audit_log` erlaubt der Rolle `tpr_app` UPDATE und DELETE. Die Hash-Kette erkennt eine Änderung (`GovernanceAuditChainIntegrationTest`), verhindert sie aber nicht. Vorschlag: `REVOKE UPDATE, DELETE` per Migration; vorher klären, wie die Rolle in Produktion angelegt wird, sonst bricht die Migration.
+- [ ] **Frontmatter-Fehler bei Releases:** `ReleaseService` übernimmt kaputtes YAML im Skill-Header still als leere Metadaten. Strikt machen würde Releases ablehnen, die heute durchgehen. Entscheidung: ablehnen oder weiter tolerieren.
 - [ ] **`/actuator/prometheus` öffentlich lassen?** Aktuell bewusst öffentlich. Das Repo enthält keine Scrape-Konfiguration. Wenn der Endpunkt nur intern erreichbar sein soll, über Netzwerk oder Service-Token lösen.
 
 **Offen (Qualität):**
