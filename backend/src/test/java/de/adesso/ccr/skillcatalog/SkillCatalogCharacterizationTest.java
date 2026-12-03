@@ -235,6 +235,29 @@ class SkillCatalogCharacterizationTest extends BaseIntegrationTest {
                 .expectStatus().isOk();
     }
 
+    @Test
+    void ratingListReturnsItemsAndTotalAfterRating() {
+        client.put().uri("/api/v1/skills/" + SKILL + "/ratings/mine")
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"stars\":5,\"comment\":\"gut\",\"anonymous\":true}")
+                .exchange()
+                .expectStatus().is2xxSuccessful();
+
+        client.get().uri("/api/v1/skills/" + SKILL + "/ratings?page=0&size=10")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.total").value(v -> assertGreaterOrEqual(v, 1))
+                .jsonPath("$.items.length()").value(v -> assertGreaterOrEqual(v, 1));
+
+        client.delete().uri("/api/v1/skills/" + SKILL + "/ratings/mine")
+                .header("Authorization", "Bearer " + TestSeeds.BOB_TOKEN)
+                .exchange()
+                .expectStatus().is2xxSuccessful();
+    }
+
     /** Version the detail endpoint currently selects for the seeded skill. */
     private String selectedVersion() {
         String body = client.get().uri("/api/v1/skills/" + SKILL)
