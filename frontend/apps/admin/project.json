@@ -23,6 +23,11 @@
                                                                 ],
                                                   "tsConfig":  "apps/admin/tsconfig.app.json",
                                                   "inlineStyleLanguage":  "scss",
+                                                  "optimization":  {
+                                                                       "styles":  {
+                                                                                      "inlineCritical":  false
+                                                                                  }
+                                                                   },
                                                   "assets":  [
                                                                  {
                                                                      "glob":  "**/*",
