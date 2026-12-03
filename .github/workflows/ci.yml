@@ -26,18 +26,18 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (Java 21 / Spring Boot)
+    name: Backend (Java 25 / Spring Boot 4.2)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 21
+      - name: Set up Java 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
           cache: maven
 
       # sdlc-contracts v2.1.0 (sdlc-event/v1, sdlc-receipt/v1, sdlc-evidence/v1 types, skill.publish_requested).
