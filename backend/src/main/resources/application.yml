@@ -57,7 +57,7 @@ spring:
     # while the application datasource above connects as the non-superuser tpr_app.
     user: ${SPRING_FLYWAY_USER:tpr}
     password: ${SPRING_FLYWAY_PASSWORD:tpr}
-    # Sets the password of the app role tpr_app (migration V26). Keep it equal to the datasource password.
+    # Sets the password of the app role tpr_app (repeatable migration R__align_app_role_password.sql). Keep it equal to the datasource password.
     placeholders:
       tpr_app_password: ${TPR_APP_PASSWORD:tpr_app}
 
