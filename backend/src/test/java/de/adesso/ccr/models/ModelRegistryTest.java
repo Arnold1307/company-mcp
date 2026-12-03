@@ -116,6 +116,20 @@ class ModelRegistryTest extends BaseIntegrationTest {
     }
 
     @Test
+    void extractClassification_unknownValueFailsClosedToRestricted() {
+        // A typo or an unlisted label must not silently fall back to INTERNAL.
+        String content = """
+                ---
+                classification: geheim
+                model: azure/gpt-4o
+                ---
+                Vertrauliche Analyse...
+                """;
+
+        assertThat(registry.extractClassification(content)).contains(DataClassification.RESTRICTED);
+    }
+
+    @Test
     void validateContentCompliance_passesWhenCompliant() {
         String validContent = """
                 ---
