@@ -16,7 +16,7 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 - **Characterization tests:** `SkillSearchCharacterizationTest` (12 tests) pins sort orders, paging limits, filters and the facet/search consistency.
 - Open decisions in `TODO.md`: append-only audit log (the app role may UPDATE/DELETE `governance_audit_log`), strict frontmatter for releases.
 
-**2026-12-02 — Hardening & Doku (branch `hardening/fail-closed-security-and-docs`, local):**
+**2026-12-02 — Hardening & Doku (branch `hardening/fail-closed-security-and-docs`, pushed 2026-12-03):**
 - **Default-deny:** `SecurityConfig` ends with `anyRequest().denyAll()`. Anonymous requests outside the allowlist get 401. Public on purpose: `/actuator/health/**`, `/actuator/prometheus`, `/llm/**` (controllers check `X-Company-Mcp-Token` themselves), `/error`. Test: `DefaultDenySecurityIntegrationTest`.
 - **Data classification fail-closed:** `ModelRegistryService.extractClassification` maps an unknown label to `RESTRICTED`. A missing label still means `INTERNAL` (open decision, see `TODO.md`).
 - **Dev Postgres** in `docker-compose.yml` is bound to `127.0.0.1:5432`.
