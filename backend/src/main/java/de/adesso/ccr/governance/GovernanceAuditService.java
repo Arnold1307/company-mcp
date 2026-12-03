@@ -155,11 +155,12 @@ public class GovernanceAuditService {
                                 tenant.getId(), status.firstBrokenSeq());
                     }
                 } catch (Exception ex) {
-                    log.debug("Audit chain check skipped for tenant {}: {}", tenant.getId(), ex.getMessage());
+                    // A check that could not run is an operational problem, not a debug detail.
+                    log.error("Audit chain check failed for tenant {}: {}", tenant.getId(), ex.getMessage(), ex);
                 }
             });
         } catch (Exception ex) {
-            log.debug("Audit chain check skipped: {}", ex.getMessage());
+            log.error("Audit chain check could not list tenants: {}", ex.getMessage(), ex);
         }
     }
 
@@ -168,6 +169,8 @@ public class GovernanceAuditService {
             if (details == null || details.isEmpty()) return "{}";
             return canonicalMapper.writeValueAsString(new TreeMap<>(details));
         } catch (Exception e) {
+            // The entry is still recorded (with empty details) so the chain is not interrupted.
+            log.warn("Audit details could not be serialized and were stored as an empty object: {}", e.getMessage());
             return "{}";
         }
     }
