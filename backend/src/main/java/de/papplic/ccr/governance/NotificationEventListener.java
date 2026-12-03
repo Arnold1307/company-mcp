@@ -44,7 +44,7 @@ public class NotificationEventListener {
                 }
             }
         } catch (Exception ex) {
-            log.debug("Notification failed on SubmissionSubmitted: {}", ex.getMessage());
+            log.warn("Notification failed on SubmissionSubmitted: {}", ex.getMessage());
         }
     }
 
@@ -60,7 +60,7 @@ public class NotificationEventListener {
                         "/admin/submissions/" + e.submissionId());
             }
         } catch (Exception ex) {
-            log.debug("Notification failed on SubmissionChangesRequested: {}", ex.getMessage());
+            log.warn("Notification failed on SubmissionChangesRequested: {}", ex.getMessage());
         }
     }
 
@@ -78,7 +78,7 @@ public class NotificationEventListener {
                 }
             }
         } catch (Exception ex) {
-            log.debug("Notification failed on SkillVersionPublished: {}", ex.getMessage());
+            log.warn("Notification failed on SkillVersionPublished: {}", ex.getMessage());
         }
     }
 
@@ -98,7 +98,7 @@ public class NotificationEventListener {
                         "/admin/skills/" + e.skillName());
             }
         } catch (Exception ex) {
-            log.debug("Notification failed on SkillVersionRevoked: {}", ex.getMessage());
+            log.warn("Notification failed on SkillVersionRevoked: {}", ex.getMessage());
         }
     }
 
@@ -125,7 +125,7 @@ public class NotificationEventListener {
                 }
             }
         } catch (Exception ex) {
-            log.debug("Notification failed on SkillIssueReported: {}", ex.getMessage());
+            log.warn("Notification failed on SkillIssueReported: {}", ex.getMessage());
         }
     }
 
