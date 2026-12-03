@@ -164,7 +164,10 @@ public class ModelRegistryService {
         if (matcher.find()) {
             try {
                 return Optional.of(DataClassification.parse(matcher.group(1)));
-            } catch (Exception ignored) {
+            } catch (IllegalArgumentException unknownLabel) {
+                // Fail closed: an unrecognised label is treated as the most restrictive class,
+                // never as INTERNAL (callers default to INTERNAL only when no label is present).
+                return Optional.of(DataClassification.RESTRICTED);
             }
         }
         return Optional.empty();
