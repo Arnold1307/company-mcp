@@ -7,9 +7,9 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <!-- Spring AI 2.0.x is built against Spring Boot 4.x. Keeping the parent on the same
-             line removes the Jackson and Testcontainers pins that were needed on Boot 3.4. -->
-        <version>4.1.2</version>
+        <!-- Spring AI 2.1.x is built against Spring Boot 4.2.x. Keeping the parent on the same
+             line removes manual Jackson and Testcontainers pins. -->
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -20,9 +20,9 @@
     <description>Centralized MCP server for Tools, Prompts, and Resources</description>
 
     <properties>
-        <java.version>21</java.version>
-        <spring-ai.version>2.0.2</spring-ai.version>
-        <springdoc.version>3.1.1</springdoc.version>
+        <java.version>25</java.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
+        <springdoc.version>3.2.1</springdoc.version>
     </properties>
 
     <dependencyManagement>
@@ -34,17 +34,17 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- Align okio with okhttp-jvm 5.3.2 (pulled by spring-boot-starter-opentelemetry)
-                 so spring-ai-openai's transitive okio 3.6.0 does not shadow Okio.socket(Socket). -->
+            <!-- Align okio with okhttp-jvm pulled by spring-boot-starter-opentelemetry
+                 so spring-ai-openai's transitive okio does not shadow Okio.socket(Socket). -->
             <dependency>
                 <groupId>com.squareup.okio</groupId>
                 <artifactId>okio-jvm</artifactId>
-                <version>3.16.4</version>
+                <version>3.18.2</version>
             </dependency>
             <dependency>
                 <groupId>com.squareup.okio</groupId>
                 <artifactId>okio</artifactId>
-                <version>3.16.4</version>
+                <version>3.18.2</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -151,7 +151,7 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-compress</artifactId>
-            <version>1.26.1</version>
+            <version>1.28.0</version>
         </dependency>
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>
@@ -223,21 +223,21 @@
         <dependency>
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>
-            <version>3.13.1</version>
+            <version>3.13.2</version>
             <scope>test</scope>
         </dependency>
-        <!-- PDF-Nachweis (WS-06 T7): HTML aus EvidenceHtmlRenderer rendern. -->
+        <!-- PDF-Nachweis (WS-06 T7): HTML aus EvidenceHtmlRenderer rendern (io.github fork mit PDFBox 3.0.8). -->
         <dependency>
-            <groupId>com.openhtmltopdf</groupId>
+            <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-pdfbox</artifactId>
-            <version>1.0.10</version>
+            <version>1.1.114</version>
         </dependency>
     </dependencies>
 
     <build>
         <plugins>
             <plugin>
-                <!-- WS-21 T3: company-mcp benötigt JDK 21+ und Maven 3.9+ -->
+                <!-- company-mcp benötigt JDK 25+ und Maven 3.9+ -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
                 <version>3.7.0</version>
@@ -250,7 +250,7 @@
                         <configuration>
                             <rules>
                                 <requireJavaVersion>
-                                    <version>[21,)</version>
+                                    <version>[25,)</version>
                                 </requireJavaVersion>
                                 <requireMavenVersion>
                                     <version>[3.9.0,)</version>

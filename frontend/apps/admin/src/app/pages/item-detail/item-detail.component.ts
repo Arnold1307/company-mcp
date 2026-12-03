@@ -138,7 +138,7 @@ export class ItemDetailComponent {
     const currMatch = current.find((c) => c.itemId === it.id || c.name === it.name);
     const simMatch = simulated.find((s) => s.itemId === it.id || s.name === it.name);
 
-    let action: 'NEW' | 'UPDATE' | 'SHADOWED' = 'NEW';
+    let action: 'NEW' | 'UPDATE' | 'SHADOWED';
     if (!simMatch) {
       action = 'SHADOWED';
     } else if (currMatch) {

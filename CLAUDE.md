@@ -2,13 +2,19 @@
 
 **Project:** Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant/project/user scopes.
 
-**Tech Stack:** Java 21 • Spring Boot 4.1.2 • Spring AI 2.0.2 MCP Server • PostgreSQL 16 • Flyway 12 • Spring Security 7 (PAT + OAuth2) • Spring Data JPA (Hibernate 7) • Testcontainers 2 • Angular 22 • Nx 24 • TypeScript 6 • Node 24
+**Tech Stack:** Java 25 • Spring Boot 4.2.0 • Spring AI 2.1.0 MCP Server • PostgreSQL 16 • Flyway 12.11 • Spring Security 7.2 (PAT + OAuth2) • Spring Data JPA (Hibernate 7) • Testcontainers 2 • Angular 22.3 • Nx 24.1 • TypeScript 6 • Node 24
 
 **Status:** Stage 1 complete. Stage 2 in progress. Upgrade and hardening round of 2026-10-24: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`. Stage 1 design: `docs/superpowers/specs/2026-07-23-tpr-platform-stage1-design.md`.
 
 ## Recent Changes (2026-10-24/25)
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
+
+**2026-12-03 — Java 25 / Spring Boot 4.2.0 / Spring AI 2.1.0 / Angular 22.3 & Security-Updates (branch `chore/update-deps-java25-boot42`):**
+- **Backend & Data-Init (`backend/pom.xml`, `data-init/pom.xml`, `backend/Dockerfile`, `.github/workflows/ci.yml`):** Java `21` -> `25` (`eclipse-temurin:25-jre-alpine`, `maven:3.9-eclipse-temurin-25`, Enforcer `[25,)`), `spring-boot-starter-parent` `4.1.2` -> `4.2.0` (Tomcat `11.0.27`, Spring Security `7.2.0`, Flyway `12.11.0`, PostgreSQL `42.7.14`, Netty `4.2.20.Final`), `spring-ai-bom` `2.0.2` -> `2.1.0`, `springdoc-openapi-starter-webmvc-ui` `3.1.1` -> `3.2.1`, `okio`/`okio-jvm` `3.16.4` -> `3.18.2`, `commons-compress` `1.26.1` -> `1.28.0`, `wiremock-standalone` `3.13.1` -> `3.13.2`, EOL `com.openhtmltopdf:openhtmltopdf-pdfbox:1.0.10` ersetzt durch `io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.114` (Apache PDFBox `3.0.8`).
+- **Frontend (`frontend/package.json`, `frontend/package-lock.json`, `item-detail.component.ts`):** Angular `22.3.0`, Nx `24.1.0`, ESLint `10.0.1`, `angular-eslint` `22.8.0`, `typescript-eslint` `^8.74.0`, `@playwright/test` `^1.65.2`; npm `overrides` (`http-proxy-middleware: 4.2.2`, `terser: 5.51.4`, `glob: 14.0.6`, `minimatch: 11.0.9`) schließen alle 21 transitiven devDependency-Advisories (`npm audit` = 0 Vulnerabilities); redundante Zuweisung in `item-detail.component.ts` für ESLint 10 (`no-useless-assignment`) bereinigt.
+- **Nginx Hardening (`frontend/Dockerfile`, `frontend/nginx.conf`):** `nginx:1.28-alpine`, `server_tokens off`, explizite Security-Header (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) auf `server`-Ebene sowie in `location`-Blöcken mit eigenen `add_header`-Direktiven.
+- **Verifikation:** `backend` `mvn -B test` (550 Tests, 0 Failures/Errors, 1 Skipped), `data-init` `mvn -B test` (3 Tests), Frontend `npm audit` (0), `npm run lint` (4/4), `npm test` (5/5), `npm run build` (2/2), Live-Docker-Compose (`tpr-postgres`, `tpr-backend`, `tpr-frontend` healthy), Playwright E2E (`6/6` passed).
 
 **2026-12-03 — Tests & Modul-Aufteilung (branch `hardening/fail-closed-security-and-docs`):**
 - **Audit hash chain tested:** `GovernanceAuditChainIntegrationTest` (3 tests) covers a valid chain after writes, detection of an altered row at that exact `seq`, and the `{}` fallback for unserializable details. The scheduled chain check logs failures at ERROR.
@@ -48,7 +54,7 @@ Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-
 ## Quick Start
 
 ### Prerequisites
-- Java 21 (with `spring.threads.virtual.enabled: true`)
+- Java 25 (with `spring.threads.virtual.enabled: true`)
 - Maven 3.8+ (or use `mvnw`/`mvnw.cmd`)
 - Docker & Docker Compose (for containerized PostgreSQL + app)
 - Git
