@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 public class SkillCatalogController {
 
     private final SkillCatalogService catalogService;
+    private final SkillSearchService searchService;
     private final SkillSocialService socialService;
     private final AiDraftService aiDraftService;
     private final SemanticEmbeddingIndexer embeddingIndexer;
@@ -45,7 +46,7 @@ public class SkillCatalogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size
     ) {
-        return catalogService.search(principal,
+        return searchService.search(principal,
                 new SearchCriteria(q, category, roles, levels, minRating, platform, verified, sort, page, size));
     }
 
@@ -59,13 +60,13 @@ public class SkillCatalogController {
             @RequestParam(required = false) String platform,
             @RequestParam(required = false) Boolean verified
     ) {
-        return catalogService.facets(principal,
+        return searchService.facets(principal,
                 new SearchCriteria(q, null, roles, levels, minRating, platform, verified, null, 0, 100));
     }
 
     @GetMapping("/api/v1/skills/trends")
     public List<TrendDto> trends(@AuthenticationPrincipal TprPrincipal principal) {
-        return catalogService.trends(principal);
+        return searchService.trends(principal);
     }
 
     @PostMapping("/api/v1/skills/ai-draft")
