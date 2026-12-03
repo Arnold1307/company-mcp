@@ -10,6 +10,13 @@
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 
+**2026-12-02 — Hardening & Doku (branch `hardening/fail-closed-security-and-docs`, local):**
+- **Default-deny:** `SecurityConfig` ends with `anyRequest().denyAll()`. Anonymous requests outside the allowlist get 401. Public on purpose: `/actuator/health/**`, `/actuator/prometheus`, `/llm/**` (controllers check `X-Company-Mcp-Token` themselves), `/error`. Test: `DefaultDenySecurityIntegrationTest`.
+- **Data classification fail-closed:** `ModelRegistryService.extractClassification` maps an unknown label to `RESTRICTED`. A missing label still means `INTERNAL` (open decision, see `TODO.md`).
+- **Dev Postgres** in `docker-compose.yml` is bound to `127.0.0.1:5432`.
+- **YAML guard:** `ApplicationYamlTest` rejects duplicate keys in `application.yml` (the cause of the earlier 342 failing integration tests).
+- **CI is red** since 2026-11-27: the private `sdlc-contracts` checkout needs a read token secret (see `TODO.md`).
+
 **Security (2026-11-16):** CSRF protection is active again for browser sessions (OIDC login). `SecurityConfig.requiresCsrfProtection` enforces the `X-XSRF-TOKEN` header for state-changing requests that carry a session and no `Authorization` header. PAT clients (`Bearer ccr_…`) and session-less service calls (`X-Company-Mcp-Token`) are exempt. The Angular client sends the header automatically for relative URLs (Docker and prod); the dev build uses an absolute backend URL, which Angular does not cover. Tests: `CsrfProtectionIntegrationTest`, `SecurityConfigCsrfPolicyTest`.
 
 **Hardening (2026-10-24):** DB-pushed item filtering in `TprItemRepository`; N+1 removed in `TprResolver` (bulk version prefetch); `ProductionSecurityValidator` refuses to boot profiles `prod`/`production` with the default Entra client secret `change-me`, the default DB password `tpr_app` or the default Flyway password `tpr`; RBAC gate on version creation (`403`); length validation in `ItemService.update`. Frontend: PAT self-service (`/admin/tokens`), projects with 1-click `mcpServers` snippets (`/admin/projects`), live hybrid search in the navbar. Windows: `NX_SOCKET_DIR=C:/temp/nx` in `frontend/.env`.
@@ -25,7 +32,7 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
   - **Rate-Limiting Proxy Hardening:** `server.forward-headers-strategy: native` enabled in `application.yml`; `RateLimitingWebFilter` and `RateLimitFilter` use `request.getRemoteAddr()` instead of spoofable raw `X-Forwarded-For` headers.
   - **Native `pgvector` Cosine Search:** `SemanticEmbeddingIndexer.nearestSkills()` executes `1 - (se.embedding <=> cast(? as vector)) >= 0.15` directly in PostgreSQL when `pgvector` is installed, with automatic JSONB fallback.
   - **SSE Reconnect & UX Safety:** `openSseStream` (`sse-client.ts`) supports exponential-backoff reconnect on network/5xx errors; `/admin/skills` syncs filter/pagination state with URL query params; destructive actions (version revoke, submission withdraw, installation uninstall) require two-step inline confirmation; `/admin/evals` supports editing both `mustContain` and `mustNotContain` assertions.
-  - **Verified Test Baseline (2026-12-02):** Backend `mvn test` 509 tests, 0 failures, 0 errors, 1 skipped (after fixing a duplicate `company-mcp:` key in `application.yml`); previous baseline 2026-11-16: 153 tests. Frontend 5 Nx projects (lint + Jest unit tests + production build all green); Playwright E2E (`frontend/e2e/skill-hub.spec.ts`) 6/6 passed against the live Docker Compose stack.
+  - **Verified Test Baseline (2026-12-02):** Backend `mvn test` 515 tests, 0 failures, 0 errors, 1 skipped (full run; includes the default-deny, classification and YAML guard tests); previous baseline 2026-11-16: 153 tests. Frontend 5 Nx projects (lint + Jest unit tests + production build all green); Playwright E2E (`frontend/e2e/skill-hub.spec.ts`) 6/6 passed against the live Docker Compose stack.
 
 Open items: `TODO.md`. Improvement plan: `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`.
 
@@ -146,6 +153,7 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 - **Four-eyes governance:** Submission author cannot approve their own submission (`authorId != reviewerId`); publishing requires an eval attestation and `ADMIN`/`CURATOR` role.
 - **5-minute cache TTL** on resolved sets per (userId, projectId), partitioned by tenant with max-size eviction
 - **Virtual-thread execution** — Spring MVC + JPA operations run directly on Java 21 virtual threads (`spring.threads.virtual.enabled: true`)
+- **Default-deny security:** new endpoints outside `/api/**` are refused for anonymous callers unless listed in `SecurityConfig`. Add an explicit `permitAll` only with a comment that says why it is public.
 
 ---
 
@@ -447,7 +455,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 
 | Service    | Build context | Port           | Runtime |
 |------------|---------------|----------------|---------|
-| `postgres` | image only    | 5432           | `pgvector/pgvector:pg16` |
+| `postgres` | image only    | 127.0.0.1:5432 (loopback only) | `pgvector/pgvector:pg16` |
 | `backend`  | `./backend`   | 8080           | `eclipse-temurin:21-jre` (non-root user `app`) |
 | `frontend` | `./frontend`  | 4200 → 80      | `nginx:1.27-alpine` |
 

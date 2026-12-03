@@ -4,7 +4,18 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Relea
 
 ## [Unveröffentlicht]
 
+### Security
+- **Default-deny (`dc32fca`):** `anyRequest().permitAll()` ist durch `anyRequest().denyAll()` ersetzt. Außerhalb von `/api/**` ist nur explizit Freigegebenes öffentlich: Health-Probe `/actuator/health`, `/actuator/prometheus` (bewusst, das Repo enthält keine Scrape-Konfiguration), `/llm/**` (die Controller prüfen `X-Company-Mcp-Token` selbst) und `/error`. Test: `DefaultDenySecurityIntegrationTest` (3/3).
+- **Datenklassifikation fail-closed (`99a7866`):** Ein vorhandener, aber unbekannter Klassifikationswert (z. B. `geheim` oder ein Tippfehler) wird als `RESTRICTED` gewertet, nicht mehr als `INTERNAL`. Ohne Angabe bleibt das Verhalten unverändert (`INTERNAL`); das ist eine offene Entscheidung, siehe `TODO.md`. Test: `ModelRegistryTest` (19/19).
+- **Dev-Datenbank nur auf Loopback (`7d2132a`):** Postgres in `docker-compose.yml` ist auf `127.0.0.1:5432` gebunden statt auf allen Schnittstellen.
+
+### Fixed
+- **Doppelter Konfigurationsschlüssel (`811c047`):** `company-mcp:` stand zweimal in `application.yml`. Der Spring-Kontext startete nicht, 342 Integrationstests schlugen fehl. Der `incidents`-Block ist in den bestehenden Block verschoben.
+- **Regressionsschutz für die YAML-Datei (`a7b1cd9`):** `ApplicationYamlTest` lädt `application.yml` mit einem strikten SnakeYAML-Loader und lehnt doppelte Schlüssel ab, ohne Datenbank.
+
 ### Changed
+- **sdlc-contracts 2.1.0 (`8d97047`):** `pom.xml` und der CI-Checkout (Tag `v2.1.0`) sind auf 2.1.0 gesetzt. Der Tag liegt in `sdlc-contracts` auf Branch `release/2.1.0` (Commit `de5bf19`). **Die CI ist derzeit rot:** Der Checkout des privaten Repos braucht ein Read-Token als Secret (offen, siehe `TODO.md`).
+- **Doku-Angleichung (`abb1fd9`):** Migrationskommentare verweisen auf `R__align_app_role_password.sql` statt auf die nicht vorhandene V26. Die Migrationsliste in `CLAUDE.md` ist um V28–V30 ergänzt, die Lücken V22 und V26 sind benannt.
 - **Gateway-Alias `test` (`427e881`):** Das Spring-Profil `test` schaltet die vorbereiteten Antworten nicht mehr ein. Der Alias ist nur aktiv, wenn `gateway.test-mode.enabled` wahr ist, und bleibt in den Profilen `prod`, `production` und `kubernetes` aus. Die JSON-Dateien liegen unter `backend/src/test/resources/gateway/fixed-replies/` und nicht mehr auf dem Laufzeit-Classpath. Nachweis: `TestResponseCatalogTest` 7/7, `GatewayStreamingTest` 7/7.
 
 ### Added
