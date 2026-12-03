@@ -10,6 +10,12 @@
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 
+**2026-12-03 — Tests & Modul-Aufteilung (branch `hardening/fail-closed-security-and-docs`):**
+- **Audit hash chain tested:** `GovernanceAuditChainIntegrationTest` (3 tests) covers a valid chain after writes, detection of an altered row at that exact `seq`, and the `{}` fallback for unserializable details. The scheduled chain check logs failures at ERROR.
+- **`SkillCatalogService` split (1269 → 641 lines):** `SkillSocialService` (likes, watches, comments, ratings, issues), `SkillSearchService` (search, facets, trends) and `SkillFileService` (files, diff, ZIP export). The controller calls them directly. Shared helpers and SQL fragments stay in `SkillCatalogService`.
+- **Characterization tests:** `SkillSearchCharacterizationTest` (12 tests) pins sort orders, paging limits, filters and the facet/search consistency.
+- Open decisions in `TODO.md`: append-only audit log (the app role may UPDATE/DELETE `governance_audit_log`), strict frontmatter for releases.
+
 **2026-12-02 — Hardening & Doku (branch `hardening/fail-closed-security-and-docs`, local):**
 - **Default-deny:** `SecurityConfig` ends with `anyRequest().denyAll()`. Anonymous requests outside the allowlist get 401. Public on purpose: `/actuator/health/**`, `/actuator/prometheus`, `/llm/**` (controllers check `X-Company-Mcp-Token` themselves), `/error`. Test: `DefaultDenySecurityIntegrationTest`.
 - **Data classification fail-closed:** `ModelRegistryService.extractClassification` maps an unknown label to `RESTRICTED`. A missing label still means `INTERNAL` (open decision, see `TODO.md`).
