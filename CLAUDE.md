@@ -277,7 +277,7 @@ Changes summary: McpToolProvider.java (+28 lines), McpConfig.java (+25 lines), M
 ### REST API Quality Recommendations (Task 6 Review)
 - Request validation missing (no DTO validation, bare Map<String, String>)
 - Enum parsing not fail-safe (catches enum.valueOf but not JSON deserialization)
-- ~~GlobalExceptionHandler incomplete (no catch-all for generic exceptions)~~ — resolved: `@ExceptionHandler(Exception.class)` logs and answers 500 (code checked 2026-12-02, no dedicated test)
+- ~~GlobalExceptionHandler incomplete (no catch-all for generic exceptions)~~ — resolved: `@ExceptionHandler(Exception.class)` logs and answers 500 (unit test: `GlobalExceptionHandlerTest`)
 - SubscriptionController routing inconsistent (inline paths instead of class-level @RequestMapping)
 
 ---
