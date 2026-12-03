@@ -48,6 +48,10 @@ jobs:
           repository: Arnold1307/sdlc-contracts
           ref: v2.1.0
           path: .contracts
+          # sdlc-contracts is private: the default GITHUB_TOKEN cannot read it. Store a fine-grained
+          # PAT (Contents: read on sdlc-contracts) as the secret CONTRACTS_READ_TOKEN. Without the
+          # secret this checkout keeps failing, as it does today.
+          token: ${{ secrets.CONTRACTS_READ_TOKEN }}
 
       - name: Install shared contracts
         run: mvn -B -q -f .contracts/java/pom.xml install -DskipTests

@@ -31,7 +31,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 - [x] **Raw-SQL geprüft:** kein Injection-Befund. Die `.formatted(...)`-Stelle in `SkillCatalogService` bekommt nur feste Fragmente mit Bind-Parametern.
 
 **Blocker:**
-- [ ] **CI ist seit 27.11. rot.** Der Checkout des privaten Repos `Arnold1307/sdlc-contracts` schlägt mit `Repository not found` fehl, weil das Standard-`GITHUB_TOKEN` keinen Zugriff hat und keine Secrets hinterlegt sind. Fix: Fine-grained PAT (Contents read auf `sdlc-contracts`) als Secret `CONTRACTS_READ_TOKEN` anlegen und in `.github/workflows/ci.yml` als `token:` im Checkout übergeben.
+- [ ] **CI ist seit 27.11. rot.** Der Checkout des privaten Repos `Arnold1307/sdlc-contracts` schlägt mit `Repository not found` fehl, weil das Standard-`GITHUB_TOKEN` keinen Zugriff hat und keine Secrets hinterlegt sind. In `.github/workflows/ci.yml` ist `token: ${{ secrets.CONTRACTS_READ_TOKEN }}` bereits gesetzt. **Offen:** Fine-grained PAT (Contents read auf `sdlc-contracts`) als Repo-Secret `CONTRACTS_READ_TOKEN` anlegen.
 - [ ] **Branches sind nur lokal:** `hardening/fail-closed-security-and-docs` und `fix/config-duplicate-key-contracts-2.1.0` (in `company-mcp`) sowie `release/2.1.0` mit Tag `v2.1.0` (in `sdlc-contracts`, nur lokal committet) noch nicht auf GitHub.
 
 **Entscheidungen:**
@@ -41,7 +41,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 **Offen (Qualität):**
 - [ ] **Uncommittete Incident-Arbeit:** 15 Dateien (u. a. `IncidentClosedListener`, `V30__incident_closed.sql`) sind nicht committet. `SecurityConfig.java` enthält dafür noch die Zeile `/api/v1/incidents/closed`.
 - [ ] **Große Klassen aufteilen:** `SkillCatalogService` (1269 Zeilen), `IncidentFeedbackService` (596), `SubmissionService` (585).
-- [ ] **Fehlerbehandlung vereinheitlichen:** 89 Stellen mit `catch (Exception …)`. Einheitlich loggen und als Problem-Details antworten.
+- [ ] **Fehlerbehandlung prüfen:** `GlobalExceptionHandler` hat bereits eine Catch-all-Regel (`Exception.class`, loggt mit `log.error`), die alten Review-Notizen in CLAUDE.md sind dazu überholt. Offen sind die übrigen 89 `catch (Exception …)`-Stellen im Code: Die meisten sind bewusst, einige schlucken Fehler still (z. B. `ModelRegistryService` vor dem Fix).
 - [ ] **CI-Lücken:** Playwright-E2E, Docker-Build, Backend-Lint und Dependency-/CVE-Scan fehlen in der CI.
 
 ## Stand 29.11.2026
