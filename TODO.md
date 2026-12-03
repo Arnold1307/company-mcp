@@ -40,7 +40,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 
 **Offen (Qualität):**
 - [ ] **Uncommittete Incident-Arbeit:** 15 Dateien (u. a. `IncidentClosedListener`, `V30__incident_closed.sql`) sind nicht committet. `SecurityConfig.java` enthält dafür noch die Zeile `/api/v1/incidents/closed`.
-- [ ] **Große Klassen aufteilen:** `SkillCatalogService` (1269 Zeilen), `IncidentFeedbackService` (596), `SubmissionService` (585).
+- [ ] **Große Klassen aufteilen:** `SkillCatalogService` (1269 Zeilen, über 40 öffentliche Methoden, von etwa zehn Services genutzt), `IncidentFeedbackService` (596), `SubmissionService` (585). **Vorbedingung für `SkillCatalogService`:** Es gibt keinen direkten Test, nur indirekte Abdeckung über die Governance-Integrationstests. Vorher Charakterisierungstests für Suche, Detail, Diff, Bewertungen und Veröffentlichung schreiben.
 - [ ] **Fehlerbehandlung prüfen:** `GlobalExceptionHandler` hat bereits eine Catch-all-Regel (`Exception.class`, loggt mit `log.error`), die alten Review-Notizen in CLAUDE.md sind dazu überholt. Offen sind die übrigen 89 `catch (Exception …)`-Stellen im Code: Die meisten sind bewusst, einige schlucken Fehler still (z. B. `ModelRegistryService` vor dem Fix).
 - [ ] **CI-Lücken:** Playwright-E2E, Docker-Build, Backend-Lint und Dependency-/CVE-Scan fehlen in der CI.
 
