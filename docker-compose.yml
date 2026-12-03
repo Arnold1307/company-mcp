@@ -64,6 +64,10 @@ services:
       KANON_AI_GATEWAY_BASE_URL: ${KANON_AI_GATEWAY_BASE_URL:-}
       KANON_AI_GATEWAY_ALIAS: ${KANON_AI_GATEWAY_ALIAS:-standard}
       KANON_AI_DATA_CLASS: ${KANON_AI_DATA_CLASS:-vertraulich}
+      # Kein OTel-Collector in dieser Compose-Datei; verhindert Connection-Refused-Rauschen auf localhost:4318.
+      MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED: ${OTEL_TRACES_EXPORT_ENABLED:-false}
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: ${OTEL_METRICS_EXPORT_ENABLED:-false}
+      MANAGEMENT_LOGGING_EXPORT_OTLP_ENABLED: ${OTEL_LOGS_EXPORT_ENABLED:-false}
     depends_on:
       postgres:
         condition: service_healthy
