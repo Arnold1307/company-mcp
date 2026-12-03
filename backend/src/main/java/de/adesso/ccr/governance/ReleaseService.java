@@ -318,7 +318,7 @@ public class ReleaseService {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> parseFrontmatter(String content) {
+    static Map<String, Object> parseFrontmatter(String content) {
         if (content == null || !content.stripLeading().startsWith("---")) return Map.of();
         String[] lines = content.split("\\r?\\n", -1);
         int closing = -1;
@@ -338,7 +338,12 @@ public class ReleaseService {
                 map.forEach((k, v) -> clean.put(String.valueOf(k), v));
                 return clean;
             }
-        } catch (Exception ignored) {}
+            if (parsed != null) {
+                log.warn("Skill frontmatter is not a YAML mapping and was ignored");
+            }
+        } catch (Exception ex) {
+            log.warn("Skill frontmatter is not valid YAML and was ignored: {}", ex.getMessage());
+        }
         return Map.of();
     }
 
@@ -360,6 +365,7 @@ public class ReleaseService {
         try {
             return jsonMapper.writeValueAsString(map);
         } catch (Exception e) {
+            log.warn("Release metadata could not be serialized and was stored as an empty object: {}", e.getMessage());
             return "{}";
         }
     }

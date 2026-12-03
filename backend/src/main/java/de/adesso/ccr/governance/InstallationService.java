@@ -18,6 +18,7 @@ import de.adesso.ccr.skillcatalog.SkillCatalogModels.SkillRef;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.VersionRef;
 import de.adesso.ccr.skillcatalog.SkillCatalogService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -31,6 +32,7 @@ import java.time.ZoneOffset;
 import java.util.*;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class InstallationService {
 
@@ -214,7 +216,9 @@ public class InstallationService {
             if (item.hasUpdate() || item.isRevoked()) {
                 try {
                     upgradeSingle(principal, item.id());
-                } catch (Exception ignored) {}
+                } catch (Exception ex) {
+                    log.warn("Upgrade of installation {} skipped in upgradeAll: {}", item.id(), ex.getMessage());
+                }
             }
         }
         return listForScope(principal, scopeKey);

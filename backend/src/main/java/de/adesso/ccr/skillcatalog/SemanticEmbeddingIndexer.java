@@ -136,7 +136,9 @@ public class SemanticEmbeddingIndexer {
                 if (sim >= 0.15) {
                     scored.add(Map.entry((UUID) row.get("skillId"), sim));
                 }
-            } catch (Exception ignored) {}
+            } catch (Exception ex) {
+                log.warn("Stored embedding of skill {} is unreadable and was skipped: {}", row.get("skillId"), ex.getMessage());
+            }
         }
         scored.sort(Map.Entry.<UUID, Double>comparingByValue().reversed());
         for (Map.Entry<UUID, Double> entry : scored) {
