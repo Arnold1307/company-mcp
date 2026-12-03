@@ -29,7 +29,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 - [x] **Postgres nur auf Loopback** im Compose (`7d2132a`).
 - [x] **YAML-Guard-Test** gegen doppelte Schlüssel (`a7b1cd9`).
 - [x] **Doku angeglichen:** Migrationskommentare ohne V26, CLAUDE.md-Migrationsliste bis V30 (`abb1fd9`).
-- [x] **Raw-SQL geprüft:** kein Injection-Befund. Die `.formatted(...)`-Stelle in `SkillCatalogService` bekommt nur feste Fragmente mit Bind-Parametern.
+- [x] **Raw-SQL geprüft:** kein Injection-Befund. Die `.formatted(...)`-Stelle in `SkillSearchService` (FTS-Suche) bekommt nur feste Fragmente; der Suchbegriff läuft als Bind-Parameter.
 
 **Blocker:**
 - [ ] **CI ist seit 27.11. rot.** Der Checkout des privaten Repos `Arnold1307/sdlc-contracts` schlägt mit `Repository not found` fehl, weil das Standard-`GITHUB_TOKEN` keinen Zugriff hat. In `.github/workflows/ci.yml` ist `token: ${{ secrets.CONTRACTS_READ_TOKEN }}` gesetzt. **Erledigt (2026-12-03):** Das PAT ist als Repo-Secret `CONTRACTS_READ_TOKEN` in `Arnold1307/company-mcp` hinterlegt und kann `sdlc-contracts` lesen. **Offen:** Der Lauf bestätigt das erst, wenn der Branch mit der geänderten `ci.yml` auf GitHub liegt.
