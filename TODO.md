@@ -16,7 +16,8 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
   - Automatischer SSE-Reconnect mit Exponential Backoff im Frontend (`sse-client.ts`).
   - Zweistufige Inline-Bestätigung vor destruktiven Aktionen (Versions-Widerruf, Submission zurückziehen, Skill-Installation entfernen).
 - [x] **Durchgehende Testabdeckung:**
-  - Backend: 515 Tests, voller Lauf am 2026-12-02 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting).
+  - Backend: 522 Tests, voller Lauf am 2026-12-02 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting, Skill-Katalog-Charakterisierung).
+  - Hinweis: Nach dem Löschen einer Testklasse `target/` aufräumen (`mvn clean`), sonst läuft die kompilierte Klasse noch mit. Das hat hier eine Zahl um 3 aufgeblasen.
   - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
   - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
 
@@ -40,7 +41,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 
 **Offen (Qualität):**
 - [ ] **Uncommittete Incident-Arbeit:** 15 Dateien (u. a. `IncidentClosedListener`, `V30__incident_closed.sql`) sind nicht committet. `SecurityConfig.java` enthält dafür noch die Zeile `/api/v1/incidents/closed`.
-- [ ] **Große Klassen aufteilen:** `SkillCatalogService` (1269 Zeilen, über 40 öffentliche Methoden, von etwa zehn Services genutzt), `IncidentFeedbackService` (596), `SubmissionService` (585). **Vorbedingung für `SkillCatalogService`:** Es gibt keinen direkten Test, nur indirekte Abdeckung über die Governance-Integrationstests. Vorher Charakterisierungstests für Suche, Detail, Diff, Bewertungen und Veröffentlichung schreiben.
+- [ ] **Große Klassen aufteilen:** `SkillCatalogService` (1269 Zeilen, über 40 öffentliche Methoden, von etwa zehn Services genutzt), `IncidentFeedbackService` (596), `SubmissionService` (585). **Vorbedingung für `SkillCatalogService`:** Teilweise erfüllt. `SkillCatalogCharacterizationTest` (8 Tests, grün) deckt Detail, 404, Auth, Like, Watch, Kommentar, Rating und ZIP-Export über die REST-Grenze ab. **Noch offen:** Dateien und Dateiinhalt, Diff (braucht eine Seed-Skill mit zwei Versionen), Usage, Issues, Veröffentlichung und Anlage eines Skills.
 - [ ] **Fehlerbehandlung prüfen:** `GlobalExceptionHandler` hat bereits eine Catch-all-Regel (`Exception.class`, loggt mit `log.error`), die alten Review-Notizen in CLAUDE.md sind dazu überholt. Offen sind die übrigen 89 `catch (Exception …)`-Stellen im Code: Die meisten sind bewusst, einige schlucken Fehler still (z. B. `ModelRegistryService` vor dem Fix).
 - [ ] **CI-Lücken:** Playwright-E2E, Docker-Build, Backend-Lint und Dependency-/CVE-Scan fehlen in der CI.
 
