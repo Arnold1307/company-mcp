@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 public class SkillCatalogController {
 
     private final SkillCatalogService catalogService;
+    private final SkillSocialService socialService;
     private final AiDraftService aiDraftService;
     private final SemanticEmbeddingIndexer embeddingIndexer;
     private final RBACAuthorizer rbac;
@@ -166,7 +167,7 @@ public class SkillCatalogController {
             @PathVariable String name,
             @RequestParam(required = false) String scope
     ) {
-        catalogService.setWatch(principal, name, scope, true);
+        socialService.setWatch(principal, name, scope, true);
     }
 
     @DeleteMapping("/api/v1/skills/{name}/watch")
@@ -176,7 +177,7 @@ public class SkillCatalogController {
             @PathVariable String name,
             @RequestParam(required = false) String scope
     ) {
-        catalogService.setWatch(principal, name, scope, false);
+        socialService.setWatch(principal, name, scope, false);
     }
 
     @PostMapping("/api/v1/skills/{name}/like")
@@ -185,7 +186,7 @@ public class SkillCatalogController {
             @PathVariable String name,
             @RequestParam(required = false) String scope
     ) {
-        return catalogService.toggleLike(principal, name, scope);
+        return socialService.toggleLike(principal, name, scope);
     }
 
     @GetMapping("/api/v1/skills/{name}/comments")
@@ -194,7 +195,7 @@ public class SkillCatalogController {
             @PathVariable String name,
             @RequestParam(required = false) String scope
     ) {
-        return catalogService.listComments(principal, name, scope);
+        return socialService.listComments(principal, name, scope);
     }
 
     @PostMapping("/api/v1/skills/{name}/comments")
@@ -205,7 +206,7 @@ public class SkillCatalogController {
             @RequestParam(required = false) String scope,
             @Valid @RequestBody CreateCommentRequest request
     ) {
-        return catalogService.addComment(principal, name, scope, request);
+        return socialService.addComment(principal, name, scope, request);
     }
 
     @GetMapping("/api/v1/skills/{name}/ratings")
@@ -216,7 +217,7 @@ public class SkillCatalogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return catalogService.listRatings(principal, name, scope, Math.max(0, page), Math.min(Math.max(1, size), 100));
+        return socialService.listRatings(principal, name, scope, Math.max(0, page), Math.min(Math.max(1, size), 100));
     }
 
     @GetMapping("/api/v1/skills/{name}/ratings/summary")
@@ -225,7 +226,7 @@ public class SkillCatalogController {
             @PathVariable String name,
             @RequestParam(required = false) String scope
     ) {
-        return catalogService.ratingSummary(principal, name, scope);
+        return socialService.ratingSummary(principal, name, scope);
     }
 
     @PutMapping("/api/v1/skills/{name}/ratings/mine")
@@ -235,7 +236,7 @@ public class SkillCatalogController {
             @RequestParam(required = false) String scope,
             @Valid @RequestBody RateRequest request
     ) {
-        return catalogService.rate(principal, name, scope, request);
+        return socialService.rate(principal, name, scope, request);
     }
 
     @DeleteMapping("/api/v1/skills/{name}/ratings/mine")
@@ -245,7 +246,7 @@ public class SkillCatalogController {
             @PathVariable String name,
             @RequestParam(required = false) String scope
     ) {
-        catalogService.deleteRating(principal, name, scope);
+        socialService.deleteRating(principal, name, scope);
     }
 
     @PostMapping("/api/v1/skills/{name}/issues")
@@ -256,7 +257,7 @@ public class SkillCatalogController {
             @RequestParam(required = false) String scope,
             @Valid @RequestBody IssueRequest request
     ) {
-        catalogService.reportIssue(principal, name, scope, request.text());
+        socialService.reportIssue(principal, name, scope, request.text());
     }
 
     // -------------------------------------------------------------------------
