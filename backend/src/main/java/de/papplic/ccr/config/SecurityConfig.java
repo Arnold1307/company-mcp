@@ -84,7 +84,13 @@ public class SecurityConfig {
                         // Rule proposals intake supports ServiceTokenGuard (X-Company-Mcp-Token) OR authenticated RBAC user
                         .requestMatchers(HttpMethod.POST, "/api/v1/rule-proposals").permitAll()
                         .requestMatchers("/api/**").authenticated()
-                        .anyRequest().permitAll())
+                        // Default-deny: everything not listed above is refused for anonymous callers.
+                        // Public on purpose: container health probe and Prometheus scrape endpoint
+                        // (the repo has no scrape config, so /actuator/prometheus is a conscious exposure),
+                        // /llm/** (each controller checks X-Company-Mcp-Token itself), and the error page.
+                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
+                        .requestMatchers("/llm/**", "/error").permitAll()
+                        .anyRequest().denyAll())
                 .oauth2Login(oauth2 -> oauth2
                         .authorizationEndpoint(ae -> ae.authorizationRequestResolver(authorizationRequestResolver)))
                 // Keep the REST API stateless-token friendly: unauthenticated /api/** calls
