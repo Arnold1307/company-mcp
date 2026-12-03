@@ -135,7 +135,7 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 ### Data Flow
 1. **Request** → Spring Security extracts PAT token or OAuth2 session (with CSRF check on session-authenticated mutations)
 2. **Auth** → `PatAuthenticationManager` validates token hash, loads user/roles, activates RLS tenant context
-3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant across all V1–V25 tables
+3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant across all tenant tables (V1–V30)
 4. **Resolver / Services** → Computes effective item set (`USER > PROJECT > TENANT`) or executes governed skill workflows
 5. **Response** → REST API, SSE stream, or MCP tools return resolved items/events
 
@@ -221,6 +221,10 @@ cd frontend && npx nx run-many --target=test --all
 - **R__align_app_role_password.sql (repeatable):** Sets the password of `tpr_app` from `TPR_APP_PASSWORD` (Flyway placeholder `tpr_app_password`, default `tpr_app`). Re-runs whenever the configured password changes, so it also applies to existing databases.
 - **V24__consolidated_skill_governance_schema.sql / V25__seed_consolidated_skills.sql:** Consolidated skill-platform schema (catalog, personal skills, discover, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain; `FORCE` RLS) and its seed data
 - **V27__tenant_service_tokens.sql:** `tpr_service_token` (RLS, token stored as SHA-256 hash only) and the SECURITY DEFINER function `tpr_resolve_service_token(hash)`, which maps a presented token to its tenant before a tenant context exists
+- **V28__rule_proposal_source_company_brain.sql:** Rule-proposal source moves from the former wiki to company-brain (ADR-003)
+- **V29__regression_run.sql:** Regression runs for model changes (`model.changed`) and skill publishing (`skill.publish_requested`, WS-11)
+- **V30__incident_closed.sql:** Incident close-back channel (`incident.closed`, WS-10): idempotent storage per tenant and event/incident
+- **Gaps:** there is no V22 and no V26 file. The app-role password is set only by `R__align_app_role_password.sql`.
 
 ### RLS Policies
 - **ENABLE + FORCE** on: project, app_user, role_binding, tpr_item, tpr_item_version, subscription, tpr_usage
@@ -414,7 +418,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 │   │   └── oauth2/  search/  telemetry/
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/{V1..V25,R}__*.sql
+│   │   └── db/migration/{V1..V30,R}__*.sql (no V22, V26)
 │   ├── src/test/java/de/adesso/ccr/
 │   │   ├── BaseIntegrationTest.java
 │   │   ├── TestSeeds.java

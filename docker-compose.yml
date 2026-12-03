@@ -43,7 +43,7 @@ services:
       # Application connects as the non-superuser role (RLS enforced). The role is
       # provisioned by Flyway migration V5, which runs as the superuser below.
       SPRING_DATASOURCE_USERNAME: tpr_app
-      # Set on the role by migration V26. Dev default only; override via environment or .env.
+      # Set on the role by the repeatable migration R__align_app_role_password.sql. Dev default only; override via environment or .env.
       SPRING_DATASOURCE_PASSWORD: ${TPR_APP_PASSWORD:-tpr_app}
       TPR_APP_PASSWORD: ${TPR_APP_PASSWORD:-tpr_app}
       # Flyway performs schema management (DDL + role provisioning) as the superuser.

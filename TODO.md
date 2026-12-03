@@ -16,7 +16,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
   - Automatischer SSE-Reconnect mit Exponential Backoff im Frontend (`sse-client.ts`).
   - Zweistufige Inline-Bestätigung vor destruktiven Aktionen (Versions-Widerruf, Submission zurückziehen, Skill-Installation entfernen).
 - [x] **Durchgehende Testabdeckung:**
-  - Backend: 36 Testklassen (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Rate-Limiting).
+  - Backend: 509 Tests in 99 Testdateien, Stand 2026-12-02 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting).
   - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
   - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
 
