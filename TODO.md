@@ -31,7 +31,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 - [x] **Raw-SQL geprüft:** kein Injection-Befund. Die `.formatted(...)`-Stelle in `SkillCatalogService` bekommt nur feste Fragmente mit Bind-Parametern.
 
 **Blocker:**
-- [ ] **CI ist seit 27.11. rot.** Der Checkout des privaten Repos `Arnold1307/sdlc-contracts` schlägt mit `Repository not found` fehl, weil das Standard-`GITHUB_TOKEN` keinen Zugriff hat und keine Secrets hinterlegt sind. In `.github/workflows/ci.yml` ist `token: ${{ secrets.CONTRACTS_READ_TOKEN }}` bereits gesetzt. **Offen:** Fine-grained PAT (Contents read auf `sdlc-contracts`) als Repo-Secret `CONTRACTS_READ_TOKEN` anlegen.
+- [ ] **CI ist seit 27.11. rot.** Der Checkout des privaten Repos `Arnold1307/sdlc-contracts` schlägt mit `Repository not found` fehl, weil das Standard-`GITHUB_TOKEN` keinen Zugriff hat. In `.github/workflows/ci.yml` ist `token: ${{ secrets.CONTRACTS_READ_TOKEN }}` gesetzt. **Erledigt (2026-12-03):** Das PAT ist als Repo-Secret `CONTRACTS_READ_TOKEN` in `Arnold1307/company-mcp` hinterlegt und kann `sdlc-contracts` lesen. **Offen:** Der Lauf bestätigt das erst, wenn der Branch mit der geänderten `ci.yml` auf GitHub liegt.
 - [ ] **Branches sind nur lokal:** `hardening/fail-closed-security-and-docs` und `fix/config-duplicate-key-contracts-2.1.0` (in `company-mcp`) sowie `release/2.1.0` mit Tag `v2.1.0` (in `sdlc-contracts`, nur lokal committet) noch nicht auf GitHub.
 
 **Entscheidungen:**
