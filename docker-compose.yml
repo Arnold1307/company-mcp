@@ -13,7 +13,8 @@ services:
     image: pgvector/pgvector:pg16
     container_name: tpr-postgres
     ports:
-      - "5432:5432"
+      # Bound to loopback only: the dev password is a known default, never expose it on the LAN.
+      - "127.0.0.1:5432:5432"
     environment:
       POSTGRES_DB: tpr
       POSTGRES_USER: tpr
