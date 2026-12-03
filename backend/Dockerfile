@@ -10,6 +10,7 @@ WORKDIR /build
 COPY --from=sdlc_m2 / /root/.m2/repository/de/sdlc/
 RUN find /root/.m2/repository/de/sdlc -name '_remote.repositories' -delete || true
 COPY pom.xml .
+COPY checkstyle.xml .
 COPY src ./src
 RUN mvn clean package -DskipTests -q
 
