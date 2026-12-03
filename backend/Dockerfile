@@ -5,7 +5,7 @@
 # under de/sdlc). The context is only read here, so no separate scratch stage is needed.
 
 # Stage 1: Build
-FROM maven:3.9-eclipse-temurin-21 AS builder
+FROM maven:3.9-eclipse-temurin-25 AS builder
 WORKDIR /build
 COPY --from=sdlc_m2 / /root/.m2/repository/de/sdlc/
 RUN find /root/.m2/repository/de/sdlc -name '_remote.repositories' -delete || true
@@ -14,7 +14,7 @@ COPY src ./src
 RUN mvn clean package -DskipTests -q
 
 # Stage 2: Runtime
-FROM eclipse-temurin:21-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 # Run as an unprivileged user; the app writes nothing to disk outside /tmp.
 RUN addgroup -S app && adduser -S -G app app
 WORKDIR /app
