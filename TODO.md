@@ -16,7 +16,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
   - Automatischer SSE-Reconnect mit Exponential Backoff im Frontend (`sse-client.ts`).
   - Zweistufige Inline-Bestätigung vor destruktiven Aktionen (Versions-Widerruf, Submission zurückziehen, Skill-Installation entfernen).
 - [x] **Durchgehende Testabdeckung:**
-  - Backend: 534 Tests, voller Lauf am 2026-12-03 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting, Skill-Katalog-Charakterisierung).
+  - Backend: 546 Tests, voller Lauf am 2026-12-03 (Unit- & Testcontainers-Integrationstests inkl. RLS, Governance-Lifecycle, CSRF, Default-Deny, Rate-Limiting, Skill-Katalog-Charakterisierung).
   - Hinweis: Nach dem Löschen einer Testklasse `target/` aufräumen (`mvn clean`), sonst läuft die kompilierte Klasse noch mit. Das hat hier eine Zahl um 3 aufgeblasen.
   - Frontend: Alle 5 Nx-Projekte (`admin`, `shared-api`, `shared-auth`, `shared-types`, `shared-ui`) mit Jest-Tests und ESLint grün.
   - E2E: 6 Playwright-Tests (`frontend/e2e/skill-hub.spec.ts`) gegen den vollen Docker-Compose-Stack verifiziert.
@@ -43,7 +43,7 @@ Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANO
 
 **Offen (Qualität):**
 - [ ] **Uncommittete Incident-Arbeit:** 15 Dateien (u. a. `IncidentClosedListener`, `V30__incident_closed.sql`) sind nicht committet. `SecurityConfig.java` enthält dafür noch die Zeile `/api/v1/incidents/closed`.
-- [~] **Große Klassen aufteilen:** Erster Schnitt erledigt: Watches, Likes, Kommentare, Bewertungen und Issues liegen in `SkillSocialService` (295 Zeilen). `SkillCatalogService` ist von 1269 auf 1029 Zeilen gesunken. Offen: `SkillCatalogService` weiter zerlegen (Suche, Versionen/Dateien, Veröffentlichung), `IncidentFeedbackService` (596), `SubmissionService` (585). Die Tests dafür: `SkillCatalogCharacterizationTest` (14), `SkillCatalogVersionCharacterizationTest` (3) und die Governance-Integration.
+- [~] **Große Klassen aufteilen:** `SkillCatalogService` ist von 1269 auf 721 Zeilen gesunken. Ausgelagert: Watches, Likes, Kommentare, Bewertungen und Issues nach `SkillSocialService` (295 Zeilen), Suche, Facetten und Trends nach `SkillSearchService` (345 Zeilen). Offen: Versionen/Dateien und Veröffentlichung aus `SkillCatalogService` lösen, außerdem `IncidentFeedbackService` (596) und `SubmissionService` (585). Die Tests dafür: `SkillCatalogCharacterizationTest` (14), `SkillCatalogVersionCharacterizationTest` (3), `SkillSearchCharacterizationTest` (12) und die Governance-Integration.
 - [ ] **Fehlerbehandlung prüfen:** `GlobalExceptionHandler` hat bereits eine Catch-all-Regel (`Exception.class`, loggt mit `log.error`), die alten Review-Notizen in CLAUDE.md sind dazu überholt. Offen sind die übrigen 89 `catch (Exception …)`-Stellen im Code: Die meisten sind bewusst, einige schlucken Fehler still (z. B. `ModelRegistryService` vor dem Fix).
 - [ ] **CI-Lücken:** Playwright-E2E, Docker-Build, Backend-Lint und Dependency-/CVE-Scan fehlen in der CI.
 
