@@ -23,6 +23,7 @@ public class SkillCatalogController {
 
     private final SkillCatalogService catalogService;
     private final SkillSearchService searchService;
+    private final SkillFileService fileService;
     private final SkillSocialService socialService;
     private final AiDraftService aiDraftService;
     private final SemanticEmbeddingIndexer embeddingIndexer;
@@ -108,7 +109,7 @@ public class SkillCatalogController {
             @PathVariable String version,
             @RequestParam(required = false) String scope
     ) {
-        return catalogService.listFiles(principal, name, scope, version);
+        return fileService.listFiles(principal, name, scope, version);
     }
 
     @GetMapping("/api/v1/skills/{name}/versions/{version}/file")
@@ -119,7 +120,7 @@ public class SkillCatalogController {
             @RequestParam String path,
             @RequestParam(required = false) String scope
     ) {
-        return catalogService.getFileContent(principal, name, scope, version, path);
+        return fileService.getFileContent(principal, name, scope, version, path);
     }
 
     @GetMapping("/api/v1/skills/{name}/diff")
@@ -130,7 +131,7 @@ public class SkillCatalogController {
             @RequestParam String to,
             @RequestParam(required = false) String scope
     ) {
-        return catalogService.diff(principal, name, scope, from, to);
+        return fileService.diff(principal, name, scope, from, to);
     }
 
     @GetMapping("/api/v1/skills/{name}/usage")
@@ -150,7 +151,7 @@ public class SkillCatalogController {
             @RequestParam(required = false) String scope,
             @RequestParam(required = false) String version
     ) {
-        byte[] zip = catalogService.exportSkillZip(principal, name, scope, version);
+        byte[] zip = fileService.exportSkillZip(principal, name, scope, version);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + "-bundle.zip\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
