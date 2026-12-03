@@ -10,7 +10,7 @@
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 
-**2026-12-03 — Java 25 / Spring Boot 4.2.0 / Spring AI 2.1.0 / Angular 22.3 & Security-Updates (branch `chore/update-deps-java25-boot42`):**
+**2026-12-03 — Java 25 / Spring Boot 4.2.0 / Spring AI 2.1.0 / Angular 22.3 & Security-Updates (branch `chore/update-deps-java25-boot42`, Commits `515f70a` und `84cb18e`, nicht gepusht):**
 - **Backend & Data-Init (`backend/pom.xml`, `data-init/pom.xml`, `backend/Dockerfile`, `.github/workflows/ci.yml`):** Java `21` -> `25` (`eclipse-temurin:25-jre-alpine`, `maven:3.9-eclipse-temurin-25`, Enforcer `[25,)`), `spring-boot-starter-parent` `4.1.2` -> `4.2.0` (Tomcat `11.0.27`, Spring Security `7.2.0`, Flyway `12.11.0`, PostgreSQL `42.7.14`, Netty `4.2.20.Final`), `spring-ai-bom` `2.0.2` -> `2.1.0`, `springdoc-openapi-starter-webmvc-ui` `3.1.1` -> `3.2.1`, `okio`/`okio-jvm` `3.16.4` -> `3.18.2`, `commons-compress` `1.26.1` -> `1.28.0`, `wiremock-standalone` `3.13.1` -> `3.13.2`, EOL `com.openhtmltopdf:openhtmltopdf-pdfbox:1.0.10` ersetzt durch `io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.114` (Apache PDFBox `3.0.8`).
 - **Frontend (`frontend/package.json`, `frontend/package-lock.json`, `item-detail.component.ts`):** Angular `22.3.0`, Nx `24.1.0`, ESLint `10.0.1`, `angular-eslint` `22.8.0`, `typescript-eslint` `^8.74.0`, `@playwright/test` `^1.65.2`; npm `overrides` (`http-proxy-middleware: 4.2.2`, `terser: 5.51.4`, `glob: 14.0.6`, `minimatch: 11.0.9`) schließen alle 21 transitiven devDependency-Advisories (`npm audit` = 0 Vulnerabilities); redundante Zuweisung in `item-detail.component.ts` für ESLint 10 (`no-useless-assignment`) bereinigt.
 - **Nginx Hardening (`frontend/Dockerfile`, `frontend/nginx.conf`):** `nginx:1.28-alpine`, `server_tokens off`, explizite Security-Header (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) auf `server`-Ebene sowie in `location`-Blöcken mit eigenen `add_header`-Direktiven. Zusätzlich `Content-Security-Policy` für die SPA-Auslieferung (Index und Fallback, nicht für Backend-Routen wegen Swagger UI). Damit die Policy ohne `'unsafe-inline'` für Skripte auskommt, setzt der Admin-Build `optimization.styles.inlineCritical: false` (`apps/admin/project.json`), sonst würde Beasties ein Inline-Skript erzeugen. Geprüft: Browser-Probe auf sechs Admin-Seiten ohne CSP-Verletzung, E2E 6/6.
@@ -165,7 +165,7 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 - **Immutable versions:** DRAFT → PUBLISHED → DEPRECATED → ARCHIVED (only one PUBLISHED per channel)
 - **Four-eyes governance:** Submission author cannot approve their own submission (`authorId != reviewerId`); publishing requires an eval attestation and `ADMIN`/`CURATOR` role.
 - **5-minute cache TTL** on resolved sets per (userId, projectId), partitioned by tenant with max-size eviction
-- **Virtual-thread execution** — Spring MVC + JPA operations run directly on Java 21 virtual threads (`spring.threads.virtual.enabled: true`)
+- **Virtual-thread execution** — Spring MVC + JPA operations run directly on Java 25 virtual threads (`spring.threads.virtual.enabled: true`)
 - **Default-deny security:** new endpoints outside `/api/**` are refused for anonymous callers unless listed in `SecurityConfig`. Add an explicit `permitAll` only with a comment that says why it is public.
 
 ---
@@ -430,7 +430,7 @@ Backend and frontend are strictly separated: each owns its folder, its build
 tooling, and its Dockerfile. Neither build depends on the other.
 
 ```
-├── backend/                       # Spring Boot 4.1.2 — MCP server + REST API + Skill Governance
+├── backend/                       # Spring Boot 4.2.0 — MCP server + REST API + Skill Governance
 │   ├── src/main/java/de/adesso/ccr/
 │   │   ├── TprPlatformApplication.java
 │   │   ├── config/  iam/  catalog/  resolution/  mcp/  portal/
@@ -503,12 +503,12 @@ same-origin + demo login) or `production` (no seed tokens).
 - **Implementation Plan:** `docs/superpowers/plans/2026-07-23-tpr-platform-stage1.md`
 - **SDD Progress:** `.superpowers/sdd/progress.md`
 - **Spring AI MCP Server:** https://github.com/spring-projects/spring-ai
-- **Spring Boot 4.1.2:** https://spring.io/projects/spring-boot
+- **Spring Boot 4.2.0:** https://spring.io/projects/spring-boot
 - **PostgreSQL Row-Level Security:** https://www.postgresql.org/docs/current/ddl-rowsecurity.html
-- **Java 21 Virtual Threads:** https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html
+- **Java Virtual Threads (JEP 444):** https://docs.oracle.com/en/java/javase/21/core/virtual-threads.html
 
 ---
 
-**Last Updated:** 2026-11-16  
+**Last Updated:** 2026-12-03  
 **Author:** Claude Code (Subagent-Driven Development)  
 **Status:** Stage 1 complete; Stage 2 in progress; hardening and feature rounds 2026-10-24/25 (see Recent Changes)

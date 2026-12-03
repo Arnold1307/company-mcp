@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 16.11.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Spring Boot 4.1.2 + Spring AI 2.0.2 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22 + Nx 24).
+**Stand 03.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.0 + Spring AI 2.1.0 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1).
 Zusätzlich integriert:
 - **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
 - **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
@@ -14,7 +14,7 @@ Zusätzlich integriert:
 
 ## Basisfunktionen (company-mcp)
 
-- MCP-Server (Spring AI 2.0.2) mit den Meta-Tools `skill_search` und `load_skill` sowie dynamischer Projekt-/Scope-Auflösung (`/mcp/t/{tenantSlug}/p/{projectSlug}`)
+- MCP-Server (Spring AI 2.1.0) mit den Meta-Tools `skill_search` und `load_skill` sowie dynamischer Projekt-/Scope-Auflösung (`/mcp/t/{tenantSlug}/p/{projectSlug}`)
 - Katalog für Items und Versionen mit Lebenszyklus `DRAFT` → `PUBLISHED` → `DEPRECATED` → `ARCHIVED`, Versionsvergleich (Diff), Export und Import als Bundle, Paginierung
 - Abos (Opt-in/Opt-out) je Person, Auflösung des wirksamen Satzes mit Vorschau im Portal
 - Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
@@ -56,6 +56,8 @@ docker compose down -v
 
 - Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, Prometheus-Endpunkt, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`.
 - Unbekannte Datenklassifikationen werden als `RESTRICTED` behandelt.
+- Das Portal (nginx) setzt eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
+- Die Compose-Datei schaltet den OTLP-Export aus, weil kein Collector im Stack läuft (`OTEL_*_EXPORT_ENABLED=false` als Standard).
 
 ## Archivierte Vorgänger-Repositories
 

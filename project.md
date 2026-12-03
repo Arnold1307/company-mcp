@@ -2,8 +2,8 @@
 
 **Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant / project / user scopes.**
 
-- **Backend** — Spring Boot 4.1.2 · Spring AI 2.0.2 MCP · PostgreSQL 16 · Flyway 12 · PAT + OAuth2 auth · Java 21
-- **Frontend** — Angular 22 · Nx 24 · TypeScript 6 · Node 24 (Build) · Docker (nginx reverse-proxy)
+- **Backend** — Spring Boot 4.2.0 · Spring AI 2.1.0 MCP · PostgreSQL 16 · Flyway 12 · PAT + OAuth2 auth · Java 25
+- **Frontend** — Angular 22.3 · Nx 24.1 · TypeScript 6 · Node 24 (Build) · Docker (nginx 1.28 reverse-proxy, CSP für die SPA)
 - **Status** — Stage 2 active. Upgrade and hardening round: see `docs/superpowers/plans/2026-10-24-tpr-improvement-plan.md`
 
 ---
