@@ -26,6 +26,7 @@ public class SkillFileService {
     private final TenantTx tenantTx;
     private final SkillBundleService bundleService;
     private final SkillCatalogService catalog;
+    private final SkillVersionService versions;
 
     public List<FileDto> listFiles(TprPrincipal principal, String name, String scopeKey, String versionParam) {
         SkillRef skill = catalog.resolveVisibleOrThrow(principal, name, scopeKey);
@@ -43,7 +44,7 @@ public class SkillFileService {
     public FileContentDto getFileContent(TprPrincipal principal, String name, String scopeKey, String versionParam, String path) {
         SkillRef skill = catalog.resolveVisibleOrThrow(principal, name, scopeKey);
         VersionRef v = findVersionOrNotFound(principal.tenantId(), skill.id(), versionParam);
-        return catalog.files(principal.tenantId(), v.id()).stream()
+        return versions.files(principal.tenantId(), v.id()).stream()
                 .filter(f -> f.path().equals(path))
                 .findFirst()
                 .map(f -> new FileContentDto(f.path(), f.mediaType(), f.content()))
@@ -73,9 +74,9 @@ public class SkillFileService {
         SkillRef skill = catalog.resolveVisibleOrThrow(principal, name, scopeKey);
         VersionRef v = versionParam != null && !versionParam.isBlank()
                 ? findVersionOrNotFound(principal.tenantId(), skill.id(), versionParam)
-                : catalog.latestPublished(principal.tenantId(), skill.id(), true)
+                : versions.latestPublished(principal.tenantId(), skill.id(), true)
                         .orElseThrow(() -> new NotFoundException("Keine veröffentlichte Version gefunden."));
-        List<SkillFileRef> fileList = catalog.files(principal.tenantId(), v.id());
+        List<SkillFileRef> fileList = versions.files(principal.tenantId(), v.id());
         Map<String, String> map = new LinkedHashMap<>();
         for (SkillFileRef f : fileList) {
             map.put(f.path(), f.content() != null ? f.content() : "");
@@ -86,7 +87,7 @@ public class SkillFileService {
     private VersionRef findVersionOrNotFound(UUID tenantId, UUID skillId, String versionParam) {
         try {
             SemVer parsed = SemVer.parse(versionParam);
-            return catalog.versions(tenantId, skillId).stream()
+            return versions.versions(tenantId, skillId).stream()
                     .filter(v -> SkillCatalogService.safeSemVer(v.version()).equals(parsed))
                     .findFirst()
                     .orElseThrow(() -> new NotFoundException("Diese Version gibt es nicht: " + versionParam));
@@ -97,7 +98,7 @@ public class SkillFileService {
 
     private Map<String, String> fileMap(UUID tenantId, UUID versionId) {
         Map<String, String> m = new HashMap<>();
-        for (SkillFileRef f : catalog.files(tenantId, versionId)) {
+        for (SkillFileRef f : versions.files(tenantId, versionId)) {
             m.put(f.path(), f.content() == null ? "" : f.content());
         }
         return m;

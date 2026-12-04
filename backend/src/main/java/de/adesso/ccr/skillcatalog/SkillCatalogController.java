@@ -22,6 +22,7 @@ import java.util.concurrent.CompletableFuture;
 public class SkillCatalogController {
 
     private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final SkillSearchService searchService;
     private final SkillFileService fileService;
     private final SkillSocialService socialService;
@@ -85,7 +86,7 @@ public class SkillCatalogController {
             @Valid @RequestBody CreateSkillRequest request
     ) {
         rbac.requireAnyRole(principal, Role.EDITOR, Role.CURATOR, Role.ADMIN, Role.PLATFORM_ADMIN);
-        return catalogService.createDirectSkill(principal, request);
+        return versionService.createDirectSkill(principal, request);
     }
 
     // -------------------------------------------------------------------------

@@ -13,7 +13,7 @@ import de.adesso.ccr.org.OrgModels.CategoryDto;
 import de.adesso.ccr.org.OrgService;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.CreateSkillRequest;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
-import de.adesso.ccr.skillcatalog.SkillCatalogService;
+import de.adesso.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -30,7 +30,7 @@ public class DiscoverService {
     private final JdbcClient jdbc;
     private final TenantTx tenantTx;
     private final GitProviderService gitProviderService;
-    private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final OrgService orgService;
     private final RBACAuthorizer rbac;
     private final Clock clock;
@@ -181,7 +181,7 @@ public class DiscoverService {
         if (slug.isEmpty()) slug = "imported-skill";
         if (slug.length() < 3) slug = slug + "-skill";
 
-        return catalogService.createDirectSkill(principal, new CreateSkillRequest(
+        return versionService.createDirectSkill(principal, new CreateSkillRequest(
                 request.categoryId(), request.scopeId(), slug, title, description, markdown, List.of()));
     }
 

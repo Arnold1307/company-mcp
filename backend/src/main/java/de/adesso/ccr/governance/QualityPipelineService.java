@@ -7,7 +7,7 @@ import de.adesso.ccr.governance.GovernanceModels.*;
 import de.adesso.ccr.governance.QualityChecks.CheckRunResult;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.SkillFileRef;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.VersionRef;
-import de.adesso.ccr.skillcatalog.SkillCatalogService;
+import de.adesso.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,7 +36,7 @@ public class QualityPipelineService {
     );
 
     private final SubmissionService submissions;
-    private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final QualityChecks qualityChecks;
     private final QualityScoreCalculator scoreCalculator;
     private final SseBroadcaster sseBroadcaster;
@@ -70,9 +70,9 @@ public class QualityPipelineService {
 
         if (sub.baseVersionId() != null) {
             try {
-                VersionRef vr = catalogService.versionById(tenantId, sub.baseVersionId());
+                VersionRef vr = versionService.versionById(tenantId, sub.baseVersionId());
                 baseVersion = vr.version();
-                baseFiles = catalogService.files(tenantId, sub.baseVersionId()).stream()
+                baseFiles = versionService.files(tenantId, sub.baseVersionId()).stream()
                         .collect(Collectors.toMap(SkillFileRef::path, SkillFileRef::content));
 
                 StringBuilder sb = new StringBuilder();

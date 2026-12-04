@@ -10,6 +10,7 @@ import de.adesso.ccr.org.OrgService;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.SkillRef;
 import de.adesso.ccr.skillcatalog.SkillCatalogModels.VersionRef;
 import de.adesso.ccr.skillcatalog.SkillCatalogService;
+import de.adesso.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -30,6 +31,7 @@ public class SkillExecutionService {
     private final JdbcClient jdbc;
     private final TenantTx tenantTx;
     private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final OrgService orgService;
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -43,7 +45,7 @@ public class SkillExecutionService {
                 ? orgService.getScopeByKey(tenantId, scopeKey)
                 : orgService.getScope(tenantId, skill.scopeId());
 
-        Optional<VersionRef> verOpt = catalogService.latestPublished(tenantId, skillId, true);
+        Optional<VersionRef> verOpt = versionService.latestPublished(tenantId, skillId, true);
         String version = verOpt.map(VersionRef::version).orElse("0.0.0");
 
         Map<String, Object> resultPayload = new LinkedHashMap<>();
