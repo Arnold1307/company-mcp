@@ -170,12 +170,13 @@ jobs:
           curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/does-not-exist)
           test "$code" = "401"
-          headers=$(curl -fsSI http://localhost:4200/)
-          echo "$headers" | grep -iqE '^server:\s*nginx\r?$'
+          headers=$(curl -fsSI http://localhost:4200/ | tr -d '\r')
+          echo "$headers" | grep -iqE '^server:[[:space:]]*nginx$'
           echo "$headers" | grep -iq 'x-content-type-options: nosniff'
           echo "$headers" | grep -iq 'x-frame-options: DENY'
           echo "$headers" | grep -iq 'referrer-policy: strict-origin-when-cross-origin'
           echo "$headers" | grep -iq 'permissions-policy:'
+          echo "$headers" | grep -iq 'content-security-policy:'
 
       - name: Set up Node 24
         uses: actions/setup-node@v4
