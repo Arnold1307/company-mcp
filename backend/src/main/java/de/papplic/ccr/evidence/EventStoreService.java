@@ -248,6 +248,13 @@ public class EventStoreService {
                 eventPublisher.publishEvent(new RegressionTriggerStoredEvent(
                         tenantId, event.eventId(), "skill.publish_requested", targetRef));
             }
+            case "incident.closed" -> {
+                String explicitSpecRef = event.specRef() != null
+                        ? event.specRef().ref()
+                        : textOrNull(payload, "spec_ref");
+                eventPublisher.publishEvent(new IncidentClosedStoredEvent(
+                        tenantId, event.eventId(), event.traceId(), explicitSpecRef, event.payload()));
+            }
             default -> {
             }
         }
