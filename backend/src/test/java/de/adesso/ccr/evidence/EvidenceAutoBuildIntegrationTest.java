@@ -114,6 +114,68 @@ class EvidenceAutoBuildIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isNotFound();
     }
 
+    @Test
+    void releaseDeployedWithContractCommitRangeAndMergedTasksBuildsEvidence() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String releaseId = "v1.0.9-" + suffix;
+        String specRef = "SPEC-GP-" + suffix;
+        String taskRef = "TASK-GP-" + suffix;
+        String sharedTrace = UUID.randomUUID().toString().replace("-", "");
+
+        postEvent("""
+                {
+                  "event_id": "%s",
+                  "event_type": "spec.approved",
+                  "occurred_at": "2026-12-02T10:00:00Z",
+                  "trace_id": "%s",
+                  "source": {"system": "speclab", "instance": "speclab-1"},
+                  "spec_ref": {"ref": "%s", "version": 1, "checksum": "%s"},
+                  "payload": {"approved_by": "qa-lead", "criteria": [{"id": "AK-1", "text": "Contract layout"}]}
+                }
+                """.formatted(UUID.randomUUID(), sharedTrace, specRef, CHECKSUM)).expectStatus().isCreated();
+
+        postEvent("""
+                {
+                  "event_id": "%s",
+                  "event_type": "task.done",
+                  "occurred_at": "2026-12-02T10:01:00Z",
+                  "trace_id": "%s",
+                  "source": {"system": "actor", "instance": "actor-1"},
+                  "spec_ref": {"ref": "%s", "version": 1, "checksum": "%s"},
+                  "payload": {"task_ref": "%s", "commits": ["c1"], "merge_commit": "ddddddd"}
+                }
+                """.formatted(UUID.randomUUID(), sharedTrace, specRef, CHECKSUM, taskRef)).expectStatus().isCreated();
+
+        postEvent("""
+                {
+                  "event_id": "%s",
+                  "event_type": "release.deployed",
+                  "occurred_at": "2026-12-02T10:05:00Z",
+                  "trace_id": "%s",
+                  "source": {"system": "golden-path", "instance": "golden-path-local"},
+                  "payload": {
+                    "release_id": "%s",
+                    "environment": "staging",
+                    "commit_range": {"from": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "to": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+                    "image_digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                    "merged_tasks": ["%s"]
+                  }
+                }
+                """.formatted(UUID.randomUUID(), sharedTrace, releaseId, taskRef))
+                .expectStatus().isCreated()
+                .expectBody().jsonPath("$.status").isEqualTo("accepted");
+
+        webTestClient.get().uri(RELEASES + "/{id}", releaseId)
+                .header(AUTH, "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.release.environment").isEqualTo("staging")
+                .jsonPath("$.release.commit_range.from").isEqualTo("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")
+                .jsonPath("$.release.commit_range.to").isEqualTo("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+                .jsonPath("$.specs[0].ref").isEqualTo(specRef);
+    }
+
     private WebTestClient.ResponseSpec postEvent(String body) {
         return webTestClient.post().uri(EVENTS)
                 .contentType(MediaType.APPLICATION_JSON)

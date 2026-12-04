@@ -23,7 +23,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EvidenceBuilderTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final Path FIXTURES = Path.of("..", "..", "sdlc-contracts", "fixtures", "evidence", "valid");
+    private static final Path FIXTURES = resolveFixturesDir();
+
+    private static Path resolveFixturesDir() {
+        String env = System.getenv("SDLC_CONTRACTS_DIR");
+        if (env != null && !env.isBlank()) {
+            Path fromEnv = Path.of(env, "fixtures", "evidence", "valid");
+            if (Files.exists(fromEnv)) {
+                return fromEnv;
+            }
+        }
+        Path ciCheckout = Path.of("..", ".contracts", "fixtures", "evidence", "valid");
+        if (Files.exists(ciCheckout)) {
+            return ciCheckout;
+        }
+        return Path.of("..", "..", "sdlc-contracts", "fixtures", "evidence", "valid");
+    }
     private static final String TRACE = "4bf92f3577b34da6a3ce929d0e0e4736";
     private static final String SPEC_CHECKSUM =
             "sha256:51a3b55918233b178c06474b5d42dd603131decb3c243716d34a3ea79f317085";
@@ -156,6 +171,51 @@ class EvidenceBuilderTest {
         assertThat(doc.status()).isEqualTo("with_gaps");
         assertThat(doc.gaps()).containsExactly(new EvidenceDocument.Gap(
                 "CRITERION_WITHOUT_EVIDENCE", "SPEC-GP-PASSWD AK-2", "AK-2 ohne Testbeleg"));
+    }
+
+    @Test
+    void pflicht_bedrohungsmodell_fehlt_ergibt_threat_model_missing_luecke() {
+        EvidenceEvent criticalWithoutThreatModel = event(1, "spec.approved", "2026-11-13T18:00:00Z", SPEC, Map.of(
+                "approved_by", "freigabe-demo",
+                "threat_model_required", true,
+                "threat_model_present", false,
+                "criteria", List.of(
+                        Map.of("id", "AK-1", "text", "Auth"),
+                        Map.of("id", "AK-2", "text", "Token"),
+                        Map.of("id", "AK-3", "text", "Ablauf"))));
+        List<EvidenceEvent> events = List.of(
+                criticalWithoutThreatModel,
+                taskDone(10, "TASK-1", "bbbbbbb", "2026-11-13T18:40:00Z"),
+                review(11, "TASK-1", "bbbbbbb", "2026-11-13T18:42:00Z", FULL_EVIDENCE),
+                mergeApproved(12, "TASK-1", "bbbbbbb", "2026-11-13T18:45:00Z"));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.status()).isEqualTo("with_gaps");
+        assertThat(doc.gaps()).containsExactly(new EvidenceDocument.Gap(
+                "THREAT_MODEL_MISSING", "SPEC-GP-PASSWD", "Pflicht-Bedrohungsmodell (Risiken) fehlt in der Spec"));
+    }
+
+    @Test
+    void vorhandenes_bedrohungsmodell_ergibt_keine_luecke() {
+        EvidenceEvent criticalWithThreatModel = event(1, "spec.approved", "2026-11-13T18:00:00Z", SPEC, Map.of(
+                "approved_by", "freigabe-demo",
+                "threat_model_required", true,
+                "threat_model_present", true,
+                "criteria", List.of(
+                        Map.of("id", "AK-1", "text", "Auth"),
+                        Map.of("id", "AK-2", "text", "Token"),
+                        Map.of("id", "AK-3", "text", "Ablauf"))));
+        List<EvidenceEvent> events = List.of(
+                criticalWithThreatModel,
+                taskDone(10, "TASK-1", "bbbbbbb", "2026-11-13T18:40:00Z"),
+                review(11, "TASK-1", "bbbbbbb", "2026-11-13T18:42:00Z", FULL_EVIDENCE),
+                mergeApproved(12, "TASK-1", "bbbbbbb", "2026-11-13T18:45:00Z"));
+
+        EvidenceDocument doc = EvidenceBuilder.build(RELEASE, events, null);
+
+        assertThat(doc.status()).isEqualTo("complete");
+        assertThat(doc.gaps()).isEmpty();
     }
 
     // ---- Sender-Vertrag review.completed und wiki.updated --------------------

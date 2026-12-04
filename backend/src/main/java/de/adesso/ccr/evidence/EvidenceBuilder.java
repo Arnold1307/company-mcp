@@ -77,6 +77,7 @@ public final class EvidenceBuilder {
     private static final String REASON_NO_SPEC_APPROVAL = "kein spec.approved (Gate 1)";
     private static final String REASON_E2E_MISSING = "E2E-Teststufe fehlt";
     private static final String REASON_E2E_FAILED = "E2E-Teststufe fehlgeschlagen";
+    private static final String REASON_THREAT_MODEL_MISSING = "Pflicht-Bedrohungsmodell (Risiken) fehlt in der Spec";
 
     private EvidenceBuilder() {}
 
@@ -362,6 +363,9 @@ public final class EvidenceBuilder {
             if (spec.approvals().isEmpty()) {
                 gaps.add(new Gap("SPEC_WITHOUT_APPROVAL", spec.ref(), REASON_NO_SPEC_APPROVAL));
             }
+            if (hasMissingThreatModel(events, spec.ref())) {
+                gaps.add(new Gap("THREAT_MODEL_MISSING", spec.ref(), REASON_THREAT_MODEL_MISSING));
+            }
             for (Criterion criterion : spec.criteria()) {
                 if (criterion.evidence().isEmpty()) {
                     gaps.add(new Gap("CRITERION_WITHOUT_EVIDENCE", spec.ref() + " " + criterion.id(),
@@ -370,6 +374,19 @@ public final class EvidenceBuilder {
             }
         }
         return gaps;
+    }
+
+    private static boolean hasMissingThreatModel(List<EvidenceEvent> events, String specRef) {
+        for (EvidenceEvent event : events) {
+            if (SPEC_APPROVED.equals(event.eventType())
+                    && event.specRef() != null
+                    && specRef.equals(event.specRef().ref())
+                    && Boolean.TRUE.equals(event.payload().get("threat_model_required"))
+                    && !Boolean.TRUE.equals(event.payload().get("threat_model_present"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<EvidenceEvent> matchingTestRuns(List<EvidenceEvent> testRuns, Change change, String releaseCommitTo) {

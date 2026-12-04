@@ -4,6 +4,7 @@ import de.adesso.ccr.evidence.EventStoreService;
 import de.adesso.ccr.gateway.ChatCompletionsController;
 import de.adesso.ccr.portal.ServiceTokenGuard;
 import de.sdlc.contracts.events.Receipt;
+import de.sdlc.contracts.events.ReceiptStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -20,11 +21,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Empfangsstelle für Alertmanager-Webhooks (WS-23 T4, Spec A-4). Jeder Alert wird als sdlc-event/v1
- * über {@link EventStoreService#submit} gespeichert.
- *
- * <p>Authentisierung über {@code X-Company-Mcp-Token} (ServiceTokenGuard, kein PAT), Mandant über
- * {@code X-SDLC-Tenant-Id}. Antwort: Zähler {@code accepted}, {@code duplicate}, {@code rejected}.
+ * Empfangsstellen für externe Betriebsereignisse (WS-23 T4 Alertmanager & WS-10 A-2 incident.closed).
+ * Jeder Eingang wird als {@code sdlc-event/v1} über {@link EventStoreService#submit} gespeichert.
  */
 @RestController
 @RequestMapping("/api/v1/incidents")
@@ -34,6 +32,7 @@ public class IncidentWebhookController {
     private final EventStoreService eventStoreService;
     private final ServiceTokenGuard serviceTokenGuard;
     private final AlertmanagerEventMapper mapper;
+    private final IncidentClosedMapper closedMapper;
 
     @PostMapping(value = "/webhook", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
@@ -77,6 +76,49 @@ public class IncidentWebhookController {
         out.put("duplicate", duplicate);
         out.put("rejected", rejected);
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(out);
+    }
+
+    @PostMapping(value = "/closed", consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> closed(
+            @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
+            @RequestHeader(value = ChatCompletionsController.HEADER_TENANT, required = false) UUID tenantId,
+            @RequestBody JsonNode body) {
+        if (!serviceTokenGuard.allowsTenant(serviceToken, tenantId)) {
+            return problem(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Dienst-Token fehlt oder ist ungültig.");
+        }
+        if (tenantId == null) {
+            return problem(HttpStatus.BAD_REQUEST, "TENANT_HEADER_MISSING", "X-SDLC-Tenant-Id fehlt.");
+        }
+
+        final JsonNode event;
+        try {
+            event = closedMapper.toEvent(tenantId, body);
+        } catch (IllegalArgumentException e) {
+            return problem(HttpStatus.BAD_REQUEST, "SCHEMA_INVALID", e.getMessage());
+        }
+
+        Receipt receipt = eventStoreService.submit(tenantId, event);
+        HttpStatus status = switch (receipt.status()) {
+            case ACCEPTED -> HttpStatus.CREATED;
+            case DUPLICATE -> HttpStatus.OK;
+            case REJECTED -> EventStoreService.REASON_EVENT_ID_CONFLICT.equals(receipt.reason())
+                    ? HttpStatus.CONFLICT
+                    : HttpStatus.BAD_REQUEST;
+        };
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("event_id", receipt.eventId().toString());
+        out.put("receiver", receipt.receiver());
+        out.put("status", receipt.status().wireValue());
+        if (receipt.reason() != null) {
+            out.put("reason", receipt.reason());
+        }
+        out.put("received_at", receipt.receivedAt().toString());
+        if (receipt.status() != ReceiptStatus.REJECTED) {
+            out.put("incident_id", event.path("payload").path("incident_id").stringValue());
+        }
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(out);
     }
 
     private static ResponseEntity<Map<String, Object>> problem(HttpStatus status, String code, String message) {

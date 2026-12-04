@@ -65,6 +65,10 @@ public class EvidenceService {
             SELECT CAST(envelope AS text) FROM sdlc_event
             WHERE trace_id IN (:values) AND event_type = 'wiki.updated'
             """;
+    private static final String SQL_SPEC_BY_TRACE = """
+            SELECT CAST(envelope AS text) FROM sdlc_event
+            WHERE trace_id IN (:values) AND event_type IN ('spec.approved', 'llm.run')
+            """;
     private static final String SQL_TESTS_BY_COMMIT = """
             SELECT CAST(envelope AS text) FROM sdlc_event
             WHERE event_type = 'test.completed' AND envelope -> 'payload' ->> 'commit' IN (:values)
@@ -118,15 +122,22 @@ public class EvidenceService {
             JsonNode deployed = releaseDeployed(releaseId)
                     .orElseThrow(() -> new NotFoundException("Release unbekannt: " + releaseId));
             JsonNode payload = deployed.get("payload");
+            JsonNode commitRange = payload == null ? null : payload.get("commit_range");
+            String commitFrom = firstNonBlank(text(payload, "commit_from"), text(commitRange, "from"));
+            String commitTo = firstNonBlank(text(payload, "commit_to"), text(commitRange, "to"));
+            List<String> tasks = strings(payload, "tasks");
+            if (tasks.isEmpty()) {
+                tasks = strings(payload, "merged_tasks");
+            }
             EvidenceBuilder.ReleaseInfo info = new EvidenceBuilder.ReleaseInfo(
                     releaseId,
                     Instant.now(),
                     builtBy,
                     normalizeEnvironment(text(payload, "environment")),
-                    text(payload, "commit_from"),
-                    text(payload, "commit_to"));
+                    commitFrom,
+                    commitTo);
 
-            List<EvidenceEvent> events = selectEvents(strings(payload, "tasks"), text(payload, "commit_to"));
+            List<EvidenceEvent> events = selectEvents(tasks, commitTo, text(deployed, "trace_id"));
             EvidenceDocument previous = latestRevision(releaseId)
                     .map(stored -> previousPlaceholder(releaseId, stored))
                     .orElse(null);
@@ -140,13 +151,13 @@ public class EvidenceService {
 
     // ---- Auswahl der Ereignisse --------------------------------------------
 
-    private List<EvidenceEvent> selectEvents(List<String> tasks, String commitTo) {
+    private List<EvidenceEvent> selectEvents(List<String> tasks, String commitTo, String deployTraceId) {
         Map<UUID, EvidenceEvent> byId = new LinkedHashMap<>();
-        if (tasks.isEmpty()) {
+        if (tasks.isEmpty() && (deployTraceId == null || deployTraceId.isBlank())) {
             return List.of();
         }
 
-        List<EvidenceEvent> taskEvents = toEvents(envelopes(SQL_BY_TASK, tasks));
+        List<EvidenceEvent> taskEvents = tasks.isEmpty() ? List.of() : toEvents(envelopes(SQL_BY_TASK, tasks));
         put(byId, taskEvents);
 
         Set<String> specKeys = new HashSet<>();
@@ -186,7 +197,11 @@ public class EvidenceService {
         TreeSet<String> traces = new TreeSet<>();
         taskEvents.forEach(e -> traces.add(e.traceId()));
         specEvents.forEach(e -> traces.add(e.traceId()));
+        if (deployTraceId != null && !deployTraceId.isBlank()) {
+            traces.add(deployTraceId);
+        }
         if (!traces.isEmpty()) {
+            put(byId, toEvents(envelopes(SQL_SPEC_BY_TRACE, traces)));
             put(byId, toEvents(envelopes(SQL_WIKI_BY_TRACE, traces)));
             put(byId, toEvents(envelopes(SQL_TESTS_BY_TRACE, traces)));
         }
@@ -321,6 +336,10 @@ public class EvidenceService {
     }
 
     /** Textwert eines Feldes; leer, wenn das Feld fehlt oder null ist. */
+    private static String firstNonBlank(String primary, String fallback) {
+        return primary != null && !primary.isBlank() ? primary : (fallback != null ? fallback : "");
+    }
+
     private static String text(JsonNode node, String field) {
         JsonNode value = node == null ? null : node.get(field);
         if (value == null || value.isNull()) {
