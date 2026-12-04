@@ -21,6 +21,7 @@ import de.papplic.ccr.portal.dto.KanonSyncRequest;
 import de.papplic.ccr.portal.dto.KanonSyncResponse;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.*;
 import de.papplic.ccr.skillcatalog.SkillCatalogService;
+import de.papplic.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -45,6 +46,7 @@ public class ReleaseService {
 
     private final SubmissionService submissions;
     private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final CatalogSyncService catalogSyncService;
     private final VersionService tprVersionService;
     private final OrgService orgService;
@@ -96,7 +98,7 @@ public class ReleaseService {
         String frontmatterJson = toJson(fm);
         String changelog = sub.files().getOrDefault("CHANGELOG.md", "Veröffentlicht über " + sub.key());
 
-        VersionRef publishedVersion = catalogService.publishVersion(new PublishVersionCmd(
+        VersionRef publishedVersion = versionService.publishVersion(new PublishVersionCmd(
                 tenantId,
                 skill.id(),
                 sub.proposedVersion(),
@@ -148,7 +150,7 @@ public class ReleaseService {
     }
 
     public ImpactAnalysisDto impact(UUID tenantId, UUID versionId) {
-        VersionRef v = catalogService.versionById(tenantId, versionId);
+        VersionRef v = versionService.versionById(tenantId, versionId);
         SkillRef skill = catalogService.getSkill(tenantId, v.skillId());
         return tenantTx.run(tenantId, () -> {
             List<Map<String, Object>> installs = jdbc.sql("""
@@ -188,18 +190,18 @@ public class ReleaseService {
         rbac.requireAnyRole(principal, Role.CURATOR, Role.ADMIN, Role.PLATFORM_ADMIN, Role.SECURITY_CHAMPION, Role.SECURITY_TEAM);
 
         UUID tenantId = principal.tenantId();
-        VersionRef v = catalogService.versionById(tenantId, versionId);
+        VersionRef v = versionService.versionById(tenantId, versionId);
         SkillRef skill = catalogService.getSkill(tenantId, v.skillId());
 
         UUID fixedByVersionId = null;
         if (req.fixedByVersion() != null && !req.fixedByVersion().isBlank()) {
-            fixedByVersionId = catalogService.version(tenantId, skill.id(), req.fixedByVersion().trim())
+            fixedByVersionId = versionService.version(tenantId, skill.id(), req.fixedByVersion().trim())
                     .map(VersionRef::id)
                     .orElseThrow(() -> new NotFoundException("Zielversion nicht gefunden: " + req.fixedByVersion()));
         }
 
         final UUID finalFixedId = fixedByVersionId;
-        catalogService.markVersionRevoked(tenantId, versionId);
+        versionService.markVersionRevoked(tenantId, versionId);
         tenantTx.runVoid(principal, () -> jdbc.sql("""
                 insert into revocation (id, tenant_id, version_id, reason, revoked_by, revoked_at, fixed_by_version_id)
                 values (?, ?, ?, ?, ?, ?, ?)""")
@@ -222,12 +224,12 @@ public class ReleaseService {
     }
 
     public byte[] downloadBundle(UUID tenantId, UUID versionId) {
-        VersionRef v = catalogService.versionById(tenantId, versionId);
+        VersionRef v = versionService.versionById(tenantId, versionId);
         if (v.bundleRef() != null) {
             Optional<byte[]> stored = bundleStore.get(tenantId, v.bundleRef());
             if (stored.isPresent()) return stored.get();
         }
-        return TarballPacker.pack(catalogService.files(tenantId, versionId)).data();
+        return TarballPacker.pack(versionService.files(tenantId, versionId)).data();
     }
 
     private SkillRef findOrCreateSkill(UUID tenantId, SubmissionView sub, ScopeDto targetScope, UUID publisherId) {

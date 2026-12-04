@@ -13,7 +13,7 @@ import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.ruleproposal.RuleProposalModels.*;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.CreateSkillRequest;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
-import de.papplic.ccr.skillcatalog.SkillCatalogService;
+import de.papplic.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -34,7 +34,7 @@ public class RuleProposalInboxService {
     private final JdbcClient jdbc;
     private final TenantTx tenantTx;
     private final OrgService orgService;
-    private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final RBACAuthorizer rbac;
     private final Clock clock;
 
@@ -118,7 +118,7 @@ public class RuleProposalInboxService {
                 ? req.description().trim() : (proposal.description() != null ? proposal.description() : title);
         UUID scopeId = req != null ? req.scopeId() : null;
 
-        SkillDetailDto created = catalogService.createDirectSkill(principal, new CreateSkillRequest(
+        SkillDetailDto created = versionService.createDirectSkill(principal, new CreateSkillRequest(
                 categoryId, scopeId, slug, title, description, proposal.contentMarkdown(), List.of()));
 
         tenantTx.runVoid(principal, () -> {
