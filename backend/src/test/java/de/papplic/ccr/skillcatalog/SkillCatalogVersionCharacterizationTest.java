@@ -2,9 +2,12 @@ package de.papplic.ccr.skillcatalog;
 
 import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
+import de.papplic.ccr.common.NotFoundException;
 import de.papplic.ccr.common.RuleViolationException;
+import de.papplic.ccr.common.VersionRange;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.PublishVersionCmd;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillFileRef;
+import de.papplic.ccr.skillcatalog.SkillCatalogModels.VersionRef;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -22,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Characterization of version handling: the diff between two real versions and the rules of
- * {@link SkillCatalogService#publishVersion}. Versions are created through the public API
+ * {@link SkillVersionService}. Versions are created through the public API
  * ({@code POST /api/v1/skills} publishes {@code 1.0.0}) and through the service, because the
  * seeded skills only have one version each.
  */
@@ -37,7 +40,7 @@ class SkillCatalogVersionCharacterizationTest extends BaseIntegrationTest {
     private WebTestClient client;
 
     @Autowired
-    private SkillCatalogService catalog;
+    private SkillVersionService versions;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -114,12 +117,39 @@ class SkillCatalogVersionCharacterizationTest extends BaseIntegrationTest {
         return UUID.fromString(json.readTree(body).get("id").asText());
     }
 
-    /** Publishes a version directly through the service (same path the governance release uses). */
-    private void publish(UUID skillId, String version, List<SkillFileRef> files) {
-        catalog.publishVersion(new PublishVersionCmd(
+    /** Publishes a version directly through {@link SkillVersionService} (same path the governance release uses). */
+    private VersionRef publish(UUID skillId, String version, List<SkillFileRef> files) {
+        return versions.publishVersion(new PublishVersionCmd(
                 TestSeeds.TENANT_PAPPLIC, skillId, version,
                 "Probe " + version, "Version probe", "# Probe " + version,
                 "{}", null, "", null, List.of(), null, TestSeeds.USER_ALICE, files));
+    }
+
+    @Test
+    void latestPublishedRespectsBetaFlagAndSkipsRevokedVersions() {
+        UUID skillId = createSkill(uniqueName(), List.of(fileInput("notes.md", "alt")));
+        VersionRef beta = publish(skillId, "1.1.0-beta.1", List.of(fileRef("notes.md", "beta")));
+
+        assertThat(versions.latestPublished(TestSeeds.TENANT_PAPPLIC, skillId, false))
+                .get().extracting(VersionRef::version).isEqualTo("1.0.0");
+        assertThat(versions.latestPublished(TestSeeds.TENANT_PAPPLIC, skillId, true))
+                .get().extracting(VersionRef::version).isEqualTo("1.1.0-beta.1");
+
+        versions.markVersionRevoked(TestSeeds.TENANT_PAPPLIC, beta.id());
+        assertThat(versions.latestPublished(TestSeeds.TENANT_PAPPLIC, skillId, true))
+                .get().extracting(VersionRef::version).isEqualTo("1.0.0");
+    }
+
+    @Test
+    void resolveRangeSelectsHighestMatchingVersionAndVersionByIdRejectsUnknownId() {
+        UUID skillId = createSkill(uniqueName(), List.of(fileInput("notes.md", "alt")));
+        publish(skillId, "1.1.0", List.of(fileRef("notes.md", "v11")));
+        publish(skillId, "2.0.0", List.of(fileRef("notes.md", "v20")));
+
+        assertThat(versions.resolveRange(TestSeeds.TENANT_PAPPLIC, skillId, VersionRange.parse("^1.0.0"), false))
+                .get().extracting(VersionRef::version).isEqualTo("1.1.0");
+        assertThatThrownBy(() -> versions.versionById(TestSeeds.TENANT_PAPPLIC, UUID.randomUUID()))
+                .isInstanceOf(NotFoundException.class);
     }
 
     /** Returns {@code path -> status} for the diff of two versions. */

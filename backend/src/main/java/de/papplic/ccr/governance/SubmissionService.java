@@ -16,7 +16,7 @@ import de.papplic.ccr.org.OrgModels.ScopeDto;
 import de.papplic.ccr.org.OrgModels.ScopeLevel;
 import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillFileRef;
-import de.papplic.ccr.skillcatalog.SkillCatalogService;
+import de.papplic.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,7 +38,7 @@ public class SubmissionService {
     private final JdbcClient jdbc;
     private final TenantTx tenantTx;
     private final OrgService orgService;
-    private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final MergeRequestGateway mrGateway;
     private final GitLabProperties gitLabProps;
     private final ApprovalPolicyEvaluator policyEvaluator;
@@ -396,7 +396,7 @@ public class SubmissionService {
         SubmissionView sub = get(tenantId, submissionId);
         Map<String, String> baseFiles = Map.of();
         if (sub.baseVersionId() != null) {
-            baseFiles = catalogService.files(tenantId, sub.baseVersionId()).stream()
+            baseFiles = versionService.files(tenantId, sub.baseVersionId()).stream()
                     .collect(Collectors.toMap(SkillFileRef::path, f -> f.content() != null ? f.content() : ""));
         }
         return diffCalculator.compute(baseFiles, sub.files());

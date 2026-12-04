@@ -17,6 +17,7 @@ import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillRef;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.VersionRef;
 import de.papplic.ccr.skillcatalog.SkillCatalogService;
+import de.papplic.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,6 +43,7 @@ public class InstallationService {
     private final TenantTx tenantTx;
     private final OrgService orgService;
     private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final VersionResolver versionResolver;
     private final ApplicationEventPublisher events;
     private final Clock clock;
@@ -62,7 +64,7 @@ public class InstallationService {
         ensureScopeWritable(tenantId, principal.userId(), scope);
 
         SkillRef skill = catalogService.getSkill(tenantId, skillId);
-        List<VersionRef> versions = catalogService.versions(tenantId, skillId);
+        List<VersionRef> versions = versionService.versions(tenantId, skillId);
 
         VersionRange range;
         VersionRef resolved;
@@ -129,7 +131,7 @@ public class InstallationService {
             ScopeDto scope = orgService.getScope(tenantId, scId);
             ensureScopeWritable(tenantId, principal.userId(), scope);
 
-            VersionRef resolved = versionResolver.resolve(catalogService.versions(tenantId, skId), range, true)
+            VersionRef resolved = versionResolver.resolve(versionService.versions(tenantId, skId), range, true)
                     .orElseThrow(() -> new NotFoundException("Keine veröffentlichte Version passend zu: " + newRangeRaw));
 
             jdbc.sql("update installation set version_range = ?, resolved_version_id = ?, version = version + 1 where id = ?")
@@ -196,8 +198,8 @@ public class InstallationService {
             ensureScopeWritable(tenantId, principal.userId(), scope);
 
             VersionRange range = VersionRange.parse(rangeRaw);
-            VersionRef latest = versionResolver.resolve(catalogService.versions(tenantId, skId), range, false)
-                    .or(() -> versionResolver.latestPublished(catalogService.versions(tenantId, skId), false))
+            VersionRef latest = versionResolver.resolve(versionService.versions(tenantId, skId), range, false)
+                    .or(() -> versionResolver.latestPublished(versionService.versions(tenantId, skId), false))
                     .orElseThrow(() -> new ConflictException("Keine kompatible neuere Version verfügbar."));
 
             jdbc.sql("update installation set resolved_version_id = ?, version = version + 1 where id = ?")
@@ -256,7 +258,7 @@ public class InstallationService {
         for (InstalledSkillDto inst : installed) {
             int descLen = 0;
             if (inst.resolvedVersion() != null) {
-                Optional<VersionRef> ver = catalogService.version(tenantId, inst.skillId(), inst.resolvedVersion());
+                Optional<VersionRef> ver = versionService.version(tenantId, inst.skillId(), inst.resolvedVersion());
                 if (ver.isPresent() && ver.get().description() != null) {
                     descLen = ver.get().description().length();
                 }
@@ -318,7 +320,7 @@ public class InstallationService {
                 Instant installedAt = ((Timestamp) row.get("installed_at")).toInstant();
                 String source = (String) row.get("source");
 
-                List<VersionRef> versions = catalogService.versions(tenantId, skillId);
+                List<VersionRef> versions = versionService.versions(tenantId, skillId);
                 VersionRef resolvedVer = resolvedId == null ? null
                         : versions.stream().filter(v -> v.id().equals(resolvedId)).findFirst().orElse(null);
 

@@ -16,6 +16,7 @@ import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillRef;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.VersionRef;
 import de.papplic.ccr.skillcatalog.SkillCatalogService;
+import de.papplic.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ public class PersonalSkillService {
     private final TenantTx tenantTx;
     private final OrgService orgService;
     private final SkillCatalogService catalogService;
+    private final SkillVersionService versionService;
     private final SkillBundleService bundleService;
     private final RBACAuthorizer rbac;
     private final Clock clock;
@@ -194,7 +196,7 @@ public class PersonalSkillService {
         }
 
         PersonalSkillResponse personal = getById(principal, id);
-        SkillDetailDto created = catalogService.createDirectSkill(principal, new CreateSkillRequest(
+        SkillDetailDto created = versionService.createDirectSkill(principal, new CreateSkillRequest(
                 req.categoryId(),
                 req.scopeId(),
                 req.slug(),
@@ -222,7 +224,7 @@ public class PersonalSkillService {
         if (!orgService.visibleScopeIds(principal.tenantId(), principal.userId()).contains(skill.scopeId())) {
             throw new ForbiddenException("Kein Zugriff auf diesen Skill.");
         }
-        VersionRef ver = catalogService.latestPublished(principal.tenantId(), skill.id(), true)
+        VersionRef ver = versionService.latestPublished(principal.tenantId(), skill.id(), true)
                 .orElseThrow(() -> new NotFoundException("Keine veröffentlichte Version gefunden."));
         String forkedName = (ver.title() != null && !ver.title().isBlank() ? ver.title() : skill.name()) + " (Fork)";
         String desc = (ver.description() != null && ver.description().length() >= 10)
