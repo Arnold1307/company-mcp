@@ -9,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,7 +30,7 @@ class BudgetGuardTest extends BaseIntegrationTest {
 
     @Test
     void check_withoutBudgetRow_allowsCall() {
-        budgetGuard.check(TestSeeds.TENANT_PAPPLIC, TestSeeds.PROJECT_BACKEND_API);
+        budgetGuard.check(TestSeeds.TENANT_PAPPLIC, UUID.randomUUID());
     }
 
     @Test

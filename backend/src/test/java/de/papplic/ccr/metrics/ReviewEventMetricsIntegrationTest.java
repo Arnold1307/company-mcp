@@ -7,6 +7,7 @@ import de.papplic.ccr.gateway.BudgetGuard;
 import de.papplic.ccr.iam.TenantContext;
 import de.papplic.ccr.portal.ServiceTokenGuard;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -33,6 +34,11 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
     @Autowired EntityManager entityManager;
     @Autowired TransactionTemplate transactionTemplate;
     @Autowired TenantContext tenantContext;
+
+    @AfterEach
+    void cleanupBudgets() {
+        clearBudgets(TestSeeds.TENANT_PAPPLIC);
+    }
 
     @Test
     void exporterCountsOnlyPruefstandLifecycleEventsForConfiguredTenantAndExposesPrometheusSeries() {
