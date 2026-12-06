@@ -10,6 +10,15 @@
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 
+**2026-12-06 — Fail-closed & Aufteilung (branch `hardening/audit-append-only-classification`, nicht gepusht):**
+- **Missing classification fails closed:** `ModelRegistryService.validateContentCompliance` treats content that names a model but has no classification label as `RESTRICTED` (was `INTERNAL`). The explicit `targetModel` check in `McpToolProvider`/`PromptSkillAdapter` still defaults to `INTERNAL` (open decision in `TODO.md`).
+- **Audit log append-only (`V31`):** `tpr_app` keeps only SELECT/INSERT on `governance_audit_log`; a trigger rejects UPDATE/DELETE/TRUNCATE (same pattern as `sdlc_event`, V20). Tamper tests use `BaseIntegrationTest.ownerConnection()` with `session_replication_role = replica`.
+- **Split:** `IncidentFeedbackService` → `IncidentForwarder` (ai-learning/SpecLab) + `SpecCandidateResolver`; `SubmissionService` → `SubmissionReviewCommentService` (controller calls it directly) + `MergeRequestStatusSync` (used by `MrStatusPoller`).
+- **New tests:** `IncidentForwarderTest` (6), `SubmissionReviewAndMrPollCharacterizationTest` (4), 3 in `ModelRegistryTest`, 2 in `GovernanceAuditChainIntegrationTest`.
+- **Verified:** `backend` `mvn -B clean verify` (incl. Checkstyle): 567 tests, 0 failures, 0 errors, 1 skipped.
+
+**2026-12-04 — CI complete and green (on `main`):** Checkstyle build gate, `data-init` tests, `npm audit`, Trivy (high/critical), Docker build with runtime checks (health, default-deny, security headers) and Playwright E2E in `.github/workflows/ci.yml`. WS-10 `incident.closed` (V30) and `SkillVersionService` merged. The private repo is reachable with the `gh` account `Arnold1307` (see `TODO.md`).
+
 **2026-12-03 — Java 25 / Spring Boot 4.2.0 / Spring AI 2.1.0 / Angular 22.3 & Security-Updates (branch `chore/update-deps-java25-boot42`, Commits `515f70a` und `84cb18e`, nicht gepusht):**
 - **Backend & Data-Init (`backend/pom.xml`, `data-init/pom.xml`, `backend/Dockerfile`, `.github/workflows/ci.yml`):** Java `21` -> `25` (`eclipse-temurin:25-jre-alpine`, `maven:3.9-eclipse-temurin-25`, Enforcer `[25,)`), `spring-boot-starter-parent` `4.1.2` -> `4.2.0` (Tomcat `11.0.27`, Spring Security `7.2.0`, Flyway `12.11.0`, PostgreSQL `42.7.14`, Netty `4.2.20.Final`), `spring-ai-bom` `2.0.2` -> `2.1.0`, `springdoc-openapi-starter-webmvc-ui` `3.1.1` -> `3.2.1`, `okio`/`okio-jvm` `3.16.4` -> `3.18.2`, `commons-compress` `1.26.1` -> `1.28.0`, `wiremock-standalone` `3.13.1` -> `3.13.2`, EOL `com.openhtmltopdf:openhtmltopdf-pdfbox:1.0.10` ersetzt durch `io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.114` (Apache PDFBox `3.0.8`).
 - **Frontend (`frontend/package.json`, `frontend/package-lock.json`, `item-detail.component.ts`):** Angular `22.3.0`, Nx `24.1.0`, ESLint `10.0.1`, `angular-eslint` `22.8.0`, `typescript-eslint` `^8.74.0`, `@playwright/test` `^1.65.2`; npm `overrides` (`http-proxy-middleware: 4.2.2`, `terser: 5.51.4`, `glob: 14.0.6`, `minimatch: 11.0.9`) schließen alle 21 transitiven devDependency-Advisories (`npm audit` = 0 Vulnerabilities); redundante Zuweisung in `item-detail.component.ts` für ESLint 10 (`no-useless-assignment`) bereinigt.
@@ -21,14 +30,14 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 - **`SkillCatalogService` split (1269 → 641 lines):** `SkillSocialService` (likes, watches, comments, ratings, issues), `SkillSearchService` (search, facets, trends) and `SkillFileService` (files, diff, ZIP export). The controller calls them directly. Shared helpers and SQL fragments stay in `SkillCatalogService`.
 - **Characterization tests:** `SkillSearchCharacterizationTest` (12 tests) pins sort orders, paging limits, filters and the facet/search consistency.
 - **Silent failure paths now log:** `ReleaseService` (frontmatter and metadata JSON, WARN), `InstallationService.upgradeAll` (per-item WARN, loop continues), `SemanticEmbeddingIndexer` (unreadable stored embedding, WARN, row skipped), `NotificationEventListener` (DEBUG raised to WARN). Behaviour is unchanged. `ReleaseServiceFrontmatterTest` (4 tests) pins the tolerant parsing and the warnings.
-- Open decisions in `TODO.md`: append-only audit log (the app role may UPDATE/DELETE `governance_audit_log`), strict frontmatter for releases.
+- Open decision in `TODO.md`: strict frontmatter for releases. (Append-only audit log: done in V31.)
 
 **2026-12-02 — Hardening & Doku (branch `hardening/fail-closed-security-and-docs`, pushed 2026-12-03):**
 - **Default-deny:** `SecurityConfig` ends with `anyRequest().denyAll()`. Anonymous requests outside the allowlist get 401. Public on purpose: `/actuator/health/**`, `/actuator/prometheus`, `/llm/**` (controllers check `X-Company-Mcp-Token` themselves), `/error`. Test: `DefaultDenySecurityIntegrationTest`.
-- **Data classification fail-closed:** `ModelRegistryService.extractClassification` maps an unknown label to `RESTRICTED`. A missing label still means `INTERNAL` (open decision, see `TODO.md`).
+- **Data classification fail-closed:** `ModelRegistryService.extractClassification` maps an unknown label to `RESTRICTED`. Since 2026-12-06 a missing label next to a model also means `RESTRICTED`.
 - **Dev Postgres** in `docker-compose.yml` is bound to `127.0.0.1:5432`.
 - **YAML guard:** `ApplicationYamlTest` rejects duplicate keys in `application.yml` (the cause of the earlier 342 failing integration tests).
-- **CI is red** since 2026-11-27: the private `sdlc-contracts` checkout needs a read token secret (see `TODO.md`).
+- ~~CI is red since 2026-11-27~~ — fixed: secret `CONTRACTS_READ_TOKEN` is set, CI green since 2026-12-04.
 
 **Security (2026-11-16):** CSRF protection is active again for browser sessions (OIDC login). `SecurityConfig.requiresCsrfProtection` enforces the `X-XSRF-TOKEN` header for state-changing requests that carry a session and no `Authorization` header. PAT clients (`Bearer ccr_…`) and session-less service calls (`X-Company-Mcp-Token`) are exempt. The Angular client sends the header automatically for relative URLs (Docker and prod); the dev build uses an absolute backend URL, which Angular does not cover. Tests: `CsrfProtectionIntegrationTest`, `SecurityConfigCsrfPolicyTest`.
 
@@ -148,7 +157,7 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 - **`discover/`**: GitHub/GitLab repository discovery (`/api/v1/discover`) with SSRF protection & 1-click skill import
 - **`eval/`**: Multi-model / multi-variant skill evaluation runner (`/api/v1/evals`) with `mustContain` / `mustNotContain` assertions
 - **`ruleproposal/`**: Idempotent rule proposal intake (`/api/v1/rule-proposals`) & accept/dismiss triage
-- **`governance/`**: Submissions (`/api/v1/submissions`), 6-stage quality pipeline + license check (SSE), four-eyes approvals, eval attestation, immutable tarball releases, emergency revoke (`Kill-Switch`), scope installations (`/api/v1/projects/{key}/installations`), SSE notifications (`/api/v1/notifications`), SHA-256 audit hash chain
+- **`governance/`**: Submissions (`/api/v1/submissions`), 6-stage quality pipeline + license check (SSE), four-eyes approvals, eval attestation, immutable tarball releases, emergency revoke (`Kill-Switch`), scope installations (`/api/v1/projects/{key}/installations`), SSE notifications (`/api/v1/notifications`), SHA-256 audit hash chain on an append-only `governance_audit_log` (V31). Review comments live in `SubmissionReviewCommentService`, the MR status poll in `MergeRequestStatusSync`
 - **`ai/`**: Dynamic AI route configuration (`/api/v1/admin/ai-routes`), data-boundary & daily budget guardrails (`AiGatewayService`)
 - **`telemetry/`**: Usage event recording (async, fire-and-forget on virtual threads)
 
@@ -245,6 +254,7 @@ cd frontend && npx nx run-many --target=test --all
 - **V28__rule_proposal_source_company_brain.sql:** Rule-proposal source moves from the former wiki to company-brain (ADR-003)
 - **V29__regression_run.sql:** Regression runs for model changes (`model.changed`) and skill publishing (`skill.publish_requested`, WS-11)
 - **V30__incident_closed.sql:** Incident close-back channel (`incident.closed`, WS-10): idempotent storage per tenant and event/incident
+- **V31__governance_audit_log_append_only.sql:** `tpr_app` loses UPDATE/DELETE/TRUNCATE on `governance_audit_log`; trigger rejects changes
 - **Gaps:** there is no V22 and no V26 file. The app-role password is set only by `R__align_app_role_password.sql`.
 
 ### RLS Policies
@@ -439,7 +449,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 │   │   └── oauth2/  search/  telemetry/
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/{V1..V30,R}__*.sql (no V22, V26)
+│   │   └── db/migration/{V1..V31,R}__*.sql (no V22, V26)
 │   ├── src/test/java/de/papplic/ccr/
 │   │   ├── BaseIntegrationTest.java
 │   │   ├── TestSeeds.java
@@ -509,6 +519,6 @@ same-origin + demo login) or `production` (no seed tokens).
 
 ---
 
-**Last Updated:** 2026-12-03  
+**Last Updated:** 2026-12-06  
 **Author:** Claude Code (Subagent-Driven Development)  
 **Status:** Stage 1 complete; Stage 2 in progress; hardening and feature rounds 2026-10-24/25 (see Recent Changes)
