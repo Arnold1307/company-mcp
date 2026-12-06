@@ -20,6 +20,7 @@ import java.util.UUID;
 public class SubmissionController {
 
     private final SubmissionService submissions;
+    private final SubmissionReviewCommentService reviewComments;
     private final LlmGateway llm;
 
     @GetMapping
@@ -86,7 +87,7 @@ public class SubmissionController {
 
     @GetMapping("/{id}/comments")
     public List<ReviewCommentDto> comments(@AuthenticationPrincipal TprPrincipal principal, @PathVariable UUID id) {
-        return submissions.listComments(principal.tenantId(), id);
+        return reviewComments.listComments(principal.tenantId(), id);
     }
 
     @PostMapping("/{id}/comments")
@@ -96,7 +97,7 @@ public class SubmissionController {
             @PathVariable UUID id,
             @Valid @RequestBody CreateReviewCommentRequest req
     ) {
-        return submissions.addComment(principal, id, req);
+        return reviewComments.addComment(principal, id, req);
     }
 
     @PostMapping("/{id}/comments/{commentId}/resolve")
@@ -106,7 +107,7 @@ public class SubmissionController {
             @PathVariable UUID id,
             @PathVariable UUID commentId
     ) {
-        submissions.resolveComment(principal, id, commentId);
+        reviewComments.resolveComment(principal, id, commentId);
     }
 
     @PostMapping("/draft-ai")
