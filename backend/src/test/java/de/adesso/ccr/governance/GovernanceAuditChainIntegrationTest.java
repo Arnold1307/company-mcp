@@ -12,12 +12,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Characterization of the governance audit hash chain: entries written through
@@ -87,6 +92,37 @@ class GovernanceAuditChainIntegrationTest extends BaseIntegrationTest {
         assertThat(audit.verifyChain(TENANT).valid()).isTrue();
     }
 
+    @Test
+    void appRoleCannotUpdateAuditRows() {
+        String marker = marker("NOUPDATE");
+        audit.record(entry(marker, Map.of("n", 1)));
+        long seq = seqsOf(marker).getFirst();
+
+        assertThatThrownBy(() -> tenantTx.runVoid(TENANT, () -> jdbc
+                .sql("update governance_audit_log set details = cast(? as jsonb) where seq = ?")
+                .param("{\"n\": 2}")
+                .param(seq)
+                .update()))
+                .rootCause()
+                .hasMessageMatching("(?s).*(permission denied|unveraenderlich).*");
+        assertThat(detailsOf(seq)).isEqualTo("{\"n\": 1}");
+    }
+
+    @Test
+    void appRoleCannotDeleteAuditRows() {
+        String marker = marker("NODELETE");
+        audit.record(entry(marker, Map.of("n", 1)));
+        long seq = seqsOf(marker).getFirst();
+
+        assertThatThrownBy(() -> tenantTx.runVoid(TENANT, () -> jdbc
+                .sql("delete from governance_audit_log where seq = ?")
+                .param(seq)
+                .update()))
+                .rootCause()
+                .hasMessageMatching("(?s).*(permission denied|unveraenderlich).*");
+        assertThat(seqsOf(marker)).containsExactly(seq);
+    }
+
     /** A value Jackson cannot serialize: its getter fails. (An empty bean serializes as {} in Jackson 3.) */
     public static final class ThrowingOnSerialize {
         public String getBoom() {
@@ -117,11 +153,25 @@ class GovernanceAuditChainIntegrationTest extends BaseIntegrationTest {
                 .single());
     }
 
+    /**
+     * Simulates tampering by someone who bypasses the application role: the migration owner
+     * (superuser) with triggers suspended via {@code session_replication_role = replica}.
+     * The app role itself can no longer change rows (see the append-only tests above).
+     */
     private void setDetails(long seq, String detailsJson) {
-        tenantTx.runVoid(TENANT, () -> jdbc.sql("update governance_audit_log set details = cast(? as jsonb) where seq = ?")
-                .param(detailsJson)
-                .param(seq)
-                .update());
+        try (Connection owner = ownerConnection()) {
+            try (Statement st = owner.createStatement()) {
+                st.execute("set session_replication_role = replica");
+            }
+            try (PreparedStatement ps = owner.prepareStatement(
+                    "update governance_audit_log set details = cast(? as jsonb) where seq = ?")) {
+                ps.setString(1, detailsJson);
+                ps.setLong(2, seq);
+                assertThat(ps.executeUpdate()).isEqualTo(1);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("owner update failed", e);
+        }
     }
 
     private <T> T inTenant(Supplier<T> work) {
