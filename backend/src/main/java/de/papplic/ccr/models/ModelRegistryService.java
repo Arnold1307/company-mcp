@@ -68,7 +68,7 @@ public class ModelRegistryService {
     }
 
     public ModelComplianceResult checkCompliance(UUID tenantId, String modelId, DataClassification requiredClassification) {
-        DataClassification target = requiredClassification != null ? requiredClassification : DataClassification.INTERNAL;
+        DataClassification target = requiredClassification != null ? requiredClassification : DataClassification.RESTRICTED;
         Optional<ApprovedModel> modelOpt = findModel(tenantId, modelId);
         if (modelOpt.isEmpty()) {
             return new ModelComplianceResult(
@@ -153,6 +153,9 @@ public class ModelRegistryService {
     private static final Pattern CLASSIFICATION_PATTERN =
             Pattern.compile("(?i)^[#\\s\\-*]*(?:data[-_]?)?classification\\s*[:=]\\s*[\"']?([a-zA-Z]+)[\"']?", Pattern.MULTILINE);
 
+    private static final Pattern JSON_CLASSIFICATION_PATTERN =
+            Pattern.compile("(?i)\"(?:data[-_]?)?classification\"\\s*:\\s*\"([a-zA-Z-]+)\"");
+
     private static final Pattern MODEL_PATTERN =
             Pattern.compile("(?i)^[#\\s\\-*]*(?:target[-_]?)?model(?:[-_]?id)?\\s*[:=]\\s*[\"']?([a-zA-Z0-9_/.-]+)[\"']?", Pattern.MULTILINE);
 
@@ -162,15 +165,22 @@ public class ModelRegistryService {
         }
         var matcher = CLASSIFICATION_PATTERN.matcher(content);
         if (matcher.find()) {
-            try {
-                return Optional.of(DataClassification.parse(matcher.group(1)));
-            } catch (IllegalArgumentException unknownLabel) {
-                // Fail closed: an unrecognised label is treated as the most restrictive class,
-                // never as INTERNAL (callers default to INTERNAL only when no label is present).
-                return Optional.of(DataClassification.RESTRICTED);
-            }
+            return parseOrFailClosed(matcher.group(1));
+        }
+        var jsonMatcher = JSON_CLASSIFICATION_PATTERN.matcher(content);
+        if (jsonMatcher.find()) {
+            return parseOrFailClosed(jsonMatcher.group(1));
         }
         return Optional.empty();
+    }
+
+    private Optional<DataClassification> parseOrFailClosed(String raw) {
+        try {
+            return Optional.of(DataClassification.parse(raw));
+        } catch (IllegalArgumentException unknownLabel) {
+            // Fail closed: an unrecognised label is treated as the most restrictive class.
+            return Optional.of(DataClassification.RESTRICTED);
+        }
     }
 
     public Optional<String> extractModel(String content) {
