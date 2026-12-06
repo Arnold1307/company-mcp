@@ -2,14 +2,19 @@ package de.adesso.ccr.config;
 
 import de.adesso.ccr.iam.PatAuthenticationFilter;
 import de.adesso.ccr.iam.PatAuthenticationManager;
+import de.adesso.ccr.iam.Role;
+import de.adesso.ccr.iam.TprPrincipal;
+import de.adesso.ccr.portal.ServiceTokenGuard;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -51,7 +56,9 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             PatAuthenticationManager authManager,
-                                            OAuth2AuthorizationRequestResolver authorizationRequestResolver) throws Exception {
+                                            OAuth2AuthorizationRequestResolver authorizationRequestResolver,
+                                            ServiceTokenGuard serviceTokenGuard,
+                                            RBACAuthorizer rbacAuthorizer) throws Exception {
         AuthenticationEntryPoint entryPoint = new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED);
         PatAuthenticationFilter patFilter = new PatAuthenticationFilter(authManager, entryPoint);
 
@@ -85,10 +92,22 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/rule-proposals").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         // Default-deny: everything not listed above is refused for anonymous callers.
-                        // Public on purpose: container health probe and Prometheus scrape endpoint
-                        // (the repo has no scrape config, so /actuator/prometheus is a conscious exposure),
-                        // /llm/** (each controller checks X-Company-Mcp-Token itself), and the error page.
-                        .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/prometheus").permitAll()
+                        // Public on purpose: container health probe, /llm/** (each controller checks
+                        // X-Company-Mcp-Token itself), and the error page.
+                        // /actuator/prometheus requires either the global service token (X-Company-Mcp-Token)
+                        // or an authenticated ADMIN / PLATFORM_ADMIN principal.
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/prometheus").access((authentication, context) -> {
+                            if (serviceTokenGuard.matches(context.getRequest().getHeader(ServiceTokenGuard.HEADER))) {
+                                return new AuthorizationDecision(true);
+                            }
+                            Authentication auth = authentication.get();
+                            boolean isAdmin = auth != null
+                                    && auth.isAuthenticated()
+                                    && auth.getPrincipal() instanceof TprPrincipal principal
+                                    && rbacAuthorizer.hasRole(principal, Role.ADMIN, Role.PLATFORM_ADMIN);
+                            return new AuthorizationDecision(isAdmin);
+                        })
                         .requestMatchers("/llm/**", "/error").permitAll()
                         .anyRequest().denyAll())
                 .oauth2Login(oauth2 -> oauth2

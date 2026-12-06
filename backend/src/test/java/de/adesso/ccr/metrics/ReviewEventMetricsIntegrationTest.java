@@ -51,7 +51,9 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
 
         exporter.refresh();
 
-        webTestClient.get().uri("/actuator/prometheus").exchange()
+        webTestClient.get().uri("/actuator/prometheus")
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .consumeWith(result -> {
@@ -76,7 +78,9 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
 
         gatewayBudgetExporter.refresh();
 
-        webTestClient.get().uri("/actuator/prometheus").exchange()
+        webTestClient.get().uri("/actuator/prometheus")
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .consumeWith(result -> {
@@ -99,7 +103,9 @@ class ReviewEventMetricsIntegrationTest extends BaseIntegrationTest {
 
         gatewayBudgetExporter.refresh();
 
-        webTestClient.get().uri("/actuator/prometheus").exchange()
+        webTestClient.get().uri("/actuator/prometheus")
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class)
                 .consumeWith(result -> assertThat(result.getResponseBody())
