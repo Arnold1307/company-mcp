@@ -5,14 +5,9 @@ Stand **06.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path
 ## Offen
 
 **Repository & Branches:**
-- [ ] **Branch `hardening/audit-append-only-classification` pushen und PR anlegen** (lokal, 06.12.): Klassifikation fail-closed, Audit-Log append-only (V31), Aufteilung von `IncidentFeedbackService` und `SubmissionService`, diese Datei.
-- [ ] **Remote-Branch `origin/master` löschen?** Er ist vollständig in `main` enthalten (letzter Commit `26f44d0`) und wird nicht mehr genutzt.
 - Hinweis GitHub-CLI: Auf diesem Rechner ist `gh` mit zwei Konten angemeldet. Aktiv ist `Arnold-Papplic`, das keinen Zugriff auf das private Repo hat (`Repository not found`). Für dieses Repo `gh auth switch -u Arnold1307` oder `GH_TOKEN=$(gh auth token -u Arnold1307)` verwenden.
 
 **Entscheidungen:**
-- [ ] **Frontmatter-Fehler bei Releases:** `ReleaseService` übernimmt kaputtes YAML im Skill-Header als leere Metadaten und loggt WARN (`ReleaseServiceFrontmatterTest`). Strikt machen würde Releases ablehnen, die heute durchgehen.
-- [ ] **`/actuator/prometheus` öffentlich lassen?** Aktuell bewusst öffentlich, das Repo enthält keine Scrape-Konfiguration. Wenn nur intern: über Netzwerk oder Service-Token lösen.
-- [ ] **`targetModel`-Prüfung ohne Klassifikation:** `load_skill`/`getPrompt` mit explizitem Zielmodell nehmen bei fehlendem Label weiter `INTERNAL` an (`McpToolProvider`, `PromptSkillAdapter`). Betrifft alle 16 Seed-Skills (kein Label). Fail-closed (`RESTRICTED`) würde Public-Cloud-Modelle für diese Skills sperren. Erst Seed-Skills klassifizieren, dann umstellen.
 - [ ] **HSTS** in nginx erst mit TLS-Terminierung. Ohne TLS hat der Header keine Wirkung.
 
 **Qualität:**
@@ -31,7 +26,13 @@ Stand **06.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path
 
 ## Erledigt
 
-**06.12.2026 (Branch `hardening/audit-append-only-classification`, `mvn -B clean verify`: 581 Tests, 0 Failures/Errors, 1 Skipped, Checkstyle grün):**
+**06.12.2026 (Branch `hardening/strict-classification-frontmatter-actuator`, `mvn -B clean verify`: 593 Tests, 0 Failures/Errors, 1 Skipped, Checkstyle grün):**
+- [x] **Seed-Skills klassifiziert & `targetModel` fail-closed (`V32__classify_seed_skills.sql`, `8198e94`):** Alle 16 Seed-Skills (9 in `tpr_item_version`, 5 in `skill_version`/`skill_file`, 2 in `personal_skill`) plus Beispiel-Einreichung und Regelvorschlag tragen explizit `classification: INTERNAL` (bei JSON-`TOOL_DEFINITION` als JSON-Feld `"classification":"INTERNAL"`). `ModelRegistryService.extractClassification` liest auch JSON-Tool-Definitionen; fehlende Klassifikation bei `load_skill`, `getPrompt` (mit `targetModel`) und `ModelRegistryService.checkCompliance` gilt jetzt fail-closed als `RESTRICTED`. Tests: `ModelRegistryTest` (24), `McpIntegrationTest` (14), `PromptSkillAdapterIntegrationTest` (9).
+- [x] **Striktes YAML-Frontmatter bei Releases (`ee11601`):** `ReleaseService.parseFrontmatter` lehnt fehlerhaftes, ungeschlossenes oder nicht-objektartiges YAML-Frontmatter mit `BadInputException` (`FRONTMATTER_INVALID`, HTTP 400) ab, noch bevor Bundle oder Katalog verändert werden. Test: `ReleaseServiceFrontmatterTest` (7).
+- [x] **`/actuator/prometheus` abgesichert (`55b39ca`):** `SecurityConfig` verlangt den globalen Service-Token (`X-Company-Mcp-Token`) oder eine `ADMIN`/`PLATFORM_ADMIN`-Rolle (anonym/falsches Token → 401, Nicht-Admin → 403). `frontend/nginx.conf` leitet nur `/actuator/health` weiter und liefert für alle übrigen `/actuator`-Pfade 404. Tests: `DefaultDenySecurityIntegrationTest` (6), `ReviewEventMetricsIntegrationTest` (3), CI-Laufzeitprüfung.
+- [x] **PR #9 in `main` gemergt und `origin/master` gelöscht.**
+
+**06.12.2026 (in `main` über PR #9, `mvn -B clean verify`: 581 Tests, 0 Failures/Errors, 1 Skipped, Checkstyle grün):**
 - [x] **Fehlende Datenklassifikation fail-closed:** Inhalt mit Modellangabe, aber ohne Klassifikation gilt in `ModelRegistryService.validateContentCompliance` als `RESTRICTED` statt `INTERNAL` (`b866a33`, 3 neue Tests in `ModelRegistryTest`).
 - [x] **Audit-Log append-only** (`V31__governance_audit_log_append_only.sql`, `2a959c1`): `tpr_app` hat auf `governance_audit_log` nur noch SELECT/INSERT, ein Trigger lehnt UPDATE/DELETE/TRUNCATE ab (Muster wie `sdlc_event` in V20). Die Rolle legt V5 bei Bedarf an, die Migration bricht also auch auf frischen Datenbanken nicht. Tests: `GovernanceAuditChainIntegrationTest` (5).
 - [x] **`IncidentFeedbackService` aufgeteilt** (`651dffb`): `IncidentForwarder` (ai-learning/SpecLab) und `SpecCandidateResolver`. Neu: `IncidentForwarderTest` (6), die Weiterleitung war vorher ungetestet.
