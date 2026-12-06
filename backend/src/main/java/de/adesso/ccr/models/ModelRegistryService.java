@@ -193,7 +193,9 @@ public class ModelRegistryService {
 
         if (modelOpt.isPresent()) {
             String model = modelOpt.get();
-            DataClassification classification = classOpt.orElse(DataClassification.INTERNAL);
+            // Fail closed: content that names a model but carries no classification label is
+            // treated as RESTRICTED, so only models approved for the strictest class may run it.
+            DataClassification classification = classOpt.orElse(DataClassification.RESTRICTED);
             ModelComplianceResult result = checkCompliance(tenantId, model, classification);
             if (!result.approved()) {
                 throw new IllegalArgumentException("Model compliance violation in '" + itemName + "': " + result.message());
