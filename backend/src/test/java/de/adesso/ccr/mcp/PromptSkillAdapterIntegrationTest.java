@@ -3,6 +3,7 @@ package de.adesso.ccr.mcp;
 import de.adesso.ccr.BaseIntegrationTest;
 import de.adesso.ccr.TestSeeds;
 import de.adesso.ccr.iam.TenantContext;
+import de.adesso.ccr.resolution.ResolutionCache;
 import de.adesso.ccr.telemetry.TprUsageRepository;
 import io.modelcontextprotocol.spec.McpSchema;
 import org.awaitility.Awaitility;
@@ -17,6 +18,7 @@ import java.util.NoSuchElementException;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -37,6 +39,7 @@ class PromptSkillAdapterIntegrationTest extends BaseIntegrationTest {
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired TenantContext tenantContext;
     @Autowired TransactionTemplate transactionTemplate;
+    @Autowired ResolutionCache resolutionCache;
 
     @Test
     void promptsList_containsOnlyEffectivePromptItems() {
@@ -161,5 +164,61 @@ class PromptSkillAdapterIntegrationTest extends BaseIntegrationTest {
         // isolation, not a resolver bug).
         assertThat(promptAdapter.listPrompts(principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP))
                 .extracting(McpSchema.Prompt::name).contains("company-style-guide");
+    }
+
+    @Test
+    void promptsGet_withTargetModel_allowsClassifiedSeedAndRejectsUnclassifiedForCloudModel() {
+        var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
+
+        // Seed prompt is explicitly classified INTERNAL -> gpt-4o is approved.
+        McpSchema.GetPromptResult seedResult = promptAdapter.getPrompt(
+                principal, TestSeeds.TENANT_ADESSO, TestSeeds.PROJECT_DEMO_SHOP,
+                "company-style-guide", "gpt-4o");
+        assertThat(seedResult.messages()).hasSize(1);
+
+        // Unclassified prompt fails closed as RESTRICTED -> gpt-4o rejected, ollama/llama3 allowed.
+        UUID itemId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        String promptName = "unclassified-prompt-test-" + itemId.toString().substring(0, 8);
+        try {
+            transactionTemplate.executeWithoutResult(status -> {
+                tenantContext.activate(TestSeeds.TENANT_ADESSO);
+                jdbcTemplate.update("""
+                        INSERT INTO tpr_item (id, tenant_id, name, display_name, description, type, scope_type, scope_id, created_by)
+                        VALUES (?, ?, ?, ?, 'Unclassified prompt', 'PROMPT', 'TENANT', ?, ?)
+                        """, itemId, TestSeeds.TENANT_ADESSO, promptName, promptName, TestSeeds.TENANT_ADESSO, TestSeeds.USER_ALICE);
+                jdbcTemplate.update("""
+                        INSERT INTO tpr_item_version (id, tenant_id, item_id, version_number, channel, lifecycle, content_type, content)
+                        VALUES (?, ?, ?, '1.0.0', 'STABLE', 'PUBLISHED', 'PROMPT_TEMPLATE', 'Prompt without classification.')
+                        """, versionId, TestSeeds.TENANT_ADESSO, itemId);
+            });
+            resolutionCache.invalidateTenant(TestSeeds.TENANT_ADESSO);
+
+            assertThatThrownBy(() -> promptAdapter.getPrompt(
+                    principal, TestSeeds.TENANT_ADESSO, null, promptName, "gpt-4o"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("violates compliance")
+                    .hasMessageContaining("RESTRICTED");
+
+            McpSchema.GetPromptResult localResult = promptAdapter.getPrompt(
+                    principal, TestSeeds.TENANT_ADESSO, null, promptName, "ollama/llama3");
+            assertThat(localResult.messages()).hasSize(1);
+            Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+                Long n = transactionTemplate.execute(s -> {
+                    tenantContext.activate(TestSeeds.TENANT_ADESSO);
+                    return jdbcTemplate.queryForObject(
+                            "SELECT COUNT(*) FROM tpr_usage WHERE item_id = ?", Long.class, itemId);
+                });
+                assertThat(n).isGreaterThanOrEqualTo(1L);
+            });
+        } finally {
+            transactionTemplate.executeWithoutResult(status -> {
+                tenantContext.activate(TestSeeds.TENANT_ADESSO);
+                jdbcTemplate.update("DELETE FROM tpr_usage WHERE item_id = ?", itemId);
+                jdbcTemplate.update("DELETE FROM tpr_item_version WHERE id = ?", versionId);
+                jdbcTemplate.update("DELETE FROM tpr_item WHERE id = ?", itemId);
+            });
+            resolutionCache.invalidateTenant(TestSeeds.TENANT_ADESSO);
+        }
     }
 }
