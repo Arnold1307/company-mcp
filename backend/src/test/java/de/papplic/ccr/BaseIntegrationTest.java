@@ -48,6 +48,14 @@ public abstract class BaseIntegrationTest {
         }
     }
 
+    /**
+     * Opens a connection as the migration owner (superuser), bypassing the application role.
+     * Only for tests that must simulate access outside the app's privileges, e.g. tampering.
+     */
+    protected static Connection ownerConnection() throws SQLException {
+        return POSTGRES.createConnection("");
+    }
+
     @DynamicPropertySource
     static void configureDataSource(DynamicPropertyRegistry registry) {
         // Flyway migrates the schema using the superuser owner role.
