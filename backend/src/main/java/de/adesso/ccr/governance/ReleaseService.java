@@ -2,6 +2,7 @@ package de.adesso.ccr.governance;
 
 import de.adesso.ccr.catalog.CatalogSyncService;
 import de.adesso.ccr.catalog.VersionService;
+import de.adesso.ccr.common.BadInputException;
 import de.adesso.ccr.common.ConflictException;
 import de.adesso.ccr.common.NotFoundException;
 import de.adesso.ccr.common.SkillEnums.SkillStatus;
@@ -76,6 +77,9 @@ public class ReleaseService {
             throw new ConflictException("Einreichung muss vor der Veröffentlichung im Status APPROVED sein (aktuell: " + sub.state() + ").");
         }
 
+        String skillMd = sub.files().getOrDefault("SKILL.md", "");
+        Map<String, Object> fm = parseFrontmatter(skillMd);
+
         List<SkillFileRef> fileRefs = toFileRefs(sub.files());
         PackedBundle packed = TarballPacker.pack(fileRefs);
         evalGate.requirePassingMatch(tenantId, submissionId, packed.sha256());
@@ -90,8 +94,6 @@ public class ReleaseService {
             catalogService.setStatus(tenantId, skill.id(), SkillStatus.DEPRECATED, null);
         }
 
-        String skillMd = sub.files().getOrDefault("SKILL.md", "");
-        Map<String, Object> fm = parseFrontmatter(skillMd);
         String title = stringVal(fm.get("title"), stringVal(fm.get("name"), skill.name()));
         String description = stringVal(fm.get("description"), "");
         List<String> platforms = extractPlatforms(fm);
@@ -319,10 +321,12 @@ public class ReleaseService {
         return list;
     }
 
-    @SuppressWarnings("unchecked")
     static Map<String, Object> parseFrontmatter(String content) {
-        if (content == null || !content.stripLeading().startsWith("---")) return Map.of();
-        String[] lines = content.split("\\r?\\n", -1);
+        if (content == null) return Map.of();
+        String stripped = content.stripLeading();
+        if (!stripped.startsWith("---")) return Map.of();
+        String[] lines = stripped.split("\\r?\\n", -1);
+        if (!lines[0].trim().equals("---")) return Map.of();
         int closing = -1;
         for (int i = 1; i < lines.length; i++) {
             if (lines[i].trim().equals("---")) {
@@ -330,23 +334,29 @@ public class ReleaseService {
                 break;
             }
         }
-        if (closing == -1) return Map.of();
+        if (closing == -1) {
+            throw new BadInputException("FRONTMATTER_INVALID",
+                    "YAML-Frontmatter in SKILL.md ist nicht abgeschlossen (schließendes '---' fehlt).");
+        }
         StringBuilder yaml = new StringBuilder();
         for (int i = 1; i < closing; i++) yaml.append(lines[i]).append('\n');
+        Object parsed;
         try {
-            Object parsed = new Yaml().load(yaml.toString());
-            if (parsed instanceof Map<?, ?> map) {
-                Map<String, Object> clean = new LinkedHashMap<>();
-                map.forEach((k, v) -> clean.put(String.valueOf(k), v));
-                return clean;
-            }
-            if (parsed != null) {
-                log.warn("Skill frontmatter is not a YAML mapping and was ignored");
-            }
+            parsed = new Yaml().load(yaml.toString());
         } catch (Exception ex) {
-            log.warn("Skill frontmatter is not valid YAML and was ignored: {}", ex.getMessage());
+            throw new BadInputException("FRONTMATTER_INVALID",
+                    "YAML-Frontmatter in SKILL.md ist fehlerhaft: " + ex.getMessage());
         }
-        return Map.of();
+        if (parsed == null) {
+            return Map.of();
+        }
+        if (parsed instanceof Map<?, ?> map) {
+            Map<String, Object> clean = new LinkedHashMap<>();
+            map.forEach((k, v) -> clean.put(String.valueOf(k), v));
+            return clean;
+        }
+        throw new BadInputException("FRONTMATTER_INVALID",
+                "YAML-Frontmatter in SKILL.md muss ein Schlüssel-Wert-Objekt sein.");
     }
 
     private static String stringVal(Object val, String fallback) {
