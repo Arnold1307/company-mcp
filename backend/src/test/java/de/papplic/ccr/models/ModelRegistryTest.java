@@ -130,6 +130,26 @@ class ModelRegistryTest extends BaseIntegrationTest {
     }
 
     @Test
+    void extractClassification_readsJsonToolDefinitionAndFailsClosedOnUnknown() {
+        String validTool = "{\"name\":\"security-scanner\",\"classification\":\"INTERNAL\",\"description\":\"Scans code\"}";
+        String unknownTool = "{\"name\":\"secret-scanner\",\"classification\":\"streng-geheim\"}";
+
+        assertThat(registry.extractClassification(validTool)).contains(DataClassification.INTERNAL);
+        assertThat(registry.extractClassification(unknownTool)).contains(DataClassification.RESTRICTED);
+    }
+
+    @Test
+    void checkCompliance_nullClassificationFailsClosedToRestricted() {
+        ModelComplianceResult cloudResult = registry.checkCompliance(TENANT, "gpt-4o", null);
+        assertThat(cloudResult.approved()).isFalse();
+        assertThat(cloudResult.requestedClassification()).isEqualTo(DataClassification.RESTRICTED);
+
+        ModelComplianceResult localResult = registry.checkCompliance(TENANT, "ollama/llama3", null);
+        assertThat(localResult.approved()).isTrue();
+        assertThat(localResult.requestedClassification()).isEqualTo(DataClassification.RESTRICTED);
+    }
+
+    @Test
     void validateContentCompliance_passesWhenCompliant() {
         String validContent = """
                 ---
