@@ -16,7 +16,7 @@ Stand **06.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path
 - [ ] **HSTS** in nginx erst mit TLS-Terminierung. Ohne TLS hat der Header keine Wirkung.
 
 **Qualität:**
-- [~] **Große Klassen aufteilen:** Erledigt: `SkillCatalogService` (1269 → 372, plus `SkillVersionService`), `IncidentFeedbackService` (595 → 386), `SubmissionService` (585 → 493). Offen: `EvidenceBuilder` (511), `QualityChecks` (473), `OrgService` (467), `ProviderClient` (442), `LedgerWriter` (439), `GatewayService` (423).
+- [x] **Große Klassen aufteilen:** Erledigt: `SkillCatalogService` (1269 → 372, plus `SkillVersionService`), `IncidentFeedbackService` (595 → 386), `SubmissionService` (585 → 493), `EvidenceBuilder` (511 → 350), `QualityChecks` (473 → 303). Bewusst nicht weiter aufgeteilt: `OrgService` (467, viele kurze CRUD-Methoden, 16 Aufrufer) und die Gateway-Klassen `ProviderClient` (442), `LedgerWriter` (439), `GatewayService` (423) auf dem latenzoptimierten Pfad (WS-03). Nur bei konkretem Änderungsbedarf anfassen.
 - [~] **Fehlerbehandlung prüfen:** 58 `catch (Exception …)`-Stellen in `backend/src/main`. Die meisten sind bewusst (fehlertolerante Weiterleitung, Scheduler). Geprüft und mit Logging versehen: `SemanticEmbeddingIndexer`, `InstallationService.upgradeAll`, `NotificationEventListener`, `ReleaseService`.
 
 **Bewusst zurückgestellte Updates:**
@@ -31,10 +31,12 @@ Stand **06.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path
 
 ## Erledigt
 
-**06.12.2026 (Branch `hardening/audit-append-only-classification`, `mvn -B clean verify`: 567 Tests, 0 Failures/Errors, 1 Skipped, Checkstyle grün):**
+**06.12.2026 (Branch `hardening/audit-append-only-classification`, `mvn -B clean verify`: 581 Tests, 0 Failures/Errors, 1 Skipped, Checkstyle grün):**
 - [x] **Fehlende Datenklassifikation fail-closed:** Inhalt mit Modellangabe, aber ohne Klassifikation gilt in `ModelRegistryService.validateContentCompliance` als `RESTRICTED` statt `INTERNAL` (`b866a33`, 3 neue Tests in `ModelRegistryTest`).
 - [x] **Audit-Log append-only** (`V31__governance_audit_log_append_only.sql`, `2a959c1`): `tpr_app` hat auf `governance_audit_log` nur noch SELECT/INSERT, ein Trigger lehnt UPDATE/DELETE/TRUNCATE ab (Muster wie `sdlc_event` in V20). Die Rolle legt V5 bei Bedarf an, die Migration bricht also auch auf frischen Datenbanken nicht. Tests: `GovernanceAuditChainIntegrationTest` (5).
 - [x] **`IncidentFeedbackService` aufgeteilt** (`651dffb`): `IncidentForwarder` (ai-learning/SpecLab) und `SpecCandidateResolver`. Neu: `IncidentForwarderTest` (6), die Weiterleitung war vorher ungetestet.
+- [x] **`EvidenceBuilder` aufgeteilt** (`f7e147a`): `EvidenceGaps` (Lücken-Erkennung) und `EvidencePayload` (typisierter Payload-Zugriff). Abgesichert durch `EvidenceBuilderTest` (20) und die übrigen Evidence-Tests (59 gesamt).
+- [x] **`QualityChecks` aufgeteilt** (`92b70b3`): `LicenseCheck` (Stufe LICENSE), `SemverCheck` (Stufe SEMVER), `SkillFrontmatter`. Neu: `LicenseAndSemverCheckTest` (14), vor dem Umbau gegen den alten Code grün.
 - [x] **`SubmissionService` aufgeteilt** (`e4f77d9`): `SubmissionReviewCommentService` und `MergeRequestStatusSync`. Neu: `SubmissionReviewAndMrPollCharacterizationTest` (4), vor dem Umbau gegen den alten Code grün.
 
 **04.12.2026 (auf `main`, CI grün seit Lauf `47284956972`):**
