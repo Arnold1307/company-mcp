@@ -12,14 +12,14 @@ import org.springframework.stereotype.Component;
 public class MrStatusPoller {
 
     private final TenantRepository tenantRepository;
-    private final SubmissionService submissionService;
+    private final MergeRequestStatusSync statusSync;
 
     @Scheduled(fixedDelayString = "${kanon.gitlab.poll-interval-ms:60000}", initialDelayString = "30000")
     public void pollAllTenants() {
         try {
             tenantRepository.findAll().forEach(tenant -> {
                 try {
-                    submissionService.pollOpenMergeRequestsForTenant(tenant.getId());
+                    statusSync.pollOpenMergeRequestsForTenant(tenant.getId());
                 } catch (Exception ex) {
                     log.debug("MR poll skipped for tenant {}: {}", tenant.getId(), ex.getMessage());
                 }
