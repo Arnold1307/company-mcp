@@ -21,6 +21,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Relea
 
 ### Changed
 - **`IncidentFeedbackService` aufgeteilt (`651dffb`):** `IncidentForwarder` und `SpecCandidateResolver`, 595 → 386 Zeilen. Neu: `IncidentForwarderTest` (6).
+- **`EvidenceBuilder` aufgeteilt (`f7e147a`):** `EvidenceGaps` und `EvidencePayload`, 511 → 350 Zeilen.
+- **`QualityChecks` aufgeteilt (`92b70b3`):** `LicenseCheck`, `SemverCheck`, `SkillFrontmatter`, 473 → 303 Zeilen. Neu: `LicenseAndSemverCheckTest` (14).
 - **`SubmissionService` aufgeteilt (`e4f77d9`):** `SubmissionReviewCommentService` und `MergeRequestStatusSync`, 585 → 493 Zeilen. Neu: `SubmissionReviewAndMrPollCharacterizationTest` (4).
 - **OTLP-Export in Compose standardmäßig aus (`84cb18e`, `docker-compose.yml`):** `MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED`, `MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED` und `MANAGEMENT_LOGGING_EXPORT_OTLP_ENABLED` folgen `OTEL_*_EXPORT_ENABLED` (Default `false`). Vorher liefen laufend Connection-Refused-Fehler gegen `localhost:4318`.
 - **Doku-Korrektur (`84cb18e`):** Container-Tabelle in `CLAUDE.md` nennt jetzt `eclipse-temurin:25-jre-alpine` und `nginx:1.28-alpine`. Testanzahl in `TODO.md`, `CLAUDE.md` und `CHANGELOG.md` auf 543 (Commit-Stand) korrigiert.

@@ -13,9 +13,9 @@ Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 **2026-12-06 — Fail-closed & Aufteilung (branch `hardening/audit-append-only-classification`, nicht gepusht):**
 - **Missing classification fails closed:** `ModelRegistryService.validateContentCompliance` treats content that names a model but has no classification label as `RESTRICTED` (was `INTERNAL`). The explicit `targetModel` check in `McpToolProvider`/`PromptSkillAdapter` still defaults to `INTERNAL` (open decision in `TODO.md`).
 - **Audit log append-only (`V31`):** `tpr_app` keeps only SELECT/INSERT on `governance_audit_log`; a trigger rejects UPDATE/DELETE/TRUNCATE (same pattern as `sdlc_event`, V20). Tamper tests use `BaseIntegrationTest.ownerConnection()` with `session_replication_role = replica`.
-- **Split:** `IncidentFeedbackService` → `IncidentForwarder` (ai-learning/SpecLab) + `SpecCandidateResolver`; `SubmissionService` → `SubmissionReviewCommentService` (controller calls it directly) + `MergeRequestStatusSync` (used by `MrStatusPoller`).
-- **New tests:** `IncidentForwarderTest` (6), `SubmissionReviewAndMrPollCharacterizationTest` (4), 3 in `ModelRegistryTest`, 2 in `GovernanceAuditChainIntegrationTest`.
-- **Verified:** `backend` `mvn -B clean verify` (incl. Checkstyle): 567 tests, 0 failures, 0 errors, 1 skipped.
+- **Split:** `IncidentFeedbackService` → `IncidentForwarder` (ai-learning/SpecLab) + `SpecCandidateResolver`; `SubmissionService` → `SubmissionReviewCommentService` (controller calls it directly) + `MergeRequestStatusSync` (used by `MrStatusPoller`); `EvidenceBuilder` → `EvidenceGaps` + `EvidencePayload`; `QualityChecks` delegates the LICENSE and SEMVER stages to `LicenseCheck` and `SemverCheck` (`SkillFrontmatter` reads the YAML header).
+- **New tests:** `LicenseAndSemverCheckTest` (14), `IncidentForwarderTest` (6), `SubmissionReviewAndMrPollCharacterizationTest` (4), 3 in `ModelRegistryTest`, 2 in `GovernanceAuditChainIntegrationTest`.
+- **Verified:** `backend` `mvn -B clean verify` (incl. Checkstyle): 581 tests, 0 failures, 0 errors, 1 skipped.
 
 **2026-12-04 — CI complete and green (on `main`):** Checkstyle build gate, `data-init` tests, `npm audit`, Trivy (high/critical), Docker build with runtime checks (health, default-deny, security headers) and Playwright E2E in `.github/workflows/ci.yml`. WS-10 `incident.closed` (V30) and `SkillVersionService` merged. The private repo is reachable with the `gh` account `Arnold1307` (see `TODO.md`).
 
