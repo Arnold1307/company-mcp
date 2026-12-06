@@ -3,10 +3,7 @@ package de.adesso.ccr.governance;
 import de.adesso.ccr.ai.AiModels.AiFinding;
 import de.adesso.ccr.ai.AiModels.ReviewRequest;
 import de.adesso.ccr.ai.AiModels.ReviewResult;
-import de.adesso.ccr.ai.AiModels.SemverAssessment;
-import de.adesso.ccr.ai.AiModels.SemverRequest;
 import de.adesso.ccr.ai.LlmGateway;
-import de.adesso.ccr.common.SemVer;
 import de.adesso.ccr.common.TenantTx;
 import de.adesso.ccr.governance.GovernanceModels.CheckFinding;
 import de.adesso.ccr.governance.GovernanceModels.CheckStatus;
@@ -41,11 +38,8 @@ public class QualityChecks {
     private static final Pattern UNSAFE_CMD_PATTERN = Pattern.compile("(?i)(curl|wget)\\s+[^|\\n\\r]+?\\|\\s*(ba)?sh");
     private static final Pattern DESTRUCTIVE_CMD_PATTERN = Pattern.compile("(?i)rm\\s+-rf\\s+/(?:\\s|$|\\*)");
 
-    private static final Pattern SPDX_PATTERN = Pattern.compile(
-            "SPDX-License-Identifier:\\s*([A-Za-z0-9.\\-+]+)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern LICENSE_FILENAME_PATTERN = Pattern.compile("(?i)^(licen[sc]e|copying)(\\.(md|txt))?$");
-
-    private final LicenseValidator licenseValidator;
+    private final LicenseCheck licenseCheck;
+    private final SemverCheck semverCheck;
     private final LlmGateway llm;
     private final SemanticEmbeddingIndexer embeddingIndexer;
     private final JdbcClient jdbc;
@@ -146,69 +140,7 @@ public class QualityChecks {
     }
 
     public CheckRunResult runLicense(Map<String, String> files) {
-        List<CheckFinding> findings = new ArrayList<>();
-        if (files == null || files.isEmpty()) {
-            return new CheckRunResult(CheckStatus.PASSED, findings);
-        }
-
-        String skillMdContent = files.get("SKILL.md");
-        Map<String, Object> frontmatter = skillMdContent != null ? parseFrontmatter(skillMdContent) : Collections.emptyMap();
-
-        boolean hasProvenance = frontmatter.containsKey("origin")
-                || frontmatter.containsKey("repository")
-                || frontmatter.containsKey("source")
-                || frontmatter.containsKey("author")
-                || frontmatter.containsKey("upstream");
-
-        if (!hasProvenance) {
-            findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.LOW, false,
-                    "SKILL.md", 1, "PROVENANCE_MISSING",
-                    "Keine Herkunftsangabe (author, origin, repository oder source) im Frontmatter gefunden.",
-                    "Fügen Sie im Frontmatter mindestens ein Herkunftsattribut (z. B. 'author' oder 'origin') hinzu.", null));
-        }
-
-        String detectedLicense = null;
-        String licenseSourceFile = "SKILL.md";
-
-        Object frontmatterLicense = frontmatter.get("license");
-        if (frontmatterLicense != null && !frontmatterLicense.toString().isBlank()) {
-            detectedLicense = frontmatterLicense.toString().trim();
-        } else {
-            for (var entry : files.entrySet()) {
-                String filename = entry.getKey();
-                if (LICENSE_FILENAME_PATTERN.matcher(filename).matches()) {
-                    String fileLicense = extractLicenseFromFile(entry.getValue());
-                    if (fileLicense != null && !fileLicense.isBlank()) {
-                        detectedLicense = fileLicense;
-                        licenseSourceFile = filename;
-                        break;
-                    } else {
-                        detectedLicense = "CUSTOM";
-                        licenseSourceFile = filename;
-                    }
-                }
-            }
-        }
-
-        if (detectedLicense == null) {
-            findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.LOW, false,
-                    "SKILL.md", null, "LICENSE_MISSING",
-                    "Keine Lizenz im Frontmatter ('license') oder als LICENSE-Datei angegeben.",
-                    "Geben Sie eine zulässige Open-Source-Lizenz (z. B. MIT, Apache-2.0, BSD-3-Clause, ISC) an.", null));
-        } else if (licenseValidator.isCopyleft(detectedLicense)) {
-            findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.CRITICAL, true,
-                    licenseSourceFile, null, "COPYLEFT_LICENSE_PROHIBITED",
-                    "Copyleft-Lizenz '" + detectedLicense + "' ist nicht zulässig.",
-                    "Ersetzen Sie die Copyleft-Lizenz durch eine zulässige permissive Lizenz wie MIT oder Apache-2.0.", null));
-        } else if (!licenseValidator.isAllowed(detectedLicense)) {
-            findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.HIGH, true,
-                    licenseSourceFile, null, "UNRECOGNIZED_LICENSE",
-                    "Nicht zulässige oder unbekannte Lizenz: '" + detectedLicense + "'.",
-                    "Zulässig sind permissive Lizenzen wie MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC.", null));
-        }
-
-        boolean hasBlocking = findings.stream().anyMatch(CheckFinding::blocking);
-        return new CheckRunResult(hasBlocking ? CheckStatus.FAILED : CheckStatus.PASSED, findings);
+        return licenseCheck.run(files);
     }
 
     public CheckRunResult runAiReview(UUID tenantId, UUID actorId, String skillName,
@@ -236,63 +168,7 @@ public class QualityChecks {
 
     public CheckRunResult runSemver(UUID tenantId, SubmissionKind kind, String proposedVersion, String baseVersion,
                                     UUID actorId, Map<String, String> files, String diff) {
-        List<CheckFinding> findings = new ArrayList<>();
-
-        SemVer proposed;
-        try {
-            proposed = SemVer.parse(proposedVersion);
-        } catch (Exception e) {
-            findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.HIGH, true,
-                    null, null, "SEMVER_INVALID", "Ungültige SemVer-Version: " + proposedVersion, null, null));
-            return new CheckRunResult(CheckStatus.FAILED, findings);
-        }
-
-        String changelog = files != null ? files.get("CHANGELOG.md") : null;
-        if (changelog != null && !changelog.contains(proposedVersion)) {
-            findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.MEDIUM, false,
-                    "CHANGELOG.md", null, "CHANGELOG_VERSION_MISSING",
-                    "CHANGELOG.md enthält keinen Abschnitt für die vorgeschlagene Version " + proposedVersion,
-                    "Fügen Sie einen Versionsabschnitt '## " + proposedVersion + "' in die CHANGELOG.md ein.", null));
-        }
-
-        if (kind == SubmissionKind.UPDATE && baseVersion != null && !baseVersion.isBlank()) {
-            try {
-                SemVer base = SemVer.parse(baseVersion);
-                if (proposed.compareTo(base) <= 0) {
-                    findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.HIGH, true,
-                            null, null, "SEMVER_NOT_INCREASED",
-                            "Vorgeschlagene Version " + proposed + " muss höher sein als Basisversion " + base, null, null));
-                } else if (diff != null && !diff.isBlank()) {
-                    String declaredBump = proposed.major() > base.major() ? "MAJOR"
-                            : proposed.minor() > base.minor() ? "MINOR" : "PATCH";
-                    try {
-                        SemverAssessment assessment = llm.classifySemver(
-                                new SemverRequest(tenantId, actorId, baseVersion, proposedVersion, diff));
-                        if (assessment != null) {
-                            String expected = assessment.expected();
-                            if ("MAJOR".equals(expected) && !"MAJOR".equals(declaredBump)) {
-                                findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.HIGH, true,
-                                        null, null, "SEMVER_MISMATCH",
-                                        "Änderung erfordert einen MAJOR-Versionssprung (deklariert: " + declaredBump + "). Gründe: "
-                                                + String.join(", ", assessment.reasons()), null, null));
-                            } else if ("MINOR".equals(expected) && "PATCH".equals(declaredBump)) {
-                                findings.add(new CheckFinding(UUID.randomUUID(), null, FindingSeverity.HIGH, true,
-                                        null, null, "SEMVER_MISMATCH",
-                                        "Änderung erfordert einen MINOR-Versionssprung (deklariert: PATCH). Gründe: "
-                                                + String.join(", ", assessment.reasons()), null, null));
-                            }
-                        }
-                    } catch (Exception e) {
-                        log.warn("Semver classification via LLM failed: {}", e.getMessage());
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("Failed to parse base version '{}': {}", baseVersion, e.getMessage());
-            }
-        }
-
-        boolean hasBlocking = findings.stream().anyMatch(CheckFinding::blocking);
-        return new CheckRunResult(hasBlocking ? CheckStatus.FAILED : CheckStatus.PASSED, findings);
+        return semverCheck.run(tenantId, kind, proposedVersion, baseVersion, actorId, files, diff);
     }
 
     public CheckRunResult runDuplicates(UUID tenantId, String skillName, Map<String, String> files) {
@@ -416,53 +292,8 @@ public class QualityChecks {
         }
     }
 
-    private String extractLicenseFromFile(String content) {
-        if (content == null || content.isBlank()) return null;
-        Matcher spdxMatcher = SPDX_PATTERN.matcher(content);
-        if (spdxMatcher.find()) return spdxMatcher.group(1).trim();
-
-        String upper = content.toUpperCase(Locale.ROOT);
-        if (upper.contains("APACHE LICENSE") && (upper.contains("VERSION 2.0") || upper.contains("2.0"))) return "Apache-2.0";
-        if (upper.contains("MIT LICENSE") || upper.contains("THE MIT LICENSE")) return "MIT";
-        if (upper.contains("GNU GENERAL PUBLIC LICENSE") || upper.contains("GENERAL PUBLIC LICENSE")) {
-            if (upper.contains("AFFERO")) return "AGPL-3.0";
-            if (upper.contains("LESSER")) return "LGPL-3.0";
-            return "GPL-3.0";
-        }
-        if (upper.contains("BSD 2-CLAUSE") || upper.contains("2-CLAUSE BSD")) return "BSD-2-Clause";
-        if (upper.contains("BSD 3-CLAUSE") || upper.contains("3-CLAUSE BSD")) return "BSD-3-Clause";
-        if (upper.contains("ISC LICENSE")) return "ISC";
-
-        for (String line : content.split("\\r?\\n", -1)) {
-            String trimmed = line.trim();
-            if (!trimmed.isEmpty() && trimmed.length() < 50) return trimmed;
-        }
-        return null;
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> parseFrontmatter(String content) {
-        if (content == null || !content.stripLeading().startsWith("---")) return Collections.emptyMap();
-        String[] lines = content.split("\\r?\\n", -1);
-        int closing = -1;
-        for (int i = 1; i < lines.length; i++) {
-            if (lines[i].trim().equals("---")) {
-                closing = i;
-                break;
-            }
-        }
-        if (closing == -1) return Collections.emptyMap();
-        StringBuilder yamlText = new StringBuilder();
-        for (int i = 1; i < closing; i++) yamlText.append(lines[i]).append("\n");
-        try {
-            Object parsed = new Yaml().load(yamlText.toString());
-            if (parsed instanceof Map<?, ?> map) return (Map<String, Object>) map;
-        } catch (Exception ignored) {}
-        return Collections.emptyMap();
-    }
-
     private static String extractDescription(String skillMd) {
-        Object desc = parseFrontmatter(skillMd).get("description");
+        Object desc = SkillFrontmatter.parse(skillMd).get("description");
         return desc != null ? desc.toString().trim() : null;
     }
 

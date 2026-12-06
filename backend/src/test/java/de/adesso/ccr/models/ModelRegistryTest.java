@@ -143,6 +143,39 @@ class ModelRegistryTest extends BaseIntegrationTest {
     }
 
     @Test
+    void validateContentCompliance_missingClassificationWithModel_isTreatedAsRestricted() {
+        // gpt-4o is approved up to INTERNAL only. Without a label the content must not
+        // silently count as INTERNAL; it fails closed as RESTRICTED.
+        String unlabeledContent = """
+                ---
+                model: gpt-4o
+                ---
+                Analyse ohne Klassifikation...
+                """;
+
+        assertThatThrownBy(() -> registry.validateContentCompliance(TENANT, "unlabeled", unlabeledContent))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Model compliance violation in 'unlabeled'");
+    }
+
+    @Test
+    void validateContentCompliance_missingClassificationWithLocalModel_passes() {
+        String unlabeledLocal = """
+                ---
+                model: ollama/llama3
+                ---
+                Lokale Analyse ohne Klassifikation...
+                """;
+
+        registry.validateContentCompliance(TENANT, "unlabeled-local", unlabeledLocal);
+    }
+
+    @Test
+    void validateContentCompliance_withoutModel_isNotChecked() {
+        registry.validateContentCompliance(TENANT, "plain", "Nur Text ohne Frontmatter.");
+    }
+
+    @Test
     void validateContentCompliance_throwsWhenViolating() {
         String violatingContent = """
                 ---

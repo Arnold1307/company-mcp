@@ -239,13 +239,7 @@ public class SubmissionService {
             if (s.state() == SubmissionState.MERGED || s.state() == SubmissionState.WITHDRAWN) {
                 throw new ConflictException("Einreichung befindet sich bereits im Endstatus " + s.state());
             }
-            if (s.mrIid() != null) {
-                try {
-                    mrGateway.close(gitLabProps.group() + "/skills", s.mrIid());
-                } catch (Exception e) {
-                    log.warn("Could not close MR {} on withdraw: {}", s.mrIid(), e.getMessage());
-                }
-            }
+            closeMergeRequestQuietly(s, "withdraw");
             jdbc.sql("""
                     update submission
                     set state = 'WITHDRAWN', mr_state = 'closed', decided_at = ?, version = version + 1
@@ -295,13 +289,7 @@ public class SubmissionService {
                 jdbc.sql("update submission set state = 'CHANGES_REQUESTED', version = version + 1 where id = ?")
                         .param(submissionId).update();
             } else if (decision == ApprovalDecision.REJECT) {
-                if (sub.mrIid() != null) {
-                    try {
-                        mrGateway.close(gitLabProps.group() + "/skills", sub.mrIid());
-                    } catch (Exception e) {
-                        log.warn("Could not close MR {} on reject: {}", sub.mrIid(), e.getMessage());
-                    }
-                }
+                closeMergeRequestQuietly(sub, "reject");
                 jdbc.sql("update submission set state = 'REJECTED', mr_state = 'closed', decided_at = ?, version = version + 1 where id = ?")
                         .params(Timestamp.from(Instant.now(clock)), submissionId).update();
             } else {
@@ -343,55 +331,6 @@ public class SubmissionService {
         return new ApprovalStatusDto(sub.state(), dtos, remaining, secRisk, canApprove);
     }
 
-    public List<ReviewCommentDto> listComments(UUID tenantId, UUID submissionId) {
-        return tenantTx.run(tenantId, () -> jdbc.sql("""
-                        select rc.id, rc.submission_id, rc.user_id, coalesce(u.display_name, u.username),
-                               rc.path, rc.line, rc.text, rc.resolved, rc.created_at
-                        from review_comment rc
-                        join app_user u on u.id = rc.user_id
-                        where rc.submission_id = ?
-                        order by rc.created_at asc""")
-                .param(submissionId)
-                .query((rs, i) -> new ReviewCommentDto(
-                        rs.getObject(1, UUID.class),
-                        rs.getObject(2, UUID.class),
-                        rs.getObject(3, UUID.class),
-                        rs.getString(4),
-                        rs.getString(5),
-                        rs.getObject(6) != null ? rs.getInt(6) : null,
-                        rs.getString(7),
-                        rs.getBoolean(8),
-                        rs.getTimestamp(9).toInstant()))
-                .list());
-    }
-
-    public ReviewCommentDto addComment(TprPrincipal principal, UUID submissionId, CreateReviewCommentRequest req) {
-        UUID commentId = UUID.randomUUID();
-        tenantTx.runVoid(principal, () -> {
-            getInTx(submissionId);
-            jdbc.sql("""
-                    insert into review_comment (id, tenant_id, submission_id, user_id, path, line, text, resolved, created_at)
-                    values (?, ?, ?, ?, ?, ?, ?, false, ?)""")
-                    .params(commentId, principal.tenantId(), submissionId, principal.userId(),
-                            req.path().trim(), req.line(), req.text().trim(), Timestamp.from(Instant.now(clock)))
-                    .update();
-        });
-        return listComments(principal.tenantId(), submissionId).stream()
-                .filter(c -> c.id().equals(commentId))
-                .findFirst()
-                .orElseThrow();
-    }
-
-    public void resolveComment(TprPrincipal principal, UUID submissionId, UUID commentId) {
-        tenantTx.runVoid(principal, () -> {
-            int updated = jdbc.sql("update review_comment set resolved = true where id = ? and submission_id = ?")
-                    .params(commentId, submissionId).update();
-            if (updated == 0) {
-                throw new NotFoundException("Kommentar nicht gefunden: " + commentId);
-            }
-        });
-    }
-
     public SubmissionDiffDto diff(UUID tenantId, UUID submissionId) {
         SubmissionView sub = get(tenantId, submissionId);
         Map<String, String> baseFiles = Map.of();
@@ -409,48 +348,6 @@ public class SubmissionService {
                     decided_at = coalesce(decided_at, ?), version = version + 1
                 where id = ?""")
                 .params(Timestamp.from(Instant.now(clock)), submissionId).update());
-    }
-
-    public void pollOpenMergeRequestsForTenant(UUID tenantId) {
-        tenantTx.runVoid(tenantId, () -> {
-            List<Map<String, Object>> rows = jdbc.sql("""
-                    select id, mr_project_path, mr_iid, mr_state, pipeline_status
-                    from submission
-                    where mr_iid is not null and state in ('CHECKING', 'IN_REVIEW', 'APPROVED')""")
-                    .query().listOfRows();
-            Map<String, List<Map<String, Object>>> byProject = new LinkedHashMap<>();
-            for (var row : rows) {
-                String proj = (String) row.get("mr_project_path");
-                if (proj == null || proj.isBlank()) proj = gitLabProps.group() + "/skills";
-                byProject.computeIfAbsent(proj, k -> new ArrayList<>()).add(row);
-            }
-            for (var entry : byProject.entrySet()) {
-                List<Integer> iids = entry.getValue().stream()
-                        .map(r -> r.get("mr_iid") != null ? ((Number) r.get("mr_iid")).intValue() : null)
-                        .filter(Objects::nonNull)
-                        .toList();
-                if (iids.isEmpty()) continue;
-                try {
-                    Map<Integer, MergeRequestStatus> statusMap = mrGateway.statuses(entry.getKey(), iids);
-                    Timestamp now = Timestamp.from(Instant.now(clock));
-                    for (var row : entry.getValue()) {
-                        UUID subId = (UUID) row.get("id");
-                        Integer iid = row.get("mr_iid") != null ? ((Number) row.get("mr_iid")).intValue() : null;
-                        MergeRequestStatus st = iid != null ? statusMap.get(iid) : null;
-                        if (st != null) {
-                            jdbc.sql("""
-                                    update submission
-                                    set mr_state = ?, pipeline_status = ?, mr_checked_at = ?
-                                    where id = ?""")
-                                    .params(st.mrState(), st.pipelineStatus(), now, subId)
-                                    .update();
-                        }
-                    }
-                } catch (Exception ex) {
-                    log.debug("MR status poll failed for project {}: {}", entry.getKey(), ex.getMessage());
-                }
-            }
-        });
     }
 
     // -------------------------------------------------------------------------
@@ -509,6 +406,17 @@ public class SubmissionService {
                         rs.getString(6),
                         rs.getTimestamp(7).toInstant()))
                 .list();
+    }
+
+    private void closeMergeRequestQuietly(SubmissionView sub, String reason) {
+        if (sub.mrIid() == null) {
+            return;
+        }
+        try {
+            mrGateway.close(gitLabProps.group() + "/skills", sub.mrIid());
+        } catch (Exception e) {
+            log.warn("Could not close MR {} on {}: {}", sub.mrIid(), reason, e.getMessage());
+        }
     }
 
     private void ensureAuthorOrAdmin(UUID tenantId, UUID userId, SubmissionView sub) {
