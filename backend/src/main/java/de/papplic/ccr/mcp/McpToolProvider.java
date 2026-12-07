@@ -171,7 +171,7 @@ public class McpToolProvider {
 
         if (targetModel != null && !targetModel.isBlank()) {
             DataClassification dc = modelRegistryService.extractClassification(item.content())
-                    .orElse(DataClassification.INTERNAL);
+                    .orElse(DataClassification.RESTRICTED);
             ModelComplianceResult compliance = modelRegistryService.checkCompliance(tenantId, targetModel, dc);
             if (!compliance.approved()) {
                 throw new IllegalArgumentException("Target model '" + targetModel + "' violates compliance for skill '" + name + "': " + compliance.message());

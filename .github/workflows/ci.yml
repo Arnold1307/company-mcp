@@ -170,6 +170,10 @@ jobs:
           curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'
           code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/does-not-exist)
           test "$code" = "401"
+          prom_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/prometheus)
+          test "$prom_code" = "401"
+          edge_prom_code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:4200/actuator/prometheus)
+          test "$edge_prom_code" = "404"
           headers=$(curl -fsSI http://localhost:4200/ | tr -d '\r')
           echo "$headers" | grep -iqE '^server:[[:space:]]*nginx$'
           echo "$headers" | grep -iq 'x-content-type-options: nosniff'

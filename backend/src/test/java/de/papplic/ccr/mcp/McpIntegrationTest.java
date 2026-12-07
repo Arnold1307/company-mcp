@@ -4,6 +4,9 @@ import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
 import de.papplic.ccr.catalog.TprItemRepository;
 import de.papplic.ccr.iam.TenantContext;
+import de.papplic.ccr.models.DataClassification;
+import de.papplic.ccr.models.ModelRegistryService;
+import de.papplic.ccr.resolution.ResolutionCache;
 import de.papplic.ccr.telemetry.TprUsageRepository;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
@@ -15,8 +18,11 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class McpIntegrationTest extends BaseIntegrationTest {
@@ -29,6 +35,8 @@ class McpIntegrationTest extends BaseIntegrationTest {
     @Autowired JdbcTemplate jdbcTemplate;
     @Autowired TenantContext tenantContext;
     @Autowired TransactionTemplate transactionTemplate;
+    @Autowired ModelRegistryService modelRegistryService;
+    @Autowired ResolutionCache resolutionCache;
 
     @Test
     void mcpAuthService_validToken() {
@@ -75,6 +83,91 @@ class McpIntegrationTest extends BaseIntegrationTest {
                 () -> toolProvider.loadSkill(
                         principal, TestSeeds.TENANT_PAPPLIC, TestSeeds.PROJECT_DEMO_SHOP,
                         "nonexistent-skill"));
+    }
+
+    @Test
+    void allSeedSkillsCarryExplicitClassification() {
+        List<String> contents = transactionTemplate.execute(status -> {
+            tenantContext.activate(TestSeeds.TENANT_PAPPLIC);
+            List<String> all = new java.util.ArrayList<>();
+            all.addAll(jdbcTemplate.queryForList(
+                    "SELECT content FROM tpr_item_version WHERE id::text LIKE '17171717-%'", String.class));
+            all.addAll(jdbcTemplate.queryForList(
+                    "SELECT content_markdown FROM skill_version WHERE id::text LIKE '55555555-%'", String.class));
+            all.addAll(jdbcTemplate.queryForList(
+                    "SELECT content_markdown FROM personal_skill WHERE id::text LIKE '66666666-%'", String.class));
+            return all;
+        });
+
+        assertThat(contents).hasSize(16);
+        assertThat(contents).allSatisfy(c ->
+                assertThat(modelRegistryService.extractClassification(c))
+                        .contains(DataClassification.INTERNAL));
+    }
+
+    @Test
+    void loadSkill_withTargetModel_allowsClassifiedSeedSkills() {
+        var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
+
+        var promptResult = toolProvider.loadSkill(
+                principal, TestSeeds.TENANT_PAPPLIC, TestSeeds.PROJECT_DEMO_SHOP,
+                "company-style-guide", "gpt-4o");
+        assertThat(promptResult.get("name")).isEqualTo("company-style-guide");
+
+        var toolResult = toolProvider.loadSkill(
+                principal, TestSeeds.TENANT_PAPPLIC, TestSeeds.PROJECT_DEMO_SHOP,
+                "security-scanner", "gpt-4o");
+        assertThat(toolResult.get("name")).isEqualTo("security-scanner");
+    }
+
+    @Test
+    void loadSkill_withTargetModel_unclassifiedSkillFailsClosedAsRestricted() {
+        var principal = authService.authenticate("Bearer " + TestSeeds.ALICE_TOKEN);
+        UUID itemId = UUID.randomUUID();
+        UUID versionId = UUID.randomUUID();
+        String skillName = "unclassified-target-model-test-" + itemId.toString().substring(0, 8);
+        try {
+            transactionTemplate.executeWithoutResult(status -> {
+                tenantContext.activate(TestSeeds.TENANT_PAPPLIC);
+                jdbcTemplate.update("""
+                        INSERT INTO tpr_item (id, tenant_id, name, display_name, description, type, scope_type, scope_id, created_by)
+                        VALUES (?, ?, ?, ?, 'Unclassified test', 'RESOURCE', 'TENANT', ?, ?)
+                        """, itemId, TestSeeds.TENANT_PAPPLIC, skillName, skillName, TestSeeds.TENANT_PAPPLIC, TestSeeds.USER_ALICE);
+                jdbcTemplate.update("""
+                        INSERT INTO tpr_item_version (id, tenant_id, item_id, version_number, channel, lifecycle, content_type, content)
+                        VALUES (?, ?, ?, '1.0.0', 'STABLE', 'PUBLISHED', 'RESOURCE_TEXT', 'Plain content without classification label.')
+                        """, versionId, TestSeeds.TENANT_PAPPLIC, itemId);
+            });
+            resolutionCache.invalidateTenant(TestSeeds.TENANT_PAPPLIC);
+
+            // gpt-4o is approved up to INTERNAL only -> must reject unlabeled skill (treated as RESTRICTED).
+            assertThatThrownBy(() -> toolProvider.loadSkill(
+                    principal, TestSeeds.TENANT_PAPPLIC, null, skillName, "gpt-4o"))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("violates compliance")
+                    .hasMessageContaining("RESTRICTED");
+
+            // ollama/llama3 is approved up to RESTRICTED -> allowed even without label.
+            var loaded = toolProvider.loadSkill(
+                    principal, TestSeeds.TENANT_PAPPLIC, null, skillName, "ollama/llama3");
+            assertThat(loaded.get("name")).isEqualTo(skillName);
+            Awaitility.await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+                Long n = transactionTemplate.execute(s -> {
+                    tenantContext.activate(TestSeeds.TENANT_PAPPLIC);
+                    return jdbcTemplate.queryForObject(
+                            "SELECT COUNT(*) FROM tpr_usage WHERE item_id = ?", Long.class, itemId);
+                });
+                assertThat(n).isGreaterThanOrEqualTo(1L);
+            });
+        } finally {
+            transactionTemplate.executeWithoutResult(status -> {
+                tenantContext.activate(TestSeeds.TENANT_PAPPLIC);
+                jdbcTemplate.update("DELETE FROM tpr_usage WHERE item_id = ?", itemId);
+                jdbcTemplate.update("DELETE FROM tpr_item_version WHERE id = ?", versionId);
+                jdbcTemplate.update("DELETE FROM tpr_item WHERE id = ?", itemId);
+            });
+            resolutionCache.invalidateTenant(TestSeeds.TENANT_PAPPLIC);
+        }
     }
 
     /**
