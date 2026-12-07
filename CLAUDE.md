@@ -10,8 +10,14 @@
 
 Restored after commit `89e5387` accidentally truncated this file to 14 lines.
 
-**2026-12-06 — Fail-closed & Aufteilung (branch `hardening/audit-append-only-classification`, nicht gepusht):**
-- **Missing classification fails closed:** `ModelRegistryService.validateContentCompliance` treats content that names a model but has no classification label as `RESTRICTED` (was `INTERNAL`). The explicit `targetModel` check in `McpToolProvider`/`PromptSkillAdapter` still defaults to `INTERNAL` (open decision in `TODO.md`).
+**2026-12-06 — Strikte Klassifikation, Release-Frontmatter & Prometheus-Absicherung (branch `hardening/strict-classification-frontmatter-actuator`):**
+- **Seed skills classified (`V32`) & fail-closed `targetModel`:** All 16 seed skills (V2 + V25, incl. JSON `TOOL_DEFINITION`s) carry `classification: INTERNAL`. `ModelRegistryService.extractClassification` also parses JSON `"classification"` fields; missing classification in `McpToolProvider.loadSkill(..., targetModel)`, `PromptSkillAdapter.getPrompt(..., targetModel)`, and `ModelRegistryService.checkCompliance` now fails closed to `RESTRICTED`.
+- **Strict YAML frontmatter on releases:** `ReleaseService.parseFrontmatter` rejects invalid, unclosed, or non-mapping YAML frontmatter with `BadInputException` (`FRONTMATTER_INVALID`, HTTP 400) before any bundle or catalog write (`ReleaseServiceFrontmatterTest`, 7 tests).
+- **`/actuator/prometheus` secured:** `SecurityConfig` requires either the global `X-Company-Mcp-Token` service token or an `ADMIN`/`PLATFORM_ADMIN` principal (401 anonymous/wrong token, 403 non-admin). `frontend/nginx.conf` proxies only `/actuator/health` and returns 404 for other `/actuator` paths. Verified in `DefaultDenySecurityIntegrationTest` (6), `ReviewEventMetricsIntegrationTest` (3), and CI runtime checks.
+- **Verified:** `backend` `mvn -B clean verify` (incl. Checkstyle): 593 tests, 0 failures, 0 errors, 1 skipped; `data-init`: 3/3 passed.
+
+**2026-12-06 — Fail-closed & Aufteilung (merged to `main` via PR #9; `origin/master` deleted):**
+- **Missing classification fails closed:** `ModelRegistryService.validateContentCompliance` treats content that names a model but has no classification label as `RESTRICTED` (was `INTERNAL`). (Explicit `targetModel` also switched to `RESTRICTED` with `V32` above.)
 - **Audit log append-only (`V31`):** `tpr_app` keeps only SELECT/INSERT on `governance_audit_log`; a trigger rejects UPDATE/DELETE/TRUNCATE (same pattern as `sdlc_event`, V20). Tamper tests use `BaseIntegrationTest.ownerConnection()` with `session_replication_role = replica`.
 - **Split:** `IncidentFeedbackService` → `IncidentForwarder` (ai-learning/SpecLab) + `SpecCandidateResolver`; `SubmissionService` → `SubmissionReviewCommentService` (controller calls it directly) + `MergeRequestStatusSync` (used by `MrStatusPoller`); `EvidenceBuilder` → `EvidenceGaps` + `EvidencePayload`; `QualityChecks` delegates the LICENSE and SEMVER stages to `LicenseCheck` and `SemverCheck` (`SkillFrontmatter` reads the YAML header).
 - **New tests:** `LicenseAndSemverCheckTest` (14), `IncidentForwarderTest` (6), `SubmissionReviewAndMrPollCharacterizationTest` (4), 3 in `ModelRegistryTest`, 2 in `GovernanceAuditChainIntegrationTest`.
@@ -255,6 +261,7 @@ cd frontend && npx nx run-many --target=test --all
 - **V29__regression_run.sql:** Regression runs for model changes (`model.changed`) and skill publishing (`skill.publish_requested`, WS-11)
 - **V30__incident_closed.sql:** Incident close-back channel (`incident.closed`, WS-10): idempotent storage per tenant and event/incident
 - **V31__governance_audit_log_append_only.sql:** `tpr_app` loses UPDATE/DELETE/TRUNCATE on `governance_audit_log`; trigger rejects changes
+- **V32__classify_seed_skills.sql:** Adds explicit `classification: INTERNAL` to all 16 seed skills (V2 + V25), sample submission, and rule proposal so `targetModel` checks can fail closed to `RESTRICTED`
 - **Gaps:** there is no V22 and no V26 file. The app-role password is set only by `R__align_app_role_password.sql`.
 
 ### RLS Policies
@@ -449,7 +456,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 │   │   └── oauth2/  search/  telemetry/
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/{V1..V31,R}__*.sql (no V22, V26)
+│   │   └── db/migration/{V1..V32,R}__*.sql (no V22, V26)
 │   ├── src/test/java/de/papplic/ccr/
 │   │   ├── BaseIntegrationTest.java
 │   │   ├── TestSeeds.java
