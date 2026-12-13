@@ -92,11 +92,11 @@
         </dependency>
 
         <!-- Shared sdlc-event/v1 and sdlc-receipt/v1 types (WS-06 T2). Pinned to the tagged
-             release v2.1.0; CI checks out that tag and installs it before the build (.github/workflows/ci.yml). -->
+             release v2.2.0; CI checks out that tag and installs it before the build (.github/workflows/ci.yml). -->
         <dependency>
             <groupId>de.sdlc</groupId>
             <artifactId>sdlc-contracts</artifactId>
-            <version>2.1.0</version>
+            <version>2.2.0</version>
         </dependency>
 
         <!-- OAuth2 / OIDC client (Entra ID login). Brings in

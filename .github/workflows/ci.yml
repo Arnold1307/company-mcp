@@ -43,13 +43,13 @@ jobs:
           java-version: '25'
           cache: maven
 
-      # sdlc-contracts v2.1.0 (sdlc-event/v1, sdlc-receipt/v1, sdlc-evidence/v1 types, skill.publish_requested).
+      # sdlc-contracts v2.2.0 (sdlc-event/v1, sdlc-receipt/v1, sdlc-evidence/v1 types, skill.publish_requested).
       # Must match the <version> of de.sdlc:sdlc-contracts in backend/pom.xml. Pinned to the published tag.
       - name: Checkout shared contracts
         uses: actions/checkout@v4
         with:
           repository: Arnold1307/sdlc-contracts
-          ref: v2.1.0
+          ref: v2.2.0
           path: .contracts
           # sdlc-contracts is private: the default GITHUB_TOKEN cannot read it. Store a fine-grained
           # PAT (Contents: read on sdlc-contracts) as the secret CONTRACTS_READ_TOKEN. Without the
@@ -151,7 +151,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Arnold1307/sdlc-contracts
-          ref: v2.1.0
+          ref: v2.2.0
           path: .contracts
           token: ${{ secrets.CONTRACTS_READ_TOKEN }}
 
