@@ -5,6 +5,7 @@ import de.sdlc.contracts.events.Receipt;
 import de.sdlc.contracts.events.ReceiptStatus;
 import de.sdlc.contracts.events.SdlcEvent;
 import jakarta.persistence.EntityManager;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.PersistenceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * Unveränderlicher, idempotenter Ereignisspeicher für sdlc-event/v1 (WS-06 T2, Spec A-1).
@@ -57,11 +59,17 @@ public class EventStoreService {
             List.of("event_id", "event_type", "occurred_at", "trace_id", "source", "payload");
     private static final UUID NIL_ID = new UUID(0L, 0L);
 
+    /** Prometheus exportiert den Zähler als sdlc_event_schema_violations_total. */
+    public static final String SCHEMA_VIOLATION_METRIC = "sdlc_event_schema_violations";
+    private static final Pattern EVENT_TYPE_LABEL = Pattern.compile("[a-z][a-z0-9_.]{0,63}");
+    private static final Pattern SOURCE_LABEL = Pattern.compile("[a-z0-9_-]{1,40}");
+
     private final EntityManager entityManager;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
     private final ObjectMapper objectMapper;
     private final ApplicationEventPublisher eventPublisher;
+    private final MeterRegistry meterRegistry;
     private final Clock clock = Clock.systemUTC();
 
     /** Verarbeitet einen eingereichten Umschlag für den Mandanten. */
@@ -71,6 +79,7 @@ public class EventStoreService {
 
         String schemaError = schemaError(body);
         if (schemaError != null) {
+            recordSchemaViolation(body);
             return Receipt.rejected(receiptEventId, RECEIVER, REASON_SCHEMA_INVALID + ": " + schemaError, receivedAt);
         }
 
@@ -78,6 +87,7 @@ public class EventStoreService {
         try {
             event = toEvent(body);
         } catch (IllegalArgumentException e) {
+            recordSchemaViolation(body);
             return Receipt.rejected(receiptEventId, RECEIVER, REASON_SCHEMA_INVALID + ": " + e.getMessage(), receivedAt);
         }
 
@@ -99,6 +109,21 @@ public class EventStoreService {
             }
             throw e;
         }
+    }
+
+    /**
+     * Zählt abgelehnte Umschläge nach Ereignistyp und Sender. Beide Labels stammen aus dem
+     * unvertrauten Body und werden deshalb nur übernommen, wenn sie einem engen Muster entsprechen;
+     * sonst steht "unknown". So bleibt die Kardinalität der Zeitreihen begrenzt.
+     */
+    private void recordSchemaViolation(JsonNode body) {
+        String type = labelOrUnknown(textOrNull(body, "event_type"), EVENT_TYPE_LABEL);
+        String source = labelOrUnknown(textOrNull(body == null ? null : body.get("source"), "system"), SOURCE_LABEL);
+        meterRegistry.counter(SCHEMA_VIOLATION_METRIC, "type", type, "source", source).increment();
+    }
+
+    static String labelOrUnknown(String value, Pattern pattern) {
+        return value != null && pattern.matcher(value).matches() ? value : "unknown";
     }
 
     private Receipt store(UUID tenantId, SdlcEvent event, String canonical, String contentHash,

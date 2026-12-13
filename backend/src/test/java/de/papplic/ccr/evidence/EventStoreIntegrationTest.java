@@ -4,6 +4,7 @@ import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
 import de.papplic.ccr.gateway.ChatCompletionsController;
 import de.papplic.ccr.portal.ServiceTokenGuard;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -32,6 +34,9 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @Test
     void newEvent_isAccepted_with_201() {
@@ -142,6 +147,35 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
                 .jsonPath("$.status").isEqualTo("rejected")
                 .jsonPath("$.reason").value(reason -> org.assertj.core.api.Assertions.assertThat(
                         reason.toString()).startsWith("SCHEMA_INVALID"));
+    }
+
+    @Test
+    void schemaViolation_increments_counter_labelled_by_type_and_source() {
+        double before = schemaViolations("spec.approved", "speclab");
+        String body = event(UUID.randomUUID().toString(), "x")
+                .replace(TRACE_ID, TRACE_ID.toUpperCase());
+        post(body, TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isBadRequest();
+
+        assertThat(schemaViolations("spec.approved", "speclab")).isEqualTo(before + 1);
+    }
+
+    @Test
+    void schemaViolation_with_untrusted_labels_is_counted_as_unknown() {
+        double before = schemaViolations("unknown", "unknown");
+        String body = event(UUID.randomUUID().toString(), "x")
+                .replace("\"event_type\": \"spec.approved\"", "\"event_type\": \"Bad Type!\"")
+                .replace("\"system\": \"speclab\"", "\"system\": \"Sender With Spaces\"")
+                .replace(TRACE_ID, TRACE_ID.toUpperCase());
+        post(body, TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isBadRequest();
+
+        assertThat(schemaViolations("unknown", "unknown")).isEqualTo(before + 1);
+    }
+
+    private double schemaViolations(String type, String source) {
+        var counter = meterRegistry.find(EventStoreService.SCHEMA_VIOLATION_METRIC)
+                .tags("type", type, "source", source)
+                .counter();
+        return counter == null ? 0.0 : counter.count();
     }
 
     @Test
