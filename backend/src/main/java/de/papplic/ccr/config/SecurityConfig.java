@@ -86,6 +86,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/analytics/kosten").permitAll()
                         // sdlc-event/v1 intake from service senders, guarded by ServiceTokenGuard (WS-06 T2)
                         .requestMatchers(HttpMethod.POST, "/api/v1/events").permitAll()
+                        // Lesepfad für Golden-Path-Schritt 7 (WS-25): ServiceTokenGuard und Mandant im Controller
+                        .requestMatchers(HttpMethod.GET, "/api/v1/events/*").permitAll()
                         // Alertmanager-Webhook (WS-23 T4, A-4): kein PAT, ServiceTokenGuard regelt den Zugriff
                         .requestMatchers(HttpMethod.POST, "/api/v1/incidents/webhook", "/api/v1/incidents/closed").permitAll()
                         // Rule proposals intake supports ServiceTokenGuard (X-Company-Mcp-Token) OR authenticated RBAC user

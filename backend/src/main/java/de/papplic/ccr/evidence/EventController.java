@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -45,6 +47,42 @@ public class EventController {
         }
         Receipt receipt = eventStoreService.submit(tenantId, body);
         return ResponseEntity.status(httpStatus(receipt)).body(toWire(receipt));
+    }
+
+    /**
+     * Liest ein gespeichertes Ereignis des Mandanten (WS-25, Golden-Path-Schritt 7). Gleiche Authentisierung
+     * wie beim Empfang. Unbekannte und fremde IDs antworten gleich mit 404.
+     */
+    @GetMapping(value = "/{eventId}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Map<String, Object>> find(
+            @PathVariable UUID eventId,
+            @RequestHeader(value = ServiceTokenGuard.HEADER, required = false) String serviceToken,
+            @RequestHeader(value = ChatCompletionsController.HEADER_TENANT, required = false) UUID tenantId) {
+        if (!serviceTokenGuard.allowsTenant(serviceToken, tenantId)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(rejection("UNAUTHORIZED", "Dienst-Token fehlt oder ist ungültig."));
+        }
+        if (tenantId == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(rejection("TENANT_HEADER_MISSING", "X-SDLC-Tenant-Id fehlt."));
+        }
+        return eventStoreService.find(tenantId, eventId)
+                .<ResponseEntity<Map<String, Object>>>map(stored -> ResponseEntity.ok(toWire(stored)))
+                .orElseGet(() -> {
+                    Map<String, Object> body = new LinkedHashMap<>();
+                    body.put("status", "not_found");
+                    body.put("event_id", eventId.toString());
+                    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
+                });
+    }
+
+    static Map<String, Object> toWire(EventStoreService.StoredEvent stored) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("event_id", stored.eventId().toString());
+        out.put("event_type", stored.eventType());
+        out.put("receiver", EventStoreService.RECEIVER);
+        out.put("received_at", stored.receivedAt().toString());
+        return out;
     }
 
     static HttpStatus httpStatus(Receipt receipt) {

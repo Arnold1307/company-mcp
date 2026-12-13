@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -168,6 +169,42 @@ public class EventStoreService {
         }
         // Abweichender Inhalt oder Zeile in einem fremden Mandanten (RLS blendet sie aus).
         return Receipt.rejected(event.eventId(), RECEIVER, REASON_EVENT_ID_CONFLICT, receivedAt);
+    }
+
+    /** Ein gespeichertes Ereignis, so wie der Lesepfad es zeigt. */
+    public record StoredEvent(UUID eventId, String eventType, Instant receivedAt) {}
+
+    /**
+     * Liest ein gespeichertes Ereignis des Mandanten (WS-06, Golden-Path-Schritt 7). RLS blendet Ereignisse
+     * anderer Mandanten aus, deshalb gilt für sie dasselbe wie für unbekannte IDs: nicht gefunden.
+     */
+    public Optional<StoredEvent> find(UUID tenantId, UUID eventId) {
+        Optional<StoredEvent> found = transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            List<?> rows = entityManager.createNativeQuery(
+                            "SELECT event_type, received_at FROM sdlc_event WHERE event_id = CAST(:id AS uuid)")
+                    .setParameter("id", eventId)
+                    .getResultList();
+            if (rows.isEmpty()) {
+                return Optional.<StoredEvent>empty();
+            }
+            Object[] row = (Object[]) rows.getFirst();
+            return Optional.of(new StoredEvent(eventId, (String) row[0], toInstant(row[1])));
+        });
+        return found == null ? Optional.empty() : found;
+    }
+
+    private static Instant toInstant(Object receivedAt) {
+        if (receivedAt instanceof Instant instant) {
+            return instant;
+        }
+        if (receivedAt instanceof OffsetDateTime odt) {
+            return odt.toInstant();
+        }
+        if (receivedAt instanceof java.sql.Timestamp ts) {
+            return ts.toInstant();
+        }
+        throw new IllegalStateException("received_at hat unerwarteten Typ: " + receivedAt.getClass().getName());
     }
 
     /** Erkennt eine Fremdschlüsselverletzung (SQLSTATE 23503) in der Ursachenkette. */

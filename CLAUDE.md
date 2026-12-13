@@ -353,6 +353,7 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 
 ### Events (WS-06, sdlc-event/v1)
 - `POST /api/v1/events` — sdlc-event/v1 intake from service senders. Headers: `X-Company-Mcp-Token` (ServiceTokenGuard, not a PAT) and `X-SDLC-Tenant-Id`. Answers with a sdlc-receipt/v1 body (`accepted` 201, `duplicate` 200 for the same event_id with identical content, `rejected` 400 for `SCHEMA_INVALID`, 409 `EVENT_ID_CONFLICT` for the same event_id with different content). Storage: table `sdlc_event` (V20), RLS per tenant, append-only (no UPDATE/DELETE grant plus trigger). Validation uses the `de.sdlc:sdlc-contracts:2.1.0` records; CI checks out tag `v2.1.0`.
+- `GET /api/v1/events/{eventId}` — Lesepfad für den Golden-Path-Schritt 7 (WS-25). Gleiche Authentisierung wie der Empfang (`X-Company-Mcp-Token`, `X-SDLC-Tenant-Id`). Antwort 200 mit `event_id`, `event_type`, `receiver`, `received_at`; 404 `not_found` für unbekannte und fremde IDs (RLS); 401 ohne gültigen Dienst-Token. Öffentlich in `SecurityConfig` nur mit `permitAll`, die Prüfung macht der Controller.
 - Metric `sdlc_event_schema_violations_total{type,source}` (Micrometer `sdlc_event_schema_violations`, WS-25 T7): counts every `rejected`/`SCHEMA_INVALID` submission. Labels that do not match a narrow pattern (`type` `[a-z][a-z0-9_.]{0,63}`, `source` `[a-z0-9_-]{1,40}`) are recorded as `unknown`. Scraped only via the secured `/actuator/prometheus`.
 
 ### Analytics (Dashboard)

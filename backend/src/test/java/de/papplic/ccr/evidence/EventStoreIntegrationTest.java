@@ -230,6 +230,52 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
         })).hasMessageMatching("(?s).*(permission denied|unveraenderlich).*");
     }
 
+    @Test
+    void storedEvent_is_found_by_id_for_its_tenant() {
+        String eventId = UUID.randomUUID().toString();
+        post(event(eventId, "lesbar"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isEqualTo(201);
+
+        get(eventId, TestSeeds.TENANT_PAPPLIC.toString())
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.event_id").isEqualTo(eventId)
+                .jsonPath("$.event_type").isEqualTo("spec.approved")
+                .jsonPath("$.receiver").isEqualTo("company-mcp")
+                .jsonPath("$.received_at").exists();
+    }
+
+    @Test
+    void unknownEventId_is_404() {
+        get(UUID.randomUUID().toString(), TestSeeds.TENANT_PAPPLIC.toString())
+                .expectStatus().isNotFound()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("not_found");
+    }
+
+    @Test
+    void storedEvent_of_another_tenant_is_404_like_an_unknown_id() {
+        String eventId = UUID.randomUUID().toString();
+        UUID otherTenant = createTenant();
+        post(event(eventId, "mandant-a"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isEqualTo(201);
+
+        get(eventId, otherTenant.toString()).expectStatus().isNotFound();
+    }
+
+    @Test
+    void lookup_without_service_token_is_401() {
+        webTestClient.get().uri(EVENTS + "/" + UUID.randomUUID())
+                .header(ChatCompletionsController.HEADER_TENANT, TestSeeds.TENANT_PAPPLIC.toString())
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    private WebTestClient.ResponseSpec get(String eventId, String tenantId) {
+        return webTestClient.get().uri(EVENTS + "/" + eventId)
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .header(ChatCompletionsController.HEADER_TENANT, tenantId)
+                .exchange();
+    }
+
     private WebTestClient.ResponseSpec post(String body, String tenantId) {
         return webTestClient.post().uri(EVENTS)
                 .contentType(MediaType.APPLICATION_JSON)
