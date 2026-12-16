@@ -5,7 +5,7 @@
 # under de/sdlc). The context is only read here, so no separate scratch stage is needed.
 
 # Stage 1: Build
-FROM maven:3.9-eclipse-temurin-25 AS builder
+FROM maven:3.10.0-eclipse-temurin-27 AS builder
 WORKDIR /build
 COPY --from=sdlc_m2 / /root/.m2/repository/de/sdlc/
 RUN find /root/.m2/repository/de/sdlc -name '_remote.repositories' -delete || true
