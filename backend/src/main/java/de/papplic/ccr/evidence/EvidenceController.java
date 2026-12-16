@@ -26,6 +26,7 @@ import java.util.Map;
  * Nachweise pro Release (WS-06 T7, Spec A-3 bis A-5, A-7).
  *
  * <ul>
+ *   <li>{@code GET /api/v1/evidence/releases}: neueste gespeicherte Revision je Release.</li>
  *   <li>{@code GET /api/v1/evidence/releases/{id}}: neueste gespeicherte Revision als JSON (sdlc-evidence/v1).</li>
  *   <li>{@code GET /api/v1/evidence/releases/{id}.html}: dieselbe Revision als lesbare Seite.</li>
  *   <li>{@code GET /api/v1/evidence/releases/{id}.pdf}: dieselbe Seite als PDF (openhtmltopdf).</li>
@@ -45,6 +46,12 @@ public class EvidenceController {
 
     private final EvidenceService evidenceService;
     private final ObjectMapper objectMapper;
+
+    @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> releases(@AuthenticationPrincipal TprPrincipal principal) {
+        EvidenceAccess.requireReader(principal);
+        return ResponseEntity.ok(evidenceService.releases(principal.tenantId()));
+    }
 
     @GetMapping(value = "/{releaseId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<String> json(@PathVariable String releaseId,

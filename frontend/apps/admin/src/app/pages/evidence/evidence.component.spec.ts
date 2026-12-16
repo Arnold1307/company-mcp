@@ -67,6 +67,17 @@ describe('EvidenceComponent', () => {
     expect(badges).toEqual(['mit Lücken', 'vollständig', 'vollständig']);
   });
 
+  it('groups releases without a project under Nicht zugeordnet', () => {
+    flushList([
+      { releaseId: 'REL-4', projectSlug: null, status: 'complete', builtAt: '2026-11-17T09:00:00Z' },
+    ]);
+
+    const projects = fixture.nativeElement.querySelectorAll('[data-testid="evidence-project"]');
+    expect(Array.from(projects).map((el: HTMLElement) => el.textContent?.trim())).toEqual([
+      'Nicht zugeordnet',
+    ]);
+  });
+
   it('lists the gaps with code, subject and reason', () => {
     flushList(releases);
 

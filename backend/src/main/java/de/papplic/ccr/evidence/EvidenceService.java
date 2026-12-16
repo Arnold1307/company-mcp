@@ -77,9 +77,29 @@ public class EvidenceService {
             SELECT CAST(envelope AS text) FROM sdlc_event
             WHERE trace_id IN (:values) AND event_type = 'test.completed'
             """;
+    private static final String SQL_LATEST_RELEASES = """
+            SELECT r.release_id, CAST(r.document AS text), r.built_at,
+                   (SELECT e.envelope -> 'payload' ->> 'project_slug'
+                    FROM sdlc_event e
+                    WHERE e.event_type = 'release.deployed'
+                      AND e.envelope -> 'payload' ->> 'release_id' = r.release_id
+                    ORDER BY e.occurred_at DESC
+                    LIMIT 1) AS project_slug
+            FROM evidence_revision r
+            WHERE r.tenant_id = :tenantId
+              AND r.revision = (
+                  SELECT MAX(latest.revision)
+                  FROM evidence_revision latest
+                  WHERE latest.tenant_id = r.tenant_id AND latest.release_id = r.release_id
+              )
+            ORDER BY r.built_at DESC, r.release_id
+            """;
 
     /** Eine gespeicherte Revision. {@code document} ist das JSON wie gespeichert (inkl. integrity.hash). */
     public record StoredRevision(int revision, String hash, String document) {}
+
+    /** Neueste Nachweisrevision je Release für die Übersichtsseite. */
+    public record ReleaseSummary(String releaseId, String projectSlug, String status, Instant builtAt) {}
 
     /** Kein Release mit diesem Bezeichner, oder noch keine Revision gebaut. */
     public static class NotFoundException extends RuntimeException {
@@ -105,6 +125,28 @@ public class EvidenceService {
         return transactionTemplate.execute(status -> {
             tenantContext.activate(tenantId);
             return latestRevision(releaseId);
+        });
+    }
+
+    /** Neueste gespeicherte Nachweisrevision je Release, ohne Schreibzugriff. */
+    public List<ReleaseSummary> releases(UUID tenantId) {
+        return transactionTemplate.execute(status -> {
+            tenantContext.activate(tenantId);
+            List<?> rows = entityManager.createNativeQuery(SQL_LATEST_RELEASES)
+                    .setParameter("tenantId", tenantId)
+                    .getResultList();
+            List<ReleaseSummary> releases = new ArrayList<>();
+            for (Object value : rows) {
+                Object[] row = (Object[]) value;
+                JsonNode document = objectMapper.readTree((String) row[1]);
+                String projectSlug = row[3] == null ? null : (String) row[3];
+                releases.add(new ReleaseSummary(
+                        (String) row[0],
+                        projectSlug,
+                        text(document, "status"),
+                        (Instant) row[2]));
+            }
+            return releases;
         });
     }
 

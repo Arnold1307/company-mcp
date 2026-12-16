@@ -104,9 +104,10 @@ export class EvidenceComponent implements OnInit {
 function groupByProject(releases: EvidenceReleaseSummary[]): EvidenceProjectGroup[] {
   const groups = new Map<string, EvidenceReleaseSummary[]>();
   for (const release of releases) {
-    const list = groups.get(release.projectSlug) ?? [];
+    const projectSlug = release.projectSlug ?? 'Nicht zugeordnet';
+    const list = groups.get(projectSlug) ?? [];
     list.push(release);
-    groups.set(release.projectSlug, list);
+    groups.set(projectSlug, list);
   }
   return [...groups.entries()].map(([projectSlug, items]) => ({
     projectSlug,

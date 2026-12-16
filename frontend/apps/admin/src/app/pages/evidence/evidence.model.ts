@@ -3,8 +3,7 @@
  * `sdlc-contracts/schemas/sdlc-evidence-v1.schema.json` that the admin page reads.
  *
  * {@link EvidenceReleaseSummary} is the item of the list endpoint
- * `GET /api/v1/evidence/releases`. Its exact shape is not yet fixed by the backend;
- * the field names here are the agreed working assumption.
+ * `GET /api/v1/evidence/releases`.
  */
 
 /** `complete` = every station is documented; `with_gaps` = at least one gap. */
@@ -26,7 +25,7 @@ export interface EvidenceGap {
 /** One entry of `GET /api/v1/evidence/releases`. */
 export interface EvidenceReleaseSummary {
   releaseId: string;
-  projectSlug: string;
+  projectSlug: string | null;
   status: EvidenceStatus;
   builtAt: string;
 }
