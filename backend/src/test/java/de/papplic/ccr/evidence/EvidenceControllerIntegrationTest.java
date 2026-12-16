@@ -87,6 +87,21 @@ class EvidenceControllerIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void releases_lists_latest_evidence_for_the_current_tenant() {
+        Scenario s = seedRelease("Freigabe Test");
+        build(s.releaseId(), TestSeeds.ALICE_TOKEN).expectStatus().isCreated();
+
+        webTestClient.get().uri(RELEASES)
+                .header(AUTH, "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].releaseId").isEqualTo(s.releaseId())
+                .jsonPath("$[0].status").isEqualTo("with_gaps")
+                .jsonPath("$[0].builtAt").exists();
+    }
+
+    @Test
     void json_before_any_build_is_404() {
         Scenario s = seedRelease("Freigabe Test");
 
@@ -120,6 +135,9 @@ class EvidenceControllerIntegrationTest extends BaseIntegrationTest {
 
         // Carol hat keine Rollenbindung.
         webTestClient.get().uri(RELEASES + "/{id}", s.releaseId())
+                .header(AUTH, "Bearer " + TestSeeds.CAROL_TOKEN)
+                .exchange().expectStatus().isForbidden();
+        webTestClient.get().uri(RELEASES)
                 .header(AUTH, "Bearer " + TestSeeds.CAROL_TOKEN)
                 .exchange().expectStatus().isForbidden();
         webTestClient.get().uri(RELEASES + "/{id}.html", s.releaseId())

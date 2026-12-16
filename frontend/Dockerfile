@@ -18,7 +18,8 @@ COPY . .
 RUN npx nx build admin --configuration=${NG_CONFIGURATION}
 
 # Stage 2: Runtime
-FROM nginx:1.28-alpine
+FROM nginx:1.30.7-alpine
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /build/dist/apps/admin/browser /usr/share/nginx/html
 
