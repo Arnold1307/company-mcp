@@ -72,16 +72,16 @@
     background: var(--tpr-muted);
 
     &--all {
-      background: linear-gradient(135deg, #2563eb, #16a34a, #d97706);
+      background: linear-gradient(135deg, var(--tpr-accent), var(--tpr-success), var(--tpr-warn));
     }
     &[data-type='TOOL'] {
-      background: #2563eb;
+      background: var(--tpr-accent);
     }
     &[data-type='PROMPT'] {
-      background: #7c3aed;
+      background: var(--tpr-accent);
     }
     &[data-type='RESOURCE'] {
-      background: #0891b2;
+      background: var(--tpr-accent);
     }
   }
 

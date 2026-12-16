@@ -9,20 +9,23 @@
  * attribute flip re-themes the whole app.
  */
 
+/* Gemeinsames Corporate Design (sdlc-plattform/design/tokens.css). */
 :root {
-  --tpr-bg: #f1f5f9;
+  --tpr-bg: #f5f7fa;
   --tpr-surface: #ffffff;
-  --tpr-surface-2: #f8fafc;
+  --tpr-surface-2: #eef2f7;
   --tpr-fg: #0f172a;
-  --tpr-muted: #64748b;
+  --tpr-muted: #5b6778;
   --tpr-border: #e2e8f0;
-  --tpr-accent: #2563eb;
+  --tpr-accent: #0c5cab;
   --tpr-accent-fg: #ffffff;
-  --tpr-accent-soft: rgba(37, 99, 235, 0.1);
-  --tpr-danger: #dc2626;
-  --tpr-danger-soft: rgba(220, 38, 38, 0.1);
-  --tpr-success: #16a34a;
-  --tpr-warn: #d97706;
+  --tpr-accent-soft: rgba(12, 92, 171, 0.1);
+  --tpr-danger: #b91c1c;
+  --tpr-danger-soft: rgba(239, 68, 68, 0.12);
+  --tpr-success: #047857;
+  --tpr-warn: #92400e;
+  --tpr-warn-soft: #fef3c7;
+  --tpr-success-soft: #dcfce7;
   --tpr-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
   --tpr-radius: 12px;
   --tpr-navbar-h: 3.5rem;
@@ -38,13 +41,15 @@
   --tpr-fg: #e2e8f0;
   --tpr-muted: #94a3b8;
   --tpr-border: #24334d;
-  --tpr-accent: #3b82f6;
-  --tpr-accent-fg: #f8fafc;
-  --tpr-accent-soft: rgba(59, 130, 246, 0.16);
+  --tpr-accent: #6aa9f5;
+  --tpr-accent-fg: #0b1220;
+  --tpr-accent-soft: rgba(106, 169, 245, 0.16);
   --tpr-danger: #f87171;
   --tpr-danger-soft: rgba(248, 113, 113, 0.14);
-  --tpr-success: #4ade80;
+  --tpr-success: #34d399;
   --tpr-warn: #fbbf24;
+  --tpr-warn-soft: rgba(251, 191, 36, 0.14);
+  --tpr-success-soft: rgba(52, 211, 153, 0.14);
   --tpr-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
 
   color-scheme: dark;
@@ -71,10 +76,16 @@ body {
   height: 100%;
 }
 
+/* Corporate Design: IBM Plex lokal ausliefern (keine Verbindung zu Drittanbietern). */
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/ibm-plex-sans/700.css';
+@import '@fontsource/ibm-plex-mono/400.css';
+
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
-    sans-serif;
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
   background: var(--tpr-bg);
   color: var(--tpr-fg);
   -webkit-font-smoothing: antialiased;
@@ -124,7 +135,7 @@ body {
   }
   &--danger {
     background: var(--tpr-danger);
-    color: #fff;
+    color: var(--tpr-accent-fg);
 
     &:hover:not(:disabled) {
       filter: brightness(1.05);
@@ -359,13 +370,13 @@ body {
     font-size: 0.6rem;
     font-weight: 700;
     letter-spacing: 0.04em;
-    color: #fff;
+    color: var(--tpr-accent-fg);
     background: var(--tpr-muted);
 
     &[data-lifecycle='PUBLISHED'] { background: var(--tpr-success); }
-    &[data-lifecycle='DRAFT'] { background: #6366f1; }
+    &[data-lifecycle='DRAFT'] { background: var(--tpr-accent); }
     &[data-lifecycle='DEPRECATED'] { background: var(--tpr-warn); }
-    &[data-lifecycle='ARCHIVED'] { background: #475569; }
+    &[data-lifecycle='ARCHIVED'] { background: var(--tpr-muted); }
   }
 
   &__content {
@@ -511,11 +522,11 @@ body {
 
   &[data-type='added'] {
     background: rgba(34, 197, 94, 0.15);
-    color: #15803d;
+    color: var(--tpr-success);
   }
   &[data-type='removed'] {
     background: rgba(239, 68, 68, 0.15);
-    color: #b91c1c;
+    color: var(--tpr-danger);
   }
   &[data-type='unchanged'] {
     color: var(--tpr-fg);

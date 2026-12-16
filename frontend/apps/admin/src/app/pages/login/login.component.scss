@@ -1,12 +1,12 @@
 :host {
-  --lg-card: #fff;
-  --lg-fg: #0f172a;
-  --lg-muted: #64748b;
-  --lg-border: #e2e8f0;
-  --lg-accent: #2563eb;
-  --lg-error: #dc2626;
-  --lg-warn-bg: #fff7ed;
-  --lg-warn-fg: #9a3412;
+  --lg-card: var(--tpr-surface);
+  --lg-fg: var(--tpr-fg);
+  --lg-muted: var(--tpr-muted);
+  --lg-border: var(--tpr-border);
+  --lg-accent: var(--tpr-accent);
+  --lg-error: var(--tpr-danger);
+  --lg-warn-bg: var(--tpr-warn-soft);
+  --lg-warn-fg: var(--tpr-warn);
 }
 
 .login {
@@ -15,7 +15,7 @@
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: radial-gradient(circle at 30% 20%, #1e293b, #0f172a);
+  background: radial-gradient(circle at 30% 20%, var(--tpr-fg), var(--tpr-fg));
 
   &__card {
     width: 100%;
@@ -143,7 +143,7 @@
     font-weight: 600;
     cursor: pointer;
     background: var(--lg-accent);
-    color: #fff;
+    color: var(--tpr-accent-fg);
 
     &:disabled {
       opacity: 0.6;
@@ -160,7 +160,7 @@
 
       &:hover:not(:disabled) {
         background: var(--lg-accent);
-        color: #fff;
+        color: var(--tpr-accent-fg);
       }
     }
   }
@@ -173,11 +173,11 @@
 
 @media (prefers-color-scheme: dark) {
   :host {
-    --lg-card: #1e293b;
-    --lg-fg: #f1f5f9;
-    --lg-muted: #94a3b8;
+    --lg-card: var(--tpr-fg);
+    --lg-fg: var(--tpr-surface-2);
+    --lg-muted: var(--tpr-muted);
     --lg-border: #334155;
-    --lg-warn-bg: #422006;
-    --lg-warn-fg: #fed7aa;
+    --lg-warn-bg: var(--tpr-warn);
+    --lg-warn-fg: var(--tpr-warn-soft);
   }
 }
