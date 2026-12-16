@@ -46,7 +46,7 @@
     padding: 1rem;
     border: 1px dashed var(--lg-accent);
     border-radius: 12px;
-    background: rgba(37, 99, 235, 0.06);
+    background: var(--tpr-accent-soft);
   }
   &__demo-title {
     margin: 0;
@@ -171,13 +171,3 @@
   }
 }
 
-@media (prefers-color-scheme: dark) {
-  :host {
-    --lg-card: var(--tpr-fg);
-    --lg-fg: var(--tpr-surface-2);
-    --lg-muted: var(--tpr-muted);
-    --lg-border: #334155;
-    --lg-warn-bg: var(--tpr-warn);
-    --lg-warn-fg: var(--tpr-warn-soft);
-  }
-}
