@@ -6,12 +6,12 @@
   margin: 0 0 0.5rem;
   font-size: 1.75rem;
   font-weight: 600;
-  color: var(--tpr-text-primary, #0f172a);
+  color: var(--tpr-text-primary, var(--tpr-fg));
 }
 
 .governance-page__sub {
   margin: 0;
-  color: var(--tpr-text-secondary, #64748b);
+  color: var(--tpr-text-secondary, var(--tpr-muted));
   max-width: 640px;
 }
 
@@ -35,7 +35,7 @@
 }
 
 .governance-form {
-  border: 1px solid var(--tpr-border, #e2e8f0);
+  border: 1px solid var(--tpr-border, var(--tpr-border));
   border-radius: 8px;
   padding: 1.25rem;
   margin-bottom: 1.5rem;
@@ -62,7 +62,7 @@
 
 .governance-empty,
 .governance-total {
-  color: var(--tpr-text-secondary, #64748b);
+  color: var(--tpr-text-secondary, var(--tpr-muted));
 }
 
 .governance-table {
@@ -73,6 +73,6 @@
   td {
     padding: 0.6rem 0.75rem;
     text-align: left;
-    border-bottom: 1px solid var(--tpr-border, #e2e8f0);
+    border-bottom: 1px solid var(--tpr-border, var(--tpr-border));
   }
 }

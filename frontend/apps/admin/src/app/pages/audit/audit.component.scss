@@ -1,15 +1,15 @@
 .audit-head { margin-bottom: 1.25rem; }
 .audit-head h1 { margin: 0 0 .35rem; font-size: 1.75rem; }
-.audit-head p { margin: 0; color: var(--tpr-text-secondary, #64748b); }
-.audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1.25rem; padding: 1rem; background: white; border: 1px solid #e2e8f0; border-radius: 8px; }
-.audit-filters label { display: grid; gap: .3rem; font-size: .85rem; color: #475569; }
-.audit-filters input { min-height: 2.4rem; padding: .4rem .6rem; border: 1px solid #cbd5e1; border-radius: 5px; }
-.audit-table-wrap { overflow-x: auto; background: white; border: 1px solid #e2e8f0; border-radius: 8px; }
+.audit-head p { margin: 0; color: var(--tpr-text-secondary, var(--tpr-muted)); }
+.audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1.25rem; padding: 1rem; background: var(--tpr-surface); border: 1px solid var(--tpr-border); border-radius: 8px; }
+.audit-filters label { display: grid; gap: .3rem; font-size: .85rem; color: var(--tpr-muted); }
+.audit-filters input { min-height: 2.4rem; padding: .4rem .6rem; border: 1px solid var(--tpr-border); border-radius: 5px; }
+.audit-table-wrap { overflow-x: auto; background: var(--tpr-surface); border: 1px solid var(--tpr-border); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
-th, td { padding: .75rem; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
-th { font-size: .8rem; color: #64748b; text-transform: uppercase; }
+th, td { padding: .75rem; border-bottom: 1px solid var(--tpr-border); vertical-align: top; }
+th { font-size: .8rem; color: var(--tpr-muted); text-transform: uppercase; }
 td code { font-size: .8rem; overflow-wrap: anywhere; }
 .audit-action { font-weight: 600; white-space: nowrap; }
 details pre { max-width: 24rem; overflow: auto; margin: .5rem 0 0; }
-.audit-error { padding: .75rem; background: #fef2f2; color: #b91c1c; border-radius: 6px; }
-.audit-empty { color: #64748b; }
+.audit-error { padding: .75rem; background: var(--tpr-danger-soft); color: var(--tpr-danger); border-radius: 6px; }
+.audit-empty { color: var(--tpr-muted); }

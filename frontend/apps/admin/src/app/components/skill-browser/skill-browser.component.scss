@@ -116,17 +116,17 @@
     font-size: 0.62rem;
     font-weight: 700;
     letter-spacing: 0.04em;
-    color: #fff;
+    color: var(--tpr-accent-fg);
     background: var(--tpr-muted);
 
     &[data-type='TOOL'] {
-      background: #2563eb;
+      background: var(--tpr-accent);
     }
     &[data-type='PROMPT'] {
-      background: #7c3aed;
+      background: var(--tpr-accent);
     }
     &[data-type='RESOURCE'] {
-      background: #0891b2;
+      background: var(--tpr-accent);
     }
   }
 
