@@ -3,7 +3,9 @@ package de.papplic.ccr.evidence;
 import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
 import de.papplic.ccr.gateway.ChatCompletionsController;
+import de.papplic.ccr.metrics.EventFeedMetricsExporter;
 import de.papplic.ccr.portal.ServiceTokenGuard;
+import de.papplic.ccr.portal.ServiceTokenService;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
@@ -12,7 +14,11 @@ import org.springframework.http.MediaType;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +43,18 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private MeterRegistry meterRegistry;
+
+    @Autowired
+    private EventFeedMetricsExporter eventFeedMetricsExporter;
+
+    @Autowired
+    private ServiceTokenService serviceTokenService;
+
+    @Autowired
+    private EventStoreService eventStoreService;
+
+    @Autowired
+    private ObjectMapper objectMapper;
 
     @Test
     void newEvent_isAccepted_with_201() {
@@ -262,6 +280,144 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void feed_paginatesInStorageOrder_andAppliesEnvironmentAndSpecFilters() throws Exception {
+        ServiceTokenService.IssuedToken consumer = feedToken(
+                TestSeeds.TENANT_PAPPLIC, Set.of(ServiceTokenService.SCOPE_EVENTS_READ));
+        long startCursor = currentCursor(TestSeeds.TENANT_PAPPLIC);
+        String firstId = UUID.randomUUID().toString();
+        String secondId = UUID.randomUUID().toString();
+        String thirdId = UUID.randomUUID().toString();
+        post(event(firstId, "first", "staging"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isCreated();
+        post(event(secondId, "second", "dev"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isCreated();
+        post(event(thirdId, "third", "staging"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isCreated();
+
+        String firstResponse = feed(consumer, startCursor, 1, "spec.approved", "staging")
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody();
+        JsonNode firstPage = objectMapper.readTree(firstResponse);
+
+        assertThat(firstPage.get("events").size()).isEqualTo(1);
+        assertThat(firstPage.get("has_more").booleanValue()).isTrue();
+        JsonNode firstEvent = firstPage.get("events").get(0);
+        long cursor = firstPage.get("next_cursor").longValue();
+
+        String secondResponse = feed(consumer, cursor, 1, "spec.approved", "staging")
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody();
+        JsonNode secondPage = objectMapper.readTree(secondResponse);
+
+        assertThat(secondPage.get("events").size()).isEqualTo(1);
+        assertThat(secondPage.get("has_more").booleanValue()).isFalse();
+        JsonNode secondEvent = secondPage.get("events").get(0);
+        assertThat(firstEvent.get("event_id").stringValue()).isEqualTo(firstId);
+        assertThat(secondEvent.get("event_id").stringValue()).isEqualTo(thirdId);
+        assertThat(firstEvent.get("seq").longValue()).isLessThan(secondEvent.get("seq").longValue());
+    }
+
+    @Test
+    void feedPagesExactlyAllMatchingEventsAcrossFourPages() throws Exception {
+        ServiceTokenService.IssuedToken consumer = feedToken(
+                TestSeeds.TENANT_PAPPLIC, Set.of(ServiceTokenService.SCOPE_EVENTS_READ));
+        long startCursor = currentCursor(TestSeeds.TENANT_PAPPLIC);
+        List<String> expectedIds = new java.util.ArrayList<>();
+
+        for (int i = 0; i < 1_200; i++) {
+            String id = UUID.randomUUID().toString();
+            String type = i % 4 == 0 ? "release.deployed" : "test.completed";
+            if ("release.deployed".equals(type)) {
+                expectedIds.add(id);
+            }
+            eventStoreService.submit(
+                    TestSeeds.TENANT_PAPPLIC,
+                    objectMapper.readTree(event(id, "batch-" + i, type, "staging")));
+        }
+
+        List<String> receivedIds = new java.util.ArrayList<>();
+        long cursor = startCursor;
+        int pages = 0;
+        boolean hasMore;
+        do {
+            String response = feed(consumer, cursor, 100, "release.deployed", null)
+                    .expectStatus().isOk()
+                    .expectBody(String.class)
+                    .returnResult()
+                    .getResponseBody();
+            JsonNode page = objectMapper.readTree(response);
+            for (JsonNode event : page.get("events")) {
+                receivedIds.add(event.get("event_id").stringValue());
+            }
+            cursor = page.get("next_cursor").longValue();
+            hasMore = page.get("has_more").booleanValue();
+            pages++;
+        } while (hasMore);
+
+        assertThat(pages).isEqualTo(3);
+        assertThat(receivedIds).hasSize(300).doesNotHaveDuplicates()
+                .containsExactlyInAnyOrderElementsOf(expectedIds);
+    }
+
+    @Test
+    void feed_requiresAnExplicitReadScope_andAllScopeForUnfilteredRequests() {
+        ServiceTokenService.IssuedToken noScope = feedToken(TestSeeds.TENANT_PAPPLIC, Set.of());
+        feedUnfiltered(noScope, 0, 100).expectStatus().isForbidden();
+
+        ServiceTokenService.IssuedToken filteredOnly = feedToken(
+                TestSeeds.TENANT_PAPPLIC, Set.of(ServiceTokenService.SCOPE_EVENTS_READ));
+        feedUnfiltered(filteredOnly, 0, 100).expectStatus().isForbidden();
+    }
+
+    @Test
+    void feedUsesTheTokenTenantAndNeverLeaksEventsAcrossTenants() throws Exception {
+        UUID otherTenant = createTenant();
+        String eventId = UUID.randomUUID().toString();
+        post(event(eventId, "private", "staging"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isCreated();
+        ServiceTokenService.IssuedToken consumer = feedToken(
+                otherTenant, Set.of(ServiceTokenService.SCOPE_EVENTS_READ_ALL));
+
+        JsonNode page = objectMapper.readTree(feedUnfiltered(consumer, 0, 100)
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody());
+
+        assertThat(page.get("events")).isEmpty();
+    }
+
+    @Test
+    void feedMetrics_arePersistedPerConsumerAndExcludeOtherTenantEvents() {
+        UUID otherTenant = createTenant();
+        ServiceTokenService.IssuedToken consumer = feedToken(
+                otherTenant, Set.of(ServiceTokenService.SCOPE_EVENTS_READ_ALL));
+        post(event(UUID.randomUUID().toString(), "other-tenant-event"), TestSeeds.TENANT_PAPPLIC.toString())
+                .expectStatus().isCreated();
+
+        eventFeedMetricsExporter.refresh();
+        assertThat(feedMetric("sdlc_event_feed_last_poll_timestamp_seconds", consumer.id())).isZero();
+        assertThat(feedMetric("sdlc_event_feed_backlog_events", consumer.id())).isZero();
+
+        feedUnfiltered(consumer, 0, 100)
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.events").isEmpty();
+
+        eventFeedMetricsExporter.refresh();
+        assertThat(feedMetric("sdlc_event_feed_last_poll_timestamp_seconds", consumer.id())).isPositive();
+        assertThat(feedMetric("sdlc_event_feed_backlog_events", consumer.id())).isZero();
+    }
+
+    @Test
+    void feedRejectsGlobalCompatibilityToken() {
+        webTestClient.get().uri(EVENTS + "?types=spec.approved")
+                .header(ServiceTokenGuard.HEADER, "test-service-token")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void lookup_without_service_token_is_401() {
         webTestClient.get().uri(EVENTS + "/" + UUID.randomUUID())
                 .header(ChatCompletionsController.HEADER_TENANT, TestSeeds.TENANT_PAPPLIC.toString())
@@ -274,6 +430,55 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
                 .header(ServiceTokenGuard.HEADER, "test-service-token")
                 .header(ChatCompletionsController.HEADER_TENANT, tenantId)
                 .exchange();
+    }
+
+    private WebTestClient.ResponseSpec feed(ServiceTokenService.IssuedToken consumer, long after, int limit,
+                                             String eventType, String environment) {
+        return webTestClient.get().uri(uriBuilder -> {
+                    var builder = uriBuilder.path(EVENTS)
+                            .queryParam("types", eventType)
+                            .queryParam("after", after)
+                            .queryParam("limit", limit);
+                    if (environment != null) {
+                        builder.queryParam("environment", environment)
+                                .queryParam("spec_ref", "SPEC-GP-PASSWD");
+                    }
+                    return builder.build();
+                })
+                .header(ServiceTokenGuard.HEADER, consumer.token())
+                .exchange();
+    }
+
+    private WebTestClient.ResponseSpec feedUnfiltered(ServiceTokenService.IssuedToken consumer,
+                                                       long after, int limit) {
+        return webTestClient.get().uri(uriBuilder -> uriBuilder.path(EVENTS)
+                        .queryParam("after", after)
+                        .queryParam("limit", limit)
+                        .build())
+                .header(ServiceTokenGuard.HEADER, consumer.token())
+                .exchange();
+    }
+
+    private long currentCursor(UUID tenantId) {
+        Long cursor = transactionTemplate.execute(status -> {
+            activate(tenantId);
+            return ((Number) entityManager.createNativeQuery(
+                            "SELECT COALESCE(MAX(seq), 0) FROM sdlc_event WHERE tenant_id = :tenantId")
+                    .setParameter("tenantId", tenantId)
+                    .getSingleResult()).longValue();
+        });
+        return cursor == null ? 0 : cursor;
+    }
+
+    private ServiceTokenService.IssuedToken feedToken(UUID tenantId, Set<String> scopes) {
+        return serviceTokenService.create(tenantId, "feed-test-" + UUID.randomUUID(), scopes);
+    }
+
+    private double feedMetric(String name, UUID consumerId) {
+        return meterRegistry.get(name)
+                .tag("consumer_id", consumerId.toString())
+                .gauge()
+                .value();
     }
 
     private WebTestClient.ResponseSpec post(String body, String tenantId) {
@@ -294,10 +499,18 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
     private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 
     private static String event(String eventId, String marker) {
+        return event(eventId, marker, "staging");
+    }
+
+    private static String event(String eventId, String marker, String environment) {
+        return event(eventId, marker, "spec.approved", environment);
+    }
+
+    private static String event(String eventId, String marker, String eventType, String environment) {
         return """
                 {
                   "event_id": "%s",
-                  "event_type": "spec.approved",
+                  "event_type": "%s",
                   "occurred_at": "2026-11-13T18:00:00Z",
                   "trace_id": "%s",
                   "source": { "system": "speclab", "instance": "speclab-test-1" },
@@ -306,8 +519,12 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
                     "version": 1,
                     "checksum": "sha256:51a3b55918233b178c06474b5d42dd603131decb3c243716d34a3ea79f317085"
                   },
-                  "payload": { "approved_by": "freigabe-test", "marker": "%s" }
+                  "payload": {
+                    "approved_by": "freigabe-test",
+                    "marker": "%s",
+                    "environment": "%s"
+                  }
                 }
-                """.formatted(eventId, TRACE_ID, marker);
+                """.formatted(eventId, eventType, TRACE_ID, marker, environment);
     }
 }

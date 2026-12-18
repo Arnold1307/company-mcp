@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 03.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.0 + Spring AI 2.1.0 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1).
+**Stand 18.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.0 + Spring AI 2.1.0 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0.
 Zusätzlich integriert:
 - **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
 - **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
@@ -20,7 +20,7 @@ Zusätzlich integriert:
 - Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
 - Mandantentrennung per PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`, non-superuser `tpr_app`), RBAC je Projekt, Optimistic Locking
 - Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
-- KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`). Der Alias `test` liefert vorbereitete Antworten nur bei `gateway.test-mode.enabled=true` und nie in `prod`, `production` oder `kubernetes`. Die Dateien liegen auf der Test-Classpath, nicht im Laufzeit-Jar.
+- KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`), Einzelereignis-Lesepfad und mandantengebundenem Feed `GET /api/v1/events`. Der Feed verwendet Cursor, Filter und tenant-scoped Tokens mit den Scopes `events.read`/`events.read.all`; die aktuelle lokale Implementierung ist noch nicht gepusht. Der Alias `test` liefert vorbereitete Antworten nur bei `gateway.test-mode.enabled=true` und nie in `prod`, `production` oder `kubernetes`. Die Dateien liegen auf der Test-Classpath, nicht im Laufzeit-Jar.
 - Nutzungsdaten, DORA-/Review-Metriken, Analytics-Dashboard & Modell-Register (`tpr_model_approval`). Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`), Kostenmeldung (`POST /api/v1/analytics/kosten`) und Modell-Vergleich (`/api/v1/models/comparisons`) nutzen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`.
 
 ## Schnellstart
@@ -50,7 +50,7 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-Hinweis:** Die GitHub-Actions-Pipeline ist derzeit rot. Der Checkout des privaten Repos `sdlc-contracts` braucht ein Read-Token als Secret. Details und Fix stehen in `TODO.md`.
+> **CI-Hinweis:** Der letzte hier dokumentierte vollständige grüne company-mcp-CI-Lauf stammt vom 04.12.2026. Aktuelle GitHub-Runs wurden am 18.12. nicht live abgefragt; der damalige Secret-Blocker `CONTRACTS_READ_TOKEN` gilt laut Änderungsnotiz vom 06.12. als behoben.
 
 ## Sicherheits-Defaults
 

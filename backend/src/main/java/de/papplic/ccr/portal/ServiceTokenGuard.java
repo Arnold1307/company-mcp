@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -62,6 +63,11 @@ public class ServiceTokenGuard {
             return false;
         }
         return serviceTokens.resolveTenant(presented).filter(tenantId::equals).isPresent();
+    }
+
+    /** Tenant-scoped token identity and scopes; the global compatibility token is never a consumer. */
+    public Optional<ServiceTokenService.Consumer> resolveConsumer(String presented) {
+        return serviceTokens == null ? Optional.empty() : serviceTokens.resolveConsumer(presented);
     }
 
     public ResponseEntity<String> unauthorized() {
