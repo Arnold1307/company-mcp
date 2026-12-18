@@ -19,3 +19,7 @@ es werden keine Login-Seiten oder echten Zugangsdaten abgebildet.
 Nur fuer lokale Tests verwenden. Die Seed-Tokens sind keine Produktionszugriffe;
 Compose-Ports bleiben an Loopback gebunden und duerfen nicht nach aussen
 exponiert werden.
+
+Der isolierte Screenshot-Stack ist inzwischen gestoppt; sein PostgreSQL-Volume
+mit Demo-Konten und Seed-Daten bleibt erhalten. `docker compose down -v` wuerde
+es loeschen.
