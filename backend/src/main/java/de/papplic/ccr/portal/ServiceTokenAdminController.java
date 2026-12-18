@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -33,15 +34,20 @@ public class ServiceTokenAdminController {
     private final RBACAuthorizer rbac;
 
     public record CreateServiceTokenRequest(
-            @NotBlank @Size(max = ServiceTokenService.MAX_NAME_LENGTH) String name) {}
+            @NotBlank @Size(max = ServiceTokenService.MAX_NAME_LENGTH) String name,
+            Set<String> scopes) {}
 
     @PostMapping
     public ResponseEntity<ServiceTokenService.IssuedToken> create(
             @AuthenticationPrincipal TprPrincipal principal,
             @Valid @RequestBody CreateServiceTokenRequest request) {
         rbac.requireAdmin(principal.tenantId(), principal);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(serviceTokenService.create(principal.tenantId(), request.name()));
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(serviceTokenService.create(principal.tenantId(), request.name(), request.scopes()));
+        } catch (IllegalArgumentException e) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
     }
 
     @GetMapping
