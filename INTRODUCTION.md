@@ -25,7 +25,9 @@ Mandanten-/Projektkontext; MCP-Auflösung priorisiert USER vor PROJECT vor
 TENANT. Event-, Governance- und Release-Module verarbeiten Vorschläge und
 veröffentlichte Skill-Versionen.
 
-![Lokales Docker-Portal mit Demo-Anmeldung; Runtime- und Servicekonfiguration ist in der Compose-Datei beschrieben.](docs/screenshots/ui.png)
+![Angemeldetes company-mcp-Portal als Alice Admin mit lokalen Demo-Daten](docs/screenshots/ui.png)
+
+Lokale Demo-Konten und Seed-Daten: [docs/local-demo.md](docs/local-demo.md).
 
 [Architekturübersicht](docs/overview.svg) ·
 [Projektüberblick und API-Index](project.md) ·
