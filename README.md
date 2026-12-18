@@ -12,6 +12,17 @@ Zusätzlich integriert:
 - **Installationen & Benachrichtigungen** (`/admin/installations`, `/admin/notifications`): Scope-Installationen + Live-SSE-Benachrichtigungen in der Navbar
 - **AI- & Audit-Ops** (`/admin/ai-governance`, ADMIN): Dynamische KI-Routen je Zweck (`draft`, `review`, `semver`, `embedding`, `eval`, `chat`), Data-Boundary/Budget-Leitplanken, Team-/Kategorie-Verwaltung sowie Manipulationserkennung über SHA-256-Hash-Chain (`AuditEvent`)
 
+## Contributor overview
+
+Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
+Portal, MCP-Endpunkt, Backend-Module und Mandanten-Datenhaltung:
+[Architekturübersicht](docs/overview.svg).
+
+![Company-mcp admin portal im lokalen Docker-Demo-Setup; Demo-Konten sind ausschließlich für lokale Entwicklung vorgesehen.](docs/screenshots/ui.png)
+
+*Die Aufnahme stammt aus dem lokalen Docker-Demo-Setup. Demo-Zugangsdaten und
+Entwicklungsdienste nicht öffentlich exponieren.*
+
 ## Basisfunktionen (company-mcp)
 
 - MCP-Server (Spring AI 2.1.0) mit den Meta-Tools `skill_search` und `load_skill` sowie dynamischer Projekt-/Scope-Auflösung (`/mcp/t/{tenantSlug}/p/{projectSlug}`)
