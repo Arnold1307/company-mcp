@@ -18,10 +18,10 @@ Für Onboarding siehe [INTRODUCTION.md](INTRODUCTION.md). Das Diagramm zeigt
 Portal, MCP-Endpunkt, Backend-Module und Mandanten-Datenhaltung:
 [Architekturübersicht](docs/overview.svg).
 
-![Company-mcp admin portal im lokalen Docker-Demo-Setup; Demo-Konten sind ausschließlich für lokale Entwicklung vorgesehen.](docs/screenshots/ui.png)
+![Angemeldetes company-mcp-Portal als Alice Admin mit lokalen Demo-Daten](docs/screenshots/ui.png)
 
-*Die Aufnahme stammt aus dem lokalen Docker-Demo-Setup. Demo-Zugangsdaten und
-Entwicklungsdienste nicht öffentlich exponieren.*
+*Die Aufnahme zeigt das angemeldete Portal, keine Login-Seite. Konten und
+Testdaten: [Lokale Demo](docs/local-demo.md). Demo-Dienste nicht oeffentlich exponieren.*
 
 ## Basisfunktionen (company-mcp)
 
@@ -42,6 +42,8 @@ docker compose up -d --build     # postgres (pgvector:pg16, nur 127.0.0.1:5432),
 
 Portal: `http://localhost:4200` (Demo-Login).
 Swagger UI: `http://localhost:4200/swagger-ui.html` (oder `http://localhost:8080/swagger-ui.html`).
+Die lokalen Ein-Klick-Konten und Seed-Projekte sind in
+[docs/local-demo.md](docs/local-demo.md) beschrieben.
 
 ### Lokale Tests
 
