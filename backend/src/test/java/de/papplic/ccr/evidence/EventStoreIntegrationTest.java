@@ -319,6 +319,35 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void feed_serviceFilterMatchesReleaseServiceAndLegacySourceSystem() throws Exception {
+        ServiceTokenService.IssuedToken consumer = feedToken(
+                TestSeeds.TENANT_PAPPLIC, Set.of(ServiceTokenService.SCOPE_EVENTS_READ));
+        long startCursor = currentCursor(TestSeeds.TENANT_PAPPLIC);
+        String releaseId = UUID.randomUUID().toString();
+        String sourceId = UUID.randomUUID().toString();
+        post(releaseEvent(releaseId, "shop-backend"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isCreated();
+        post(event(sourceId, "legacy-source"), TestSeeds.TENANT_PAPPLIC.toString()).expectStatus().isCreated();
+
+        JsonNode releasePage = objectMapper.readTree(feedByService(
+                consumer, startCursor, "release.deployed", "shop-backend")
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody());
+        JsonNode sourcePage = objectMapper.readTree(feedByService(
+                consumer, startCursor, "spec.approved", "speclab")
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody());
+
+        assertThat(releasePage.get("events").size()).isEqualTo(1);
+        assertThat(releasePage.get("events").get(0).get("event_id").stringValue()).isEqualTo(releaseId);
+        assertThat(sourcePage.get("events").size()).isEqualTo(1);
+        assertThat(sourcePage.get("events").get(0).get("event_id").stringValue()).isEqualTo(sourceId);
+    }
+
+    @Test
     void feedPagesExactlyAllMatchingEventsAcrossFourPages() throws Exception {
         ServiceTokenService.IssuedToken consumer = feedToken(
                 TestSeeds.TENANT_PAPPLIC, Set.of(ServiceTokenService.SCOPE_EVENTS_READ));
@@ -459,6 +488,18 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
                 .exchange();
     }
 
+    private WebTestClient.ResponseSpec feedByService(ServiceTokenService.IssuedToken consumer, long after,
+                                                       String eventType, String service) {
+        return webTestClient.get().uri(uriBuilder -> uriBuilder.path(EVENTS)
+                        .queryParam("types", eventType)
+                        .queryParam("after", after)
+                        .queryParam("limit", 100)
+                        .queryParam("service", service)
+                        .build())
+                .header(ServiceTokenGuard.HEADER, consumer.token())
+                .exchange();
+    }
+
     private long currentCursor(UUID tenantId) {
         Long cursor = transactionTemplate.execute(status -> {
             activate(tenantId);
@@ -526,5 +567,25 @@ class EventStoreIntegrationTest extends BaseIntegrationTest {
                   }
                 }
                 """.formatted(eventId, eventType, TRACE_ID, marker, environment);
+    }
+
+    private static String releaseEvent(String eventId, String service) {
+        return """
+                {
+                  "event_id": "%s",
+                  "event_type": "release.deployed",
+                  "occurred_at": "2026-12-19T08:00:00Z",
+                  "trace_id": "%s",
+                  "source": { "system": "github-actions", "instance": "deploy-test" },
+                  "payload": {
+                    "release_id": "%s@1.4.0",
+                    "service": "%s",
+                    "environment": "staging",
+                    "commit_range": { "from": "%s", "to": "%s" },
+                    "image_digest": "sha256:%s",
+                    "merged_tasks": []
+                  }
+                }
+                """.formatted(eventId, TRACE_ID, service, service, "a".repeat(40), "b".repeat(40), "c".repeat(64));
     }
 }

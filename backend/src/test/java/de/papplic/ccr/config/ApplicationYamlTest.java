@@ -34,6 +34,22 @@ class ApplicationYamlTest {
     }
 
     @Test
+    void standaloneAndIntegratedProfilesControlIncidentForwarding() throws Exception {
+        assertIncidentForwarding("/application-standalone.yml", false);
+        assertIncidentForwarding("/application-integrated.yml", true);
+    }
+
+    private void assertIncidentForwarding(String resource, boolean enabled) throws Exception {
+        try (InputStream in = getClass().getResourceAsStream(resource)) {
+            assertThat(in).as(resource + " on the classpath").isNotNull();
+            Map<String, Object> root = strictYaml().load(in);
+            Map<?, ?> companyMcp = (Map<?, ?>) root.get("company-mcp");
+            Map<?, ?> incidents = (Map<?, ?>) companyMcp.get("incidents");
+            assertThat(incidents.get("feedback-enabled")).isEqualTo(enabled);
+        }
+    }
+
+    @Test
     void strictLoaderRejectsDuplicateTopLevelKeys() {
         // Proves the check above is real: the same shape as the original bug must be refused.
         String duplicated = "company-mcp:\n  a: 1\ngateway:\n  b: 2\ncompany-mcp:\n  c: 3\n";
