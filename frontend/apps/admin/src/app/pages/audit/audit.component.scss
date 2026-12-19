@@ -3,7 +3,7 @@
 .audit-head p { margin: 0; color: var(--tpr-text-secondary, var(--tpr-muted)); }
 .audit-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-bottom: 1.25rem; padding: 1rem; background: var(--tpr-surface); border: 1px solid var(--tpr-border); border-radius: 8px; }
 .audit-filters label { display: grid; gap: .3rem; font-size: .85rem; color: var(--tpr-muted); }
-.audit-filters input { min-height: 2.4rem; padding: .4rem .6rem; border: 1px solid var(--tpr-border); border-radius: 5px; }
+.audit-filters input { min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--tpr-border-input); border-radius: 8px; }
 .audit-table-wrap { overflow-x: auto; background: var(--tpr-surface); border: 1px solid var(--tpr-border); border-radius: 8px; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .75rem; border-bottom: 1px solid var(--tpr-border); vertical-align: top; }
