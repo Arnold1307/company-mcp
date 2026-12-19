@@ -78,3 +78,9 @@ Für APIs, MCP-Transport, Datenmodell und Frontend-Routen siehe
 [project.md](project.md); Agent-Regeln und vollständige Testhinweise stehen in
 [CLAUDE.md](CLAUDE.md). Änderungen und offene Aufgaben:
 [CHANGELOG.md](CHANGELOG.md) und [TODO.md](TODO.md).
+
+## Engineering-Leitfaden und Agenten
+
+- [Engineering- und Spezifikationsleitfaden](docs/engineering-guide.md)
+- [Agent-Anweisungen](AGENTS.md)
+- [Skills](.agents/skills/) und [Agents](.agents/agents/)
