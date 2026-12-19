@@ -1,5 +1,7 @@
 # company-mcp: lokale Demo
 
+Architektur, Sicherheitsgrenzen und Änderungsregeln: [Engineering-Leitfaden](engineering-guide.md).
+
 Den Stack im Repository-Root mit `docker compose up -d --build` starten und
 das Portal unter `http://localhost:4200` oeffnen. Im Docker-Demo-Build stehen
 Ein-Klick-Logins bereit:
