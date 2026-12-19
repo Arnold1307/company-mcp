@@ -17,6 +17,13 @@
   padding: 1.5rem;
   background: radial-gradient(circle at 30% 20%, var(--tpr-fg), var(--tpr-fg));
 
+  &__help {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    z-index: 20;
+  }
+
   &__card {
     width: 100%;
     max-width: 26rem;

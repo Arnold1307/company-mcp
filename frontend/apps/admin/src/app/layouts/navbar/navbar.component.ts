@@ -6,6 +6,7 @@ import { AuthService } from '@tpr/shared/auth';
 import { NotificationApiService, SearchService } from '@tpr/shared/api';
 import { SearchHit } from '@tpr/shared/types';
 import { ThemeService } from '../../services/theme.service';
+import { PageHelpButtonComponent } from '../dashboard/page-help-button.component';
 
 /**
  * Sticky top navigation bar for the admin portal.
@@ -23,7 +24,7 @@ import { ThemeService } from '../../services/theme.service';
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [CommonModule, RouterModule, PageHelpButtonComponent],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.scss',
 })
