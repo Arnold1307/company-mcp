@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthMethod, AuthService } from '@tpr/shared/auth';
 import { DemoAccount, environment } from '../../../environments/environment';
+import { PageHelpButtonComponent } from '../../layouts/dashboard/page-help-button.component';
 
 /**
  * Login page for the TPR admin portal.
@@ -28,7 +29,7 @@ import { DemoAccount, environment } from '../../../environments/environment';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, PageHelpButtonComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
