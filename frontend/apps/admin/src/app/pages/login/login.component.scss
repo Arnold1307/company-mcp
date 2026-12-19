@@ -2,7 +2,7 @@
   --lg-card: var(--tpr-surface);
   --lg-fg: var(--tpr-fg);
   --lg-muted: var(--tpr-muted);
-  --lg-border: var(--tpr-border);
+  --lg-border: var(--tpr-border-input);
   --lg-accent: var(--tpr-accent);
   --lg-error: var(--tpr-danger);
   --lg-warn-bg: var(--tpr-warn-soft);
@@ -128,10 +128,11 @@
     width: 100%;
     padding: 0.7rem 0.85rem;
     border: 1px solid var(--lg-border);
-    border-radius: 10px;
+    border-radius: 8px;
 
     &:focus {
-      outline: 2px solid var(--lg-accent);
+      outline: 3px solid var(--lg-accent);
+      outline-offset: 2px;
       border-color: var(--lg-accent);
     }
   }
@@ -157,7 +158,8 @@
       cursor: not-allowed;
     }
     &:focus-visible {
-      outline: 2px solid var(--lg-fg);
+      outline: 3px solid var(--lg-accent);
+      outline-offset: 2px;
     }
 
     &--demo {
