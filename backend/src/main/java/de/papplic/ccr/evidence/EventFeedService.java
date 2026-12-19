@@ -71,7 +71,7 @@ public class EventFeedService {
                 sql.append(')');
             }
             if (service != null) {
-                sql.append(" AND source_system = :service");
+                sql.append(" AND (source_system = :service OR envelope #>> '{payload,service}' = :service)");
             }
             if (environment != null) {
                 sql.append(" AND envelope #>> '{payload,environment}' = :environment");

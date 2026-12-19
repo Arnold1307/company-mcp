@@ -40,6 +40,11 @@ Testdaten: [Lokale Demo](docs/local-demo.md). Demo-Dienste nicht oeffentlich exp
 docker compose up -d --build     # postgres (pgvector:pg16, nur 127.0.0.1:5432), backend:8080, portal:4200
 ```
 
+Der Standard aktiviert das Profil `standalone`; die Plattform läuft mit ihrer
+eigenen Datenbank und ohne Incident-Weiterleitung an Schwesteranwendungen.
+Für integrierte Incident-Weiterleitung `COMPANY_MCP_SPRING_PROFILES=integrated`
+und die Ziel-URLs sowie Tokens für ai-learning und SpecLab setzen.
+
 Portal: `http://localhost:4200` (Demo-Login).
 Swagger UI: `http://localhost:4200/swagger-ui.html` (oder `http://localhost:8080/swagger-ui.html`).
 Die lokalen Ein-Klick-Konten und Seed-Projekte sind in
