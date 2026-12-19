@@ -88,3 +88,9 @@ Lokale Klone dieser Repositories sind nicht mehr vorhanden. Der Stand bleibt auf
 - `USE-CASE.md` – Anwendungsfälle nach Rolle (UC-1 bis UC-8)
 - `CHANGELOG.md` / `TODO.md` – Änderungsprotokoll & Roadmap
 - `docs/superpowers/` – Historische Specs und Pläne
+
+## Engineering-Leitfaden und Agenten
+
+- [Engineering- und Spezifikationsleitfaden](docs/engineering-guide.md)
+- [Agent-Anweisungen](AGENTS.md)
+- [Skills](.agents/skills/) und [Agents](.agents/agents/)
