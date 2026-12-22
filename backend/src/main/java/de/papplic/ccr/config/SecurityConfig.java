@@ -5,6 +5,7 @@ import de.papplic.ccr.iam.PatAuthenticationManager;
 import de.papplic.ccr.iam.Role;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.portal.ServiceTokenGuard;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -54,17 +55,26 @@ public class SecurityConfig {
     }
 
     @Bean
+    CookieCsrfTokenRepository csrfTokenRepository(
+            @Value("${company-mcp.security.secure-cookies:true}") boolean secureCookies) {
+        CookieCsrfTokenRepository repo = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repo.setCookieCustomizer(cookie -> cookie.secure(secureCookies).sameSite("Lax").path("/"));
+        return repo;
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             PatAuthenticationManager authManager,
                                             OAuth2AuthorizationRequestResolver authorizationRequestResolver,
                                             ServiceTokenGuard serviceTokenGuard,
-                                            RBACAuthorizer rbacAuthorizer) throws Exception {
+                                            RBACAuthorizer rbacAuthorizer,
+                                            CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
         AuthenticationEntryPoint entryPoint = new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED);
         PatAuthenticationFilter patFilter = new PatAuthenticationFilter(authManager, entryPoint);
 
         return http
                 .csrf(csrf -> csrf
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                         .requireCsrfProtectionMatcher(SecurityConfig::requiresCsrfProtection))
                 .addFilterAfter(new CsrfCookieFilter(), CsrfFilter.class)
