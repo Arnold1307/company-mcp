@@ -16,8 +16,8 @@ RUN mvn clean package -DskipTests -q
 
 # Stage 2: Runtime
 FROM eclipse-temurin:25-jre-alpine
-# Run as an unprivileged user; the app writes nothing to disk outside /tmp.
-RUN addgroup -S app && adduser -S -G app app
+# Apply Alpine security updates (openssl/libcrypto3, busybox) and run as unprivileged user.
+RUN apk upgrade --no-cache && addgroup -S app && adduser -S -G app app
 WORKDIR /app
 COPY --from=builder /build/target/tpr-platform-*.jar app.jar
 USER app
