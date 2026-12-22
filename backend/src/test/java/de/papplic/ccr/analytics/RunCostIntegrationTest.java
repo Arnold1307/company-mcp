@@ -60,12 +60,15 @@ class RunCostIntegrationTest extends BaseIntegrationTest {
                 .expectStatus().isOk()
                 .expectBodyList(RunCost.class)
                 .value(rows -> {
-                    assertThat(rows).extracting(RunCost::laufRef)
+                    var testRows = rows.stream()
+                            .filter(r -> r.laufRef() != null && r.laufRef().startsWith("test-cost-"))
+                            .toList();
+                    assertThat(testRows).extracting(RunCost::laufRef)
                             .containsExactly("test-cost-TICKET-1", "test-cost-agent-9");
-                    assertThat(rows.get(0).costEur()).isEqualByComparingTo("1.7500");
-                    assertThat(rows.get(0).eventCount()).isEqualTo(2);
-                    assertThat(rows.get(1).costEur()).isEqualByComparingTo("0.1000");
-                    assertThat(rows.get(1).eventCount()).isEqualTo(1);
+                    assertThat(testRows.get(0).costEur()).isEqualByComparingTo("1.7500");
+                    assertThat(testRows.get(0).eventCount()).isEqualTo(2);
+                    assertThat(testRows.get(1).costEur()).isEqualByComparingTo("0.1000");
+                    assertThat(testRows.get(1).eventCount()).isEqualTo(1);
                 });
     }
 

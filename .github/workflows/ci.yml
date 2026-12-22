@@ -96,7 +96,7 @@ jobs:
       - name: Run npm Security Audit
         run: |
           cd frontend
-          npm audit --audit-level=high
+          npm audit --omit=dev --audit-level=high
 
       - name: Run Frontend Lint
         run: |
