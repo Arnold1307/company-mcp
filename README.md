@@ -37,8 +37,11 @@ Testdaten: [Lokale Demo](docs/local-demo.md). Demo-Dienste nicht oeffentlich exp
 ## Schnellstart
 
 ```bash
-docker compose up -d --build     # postgres (pgvector:pg16, nur 127.0.0.1:5432), backend:8080, portal:4200
+cp .env.example .env             # einmalig: lokale Zugangsdaten & Ports (standardmäßig an 127.0.0.1 gebunden)
+docker compose up -d --build     # postgres (pgvector:pg16), backend:8080, portal:4200
 ```
+
+Für produktiven Betrieb mit automatischem HTTPS (`SPRING_PROFILES_ACTIVE=prod`, Swagger aus, Secure-Cookies erzwungen) siehe `env-prod.example` sowie das VPS-Runbook in [`sdlc-plattform/deploy/vps/README.md`](../sdlc-plattform/deploy/vps/README.md).
 
 Der Standard aktiviert das Profil `standalone`; die Plattform läuft mit ihrer
 eigenen Datenbank und ohne Incident-Weiterleitung an Schwesteranwendungen.
@@ -74,7 +77,8 @@ docker compose down -v
 
 - Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, Prometheus-Endpunkt, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`.
 - Unbekannte Datenklassifikationen werden als `RESTRICTED` behandelt.
-- Das Portal (nginx) setzt eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
+- Session- und XSRF-Cookies setzen `Secure` und `SameSite=Lax` (`COMPANY_MCP_SECURE_COOKIES=true` als Standard); im Profil `prod` sind Swagger/OpenAPI deaktiviert und `ProductionSecurityValidator` verhindert den Start mit Default-Zugangsdaten.
+- Das Portal (nginx) setzt `Strict-Transport-Security` (HSTS) und eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI lokal funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
 - Die Compose-Datei schaltet den OTLP-Export aus, weil kein Collector im Stack läuft (`OTEL_*_EXPORT_ENABLED=false` als Standard).
 
 ## Archivierte Vorgänger-Repositories
