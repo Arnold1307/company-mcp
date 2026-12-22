@@ -9,7 +9,7 @@
         <artifactId>spring-boot-starter-parent</artifactId>
         <!-- Spring AI 2.1.x is built against Spring Boot 4.2.x. Keeping the parent on the same
              line removes manual Jackson and Testcontainers pins. -->
-        <version>4.2.0</version>
+        <version>4.2.1</version>
         <relativePath/>
     </parent>
 
