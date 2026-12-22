@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 18.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.0 + Spring AI 2.1.0 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0.
+**Stand 22.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.1 + Spring AI 2.1.1 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0. Gehärtete Defaults: `Secure`/`SameSite=Lax`-Cookies, HSTS in Nginx, `application-prod.yml` (Swagger/API-Docs in `prod` aus), Loopback-Compose-Ports und `ProductionSecurityValidator`.
 Zusätzlich integriert:
 - **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
 - **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
@@ -71,7 +71,7 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-Hinweis:** Der letzte hier dokumentierte vollständige grüne company-mcp-CI-Lauf stammt vom 04.12.2026. Aktuelle GitHub-Runs wurden am 18.12. nicht live abgefragt; der damalige Secret-Blocker `CONTRACTS_READ_TOKEN` gilt laut Änderungsnotiz vom 06.12. als behoben.
+> **CI-Hinweis:** Auf `main` (`53c05c7`, 22.12.2026) sind Backend (Java 25, 614 Tests), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
 
 ## Sicherheits-Defaults
 
