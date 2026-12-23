@@ -71,7 +71,7 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-Hinweis:** Auf `main` (`53c05c7`, 22.12.2026) sind Backend (Java 25, 614 Tests), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
+> **CI-Hinweis:** Auf `main` (`143bd63`, 23.12.2026) sind Backend (Java 25, 621 Tests, 2 davon übersprungen), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
 
 ## Sicherheits-Defaults
 
