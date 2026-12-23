@@ -1,6 +1,12 @@
 server:
   port: 8080
   forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COMPANY_MCP_SECURE_COOKIES:true}
 
 spring:
   application:
@@ -95,6 +101,8 @@ search:
 # Catalog sync and the model comparison log. An empty value rejects every caller.
 company-mcp:
   service-token: ${COMPANY_MCP_SERVICE_TOKEN:}
+  security:
+    secure-cookies: ${COMPANY_MCP_SECURE_COOKIES:true}
   evidence:
     # WS-06 A-3: baut bei jedem neuen release.deployed-Ereignis automatisch eine Nachweis-Revision.
     auto-build-on-deploy: ${COMPANY_MCP_EVIDENCE_AUTO_BUILD:true}
@@ -160,8 +168,10 @@ gateway:
 
 springdoc:
   api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:true}
     path: /api-docs
   swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:true}
     path: /swagger-ui.html
     operationsSorter: method
     tagsSorter: alpha
