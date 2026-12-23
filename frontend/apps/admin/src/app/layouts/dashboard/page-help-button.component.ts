@@ -106,6 +106,18 @@ const HELP_BY_ROUTE: Array<{ route: RegExp; help: PageHelp }> = [
     },
   },
   {
+    route: /^\/admin\/service-tokens\/?$/,
+    help: {
+      title: 'Dienst-Tokens',
+      purpose:
+        'Verwalte Tokens für Dienste wie SpecLab, ACTOR oder die CI, die Ereignisse dieses Mandanten senden oder lesen.',
+      steps: [
+        'Lege je Dienst einen eigenen Token an und vergib nur den nötigen Lesezugriff.',
+        'Kopiere den Klartext direkt nach dem Erstellen; später wird er nicht erneut angezeigt.',
+      ],
+    },
+  },
+  {
     route: /^\/admin\/governance\/?$/,
     help: {
       title: 'Governance',
