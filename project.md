@@ -1,5 +1,10 @@
 # TPR-Platform
 
+Contributor entry points: [README](README.md) ·
+[INTRODUCTION](INTRODUCTION.md) ·
+[architecture diagram](docs/overview.svg) ·
+[local Docker UI screenshot](docs/screenshots/ui.png) (demo accounts; local development only).
+
 **Centralized MCP server for Tools, Prompts, and Resources (TPR) management across tenant / project / user scopes.**
 
 - **Backend** — Spring Boot 4.2.0 · Spring AI 2.1.0 MCP · PostgreSQL 16 · Flyway 12 · PAT + OAuth2 auth · Java 25

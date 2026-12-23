@@ -92,18 +92,27 @@ class AuditApiIntegrationTest extends BaseIntegrationTest {
         UUID projectId = TestSeeds.PROJECT_DEMO_SHOP;
         String uri = "/api/v1/members/" + userId + "/roles";
 
+        long roleSetBefore = eventsFor(userId).stream()
+                .filter(event -> "ROLE_SET".equals(event.get("action")))
+                .count();
+        long roleRemovedBefore = eventsFor(userId).stream()
+                .filter(event -> "ROLE_REMOVED".equals(event.get("action")))
+                .count();
+
         client.put().uri(uri)
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(Map.of("scopeType", "PROJECT", "scopeId", projectId, "role", "EDITOR"))
                 .exchange().expectStatus().isOk();
 
-        assertThat(eventsFor(userId)).filteredOn(event -> "ROLE_SET".equals(event.get("action"))).hasSize(1);
+        assertThat(eventsFor(userId)).filteredOn(event -> "ROLE_SET".equals(event.get("action")))
+                .hasSize((int) roleSetBefore + 1);
 
         client.delete().uri(uri + "?scopeType=PROJECT&scopeId=" + projectId)
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                 .exchange().expectStatus().isNoContent();
-        assertThat(eventsFor(userId)).filteredOn(event -> "ROLE_REMOVED".equals(event.get("action"))).hasSize(1);
+        assertThat(eventsFor(userId)).filteredOn(event -> "ROLE_REMOVED".equals(event.get("action")))
+                .hasSize((int) roleRemovedBefore + 1);
     }
 
     @Test

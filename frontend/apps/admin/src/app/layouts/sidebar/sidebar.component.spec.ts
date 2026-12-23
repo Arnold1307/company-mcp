@@ -46,6 +46,7 @@ describe('SidebarComponent', () => {
       'Nachweise',
       'Members',
       'Audit Log',
+      'Service Tokens',
     ]);
   });
 
@@ -73,6 +74,7 @@ describe('SidebarComponent', () => {
   it('shows Members only when the current user has the tenant ADMIN role', () => {
     expect(component.navItems().some((i) => i.label === 'Members')).toBe(true);
     expect(component.adminNavItems().some((i) => i.label === 'Audit Log')).toBe(true);
+    expect(component.adminNavItems().some((i) => i.path === '/admin/service-tokens')).toBe(true);
 
     currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', role: 'EDITOR', projects: [] });
     fixture.detectChanges();

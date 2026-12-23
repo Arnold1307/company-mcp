@@ -6,7 +6,6 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -54,16 +53,10 @@ public class OAuth2CallbackController {
             body.put("userId",   tpr.userId()   == null ? null : tpr.userId().toString());
             body.put("tenantId", tpr.tenantId() == null ? null : tpr.tenantId().toString());
             body.put("username", tpr.username());
-            body.put("authType", "PAT");
+            body.put("authType", authentication instanceof TprAuthentication tprAuth
+                    ? tprAuth.getAuthType() : TprAuthentication.PAT);
+            resolveTenantRole(tpr).ifPresent(role -> body.put("role", role.name()));
             body.put("projects", resolveProjects(tpr));
-        } else if (principal instanceof OidcUser oidc) {
-            body.put("subject",  oidc.getSubject());
-            body.put("email",    oidc.getEmail());
-            body.put("name",     oidc.getFullName());
-            body.put("tenantId", oidc.getClaimAsString(JwtTokenExtractor.CLAIM_TENANT_ID));
-            body.put("oid",      oidc.getClaimAsString(JwtTokenExtractor.CLAIM_OID));
-            body.put("authType", "OIDC");
-            body.put("projects", List.of());
         } else {
             body.put("name",     authentication.getName());
             body.put("authType", "UNKNOWN");
@@ -75,6 +68,18 @@ public class OAuth2CallbackController {
                 .toList();
         body.put("authorities", authorities);
         return body;
+    }
+
+    /** The role on the tenant itself; roles on single projects are listed in {@code projects}. */
+    private Optional<Role> resolveTenantRole(TprPrincipal tpr) {
+        if (tpr.userId() == null || tpr.tenantId() == null) return Optional.empty();
+        return transactionTemplate.execute(status -> {
+            tenantContext.activate(tpr.tenantId());
+            return roleBindingRepository.findByUserIdAndScopeType(tpr.userId(), ScopeType.TENANT).stream()
+                    .filter(rb -> tpr.tenantId().equals(rb.getScopeId()))
+                    .map(RoleBinding::getRole)
+                    .min(Comparator.naturalOrder());
+        });
     }
 
     private List<Map<String, Object>> resolveProjects(TprPrincipal tpr) {

@@ -7,11 +7,12 @@ import { AuthService } from '../services/auth.service';
 /**
  * Route guard protecting the admin area.
  *
- * If the {@link AuthService} already knows the user is authenticated the
- * navigation proceeds immediately. Otherwise it confirms with the backend
+ * If the {@link AuthService} already holds the user's profile the navigation
+ * proceeds immediately. Otherwise it confirms with the backend
  * (`checkSession()`) — this is essential for OAuth2 sessions where, right after
  * the Entra redirect, the only evidence of authentication is the httpOnly
- * cookie which JavaScript cannot read. On failure the user is redirected to
+ * cookie which JavaScript cannot read, and after a page reload, where a stored
+ * token survives but the name and role do not. On failure the user is redirected to
  * `/login`, preserving the attempted URL in a `returnUrl` query parameter.
  */
 export const authGuard: CanActivateFn = (route, state): Observable<boolean | UrlTree> => {
@@ -21,7 +22,7 @@ export const authGuard: CanActivateFn = (route, state): Observable<boolean | Url
   const redirect = () =>
     router.createUrlTree(['/login'], { queryParams: { returnUrl: state.url } });
 
-  if (auth.isAuthenticated()) {
+  if (auth.isAuthenticated() && auth.currentUser()) {
     return of(true);
   }
 

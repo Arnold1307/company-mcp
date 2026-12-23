@@ -130,19 +130,28 @@ public class EventStoreService {
     private Receipt store(UUID tenantId, SdlcEvent event, String canonical, String contentHash,
                           String taskRef, Instant receivedAt) {
         tenantContext.activate(tenantId);
+        entityManager.createNativeQuery(
+                        "SELECT pg_advisory_xact_lock(hashtextextended(CAST(:tenantId AS text), 0))")
+                .setParameter("tenantId", tenantId)
+                .getSingleResult();
+        long sequence = ((Number) entityManager.createNativeQuery(
+                        "SELECT COALESCE(MAX(seq), 0) + 1 FROM sdlc_event WHERE tenant_id = :tenantId")
+                .setParameter("tenantId", tenantId)
+                .getSingleResult()).longValue();
         int inserted = entityManager.createNativeQuery("""
                         INSERT INTO sdlc_event
-                            (event_id, tenant_id, event_type, occurred_at, received_at, trace_id,
+                            (event_id, tenant_id, seq, event_type, occurred_at, received_at, trace_id,
                              source_system, source_instance, spec_ref, spec_version, spec_checksum,
                              task_ref, content_sha256, envelope)
                         VALUES
-                            (:eventId, :tenantId, :eventType, :occurredAt, :receivedAt, :traceId,
+                            (:eventId, :tenantId, :seq, :eventType, :occurredAt, :receivedAt, :traceId,
                              :sourceSystem, :sourceInstance, :specRef, :specVersion, :specChecksum,
                              :taskRef, :contentSha256, CAST(:envelope AS jsonb))
                         ON CONFLICT (event_id) DO NOTHING
                         """)
                 .setParameter("eventId", event.eventId())
                 .setParameter("tenantId", tenantId)
+                .setParameter("seq", sequence)
                 .setParameter("eventType", event.eventType())
                 .setParameter("occurredAt", OffsetDateTime.ofInstant(event.occurredAt(), ZoneOffset.UTC))
                 .setParameter("receivedAt", OffsetDateTime.ofInstant(receivedAt, ZoneOffset.UTC))
@@ -194,7 +203,7 @@ public class EventStoreService {
         return found == null ? Optional.empty() : found;
     }
 
-    private static Instant toInstant(Object receivedAt) {
+    static Instant toInstant(Object receivedAt) {
         if (receivedAt instanceof Instant instant) {
             return instant;
         }

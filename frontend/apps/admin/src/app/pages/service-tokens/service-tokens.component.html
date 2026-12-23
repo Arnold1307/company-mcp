@@ -1,0 +1,106 @@
+<header class="tokens-page__head">
+  <div>
+    <h1 class="tokens-page__title">Service Tokens</h1>
+    <p class="tokens-page__sub">
+      Tokens for services such as SpecLab, ACTOR or your CI. They belong to this tenant, not to a person.
+      Services send them in the header <code>X-Company-Mcp-Token</code>.
+    </p>
+  </div>
+  @if (!showForm()) {
+    <button type="button" class="tpr-btn tpr-btn--primary" (click)="openForm()">Create service token</button>
+  }
+</header>
+
+@if (issued(); as created) {
+  <section class="token-alert" role="alert" aria-label="New service token">
+    <div class="token-alert__header">
+      <h2 class="token-alert__title">Copy the token for {{ created.name }} now</h2>
+      <button type="button" class="tpr-btn tpr-btn--ghost token-alert__dismiss" (click)="dismiss()">Dismiss</button>
+    </div>
+    <p class="token-alert__warning">It is stored only as a hash and cannot be shown again.</p>
+    <div class="token-alert__box">
+      <code class="token-alert__secret" data-testid="service-token-value">{{ created.token }}</code>
+      <button type="button" class="tpr-btn tpr-btn--primary" (click)="copy(created.token)">
+        {{ copyState() === 'copied' ? 'Copied' : 'Copy token' }}
+      </button>
+    </div>
+    @if (copyState() === 'failed') {
+      <p class="form-error">Copying is not possible here. Select the token and copy it manually.</p>
+    }
+  </section>
+}
+
+@if (showForm()) {
+  <section class="token-create-card" aria-label="Create service token">
+    <h2 class="token-create-card__title">Create service token</h2>
+    <form (submit)="$event.preventDefault(); submit()">
+      <div class="form-group">
+        <label for="serviceName" class="form-label">Service name</label>
+        <input id="serviceName" type="text" class="form-control" maxlength="120" placeholder="e.g. speclab-prod"
+          [value]="name()" (input)="name.set($any($event.target).value)" required />
+      </div>
+      <div class="form-group">
+        <label for="eventAccess" class="form-label">Event access</label>
+        <select id="eventAccess" class="form-control" (change)="access.set($any($event.target).value)">
+          <option value="none">Send only</option>
+          <option value="filtered">Send and read filtered events</option>
+          <option value="all">Send and read all events of this tenant</option>
+        </select>
+      </div>
+      @if (createError()) { <p class="form-error" role="alert">{{ createError() }}</p> }
+      <div class="form-actions">
+        <button type="submit" class="tpr-btn tpr-btn--primary" [disabled]="creating() || !name().trim()">
+          {{ creating() ? 'Creating…' : 'Create token' }}
+        </button>
+        <button type="button" class="tpr-btn tpr-btn--ghost" (click)="showForm.set(false)" [disabled]="creating()">Cancel</button>
+      </div>
+    </form>
+  </section>
+}
+
+@if (loading()) {
+  <div class="tpr-state" aria-busy="true">
+    <span class="tpr-spinner" aria-hidden="true"></span>
+    <p>Loading service tokens…</p>
+  </div>
+} @else if (error()) {
+  <div class="tpr-state tpr-state--error" role="alert">
+    <p>{{ error() }}</p>
+    <button type="button" class="tpr-btn tpr-btn--ghost" (click)="load()">Try again</button>
+  </div>
+} @else if (tokens().length === 0) {
+  <div class="tokens-page__empty" data-testid="service-tokens-empty">
+    <p class="tokens-page__empty-title">No service tokens yet</p>
+    <p class="tokens-page__empty-text">Create one token per service, so you can revoke one without stopping the others.</p>
+  </div>
+} @else {
+  <div class="table-container">
+    <table class="tokens-table" aria-label="Service tokens">
+      <thead>
+        <tr><th>Service</th><th>Event access</th><th>Created</th><th>Status</th><th class="text-right">Actions</th></tr>
+      </thead>
+      <tbody>
+        @for (token of tokens(); track token.id) {
+          <tr>
+            <td class="font-medium">{{ token.name }}</td>
+            <td>{{ accessLabel(token) }}</td>
+            <td>{{ token.createdAt | date: 'mediumDate' }}</td>
+            <td>
+              @if (token.revokedAt) {
+                <span class="text-muted">Revoked {{ token.revokedAt | date: 'mediumDate' }}</span>
+              } @else { Active }
+            </td>
+            <td class="text-right">
+              @if (!token.revokedAt) {
+                <button type="button" class="tpr-btn tpr-btn--danger-ghost btn-sm" (click)="revoke(token)"
+                  [disabled]="revokingId() === token.id" [attr.aria-label]="'Revoke service token ' + token.name">
+                  {{ revokingId() === token.id ? 'Revoking…' : 'Revoke' }}
+                </button>
+              }
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}
