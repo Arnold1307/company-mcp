@@ -1,0 +1,65 @@
+# Produktions-Overlay für company-mcp hinter Caddy (Auto-TLS).
+# Start:
+#   cp env-prod.example .env && chmod 600 .env   # MCP_DOMAIN, ACME_EMAIL, DB-Passwörter & Entra-Secrets setzen
+#   docker compose -f docker-compose.yml -f compose.prod.yml up -d --build
+#
+# Sicherheit:
+#   - Alle Host-Ports von Postgres, Backend und Frontend werden mit !override entfernt (nur Caddy exponiert 80/443).
+#   - Profil `prod` deaktiviert Swagger/OpenAPI, erzwingt Secure-Cookies und prüft Nicht-Default-Zugangsdaten.
+#   - Frontend wird mit NG_CONFIGURATION=production (ohne Demo-Konten) gebaut.
+
+services:
+  postgres:
+    restart: unless-stopped
+    ports: !override []
+    environment:
+      POSTGRES_PASSWORD: ${TPR_DB_OWNER_PASSWORD:?TPR_DB_OWNER_PASSWORD setzen}
+
+  backend:
+    restart: unless-stopped
+    ports: !override []
+    expose:
+      - "8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_PASSWORD: ${TPR_APP_PASSWORD:?TPR_APP_PASSWORD setzen}
+      TPR_APP_PASSWORD: ${TPR_APP_PASSWORD:?TPR_APP_PASSWORD setzen}
+      SPRING_FLYWAY_PASSWORD: ${TPR_DB_OWNER_PASSWORD:?TPR_DB_OWNER_PASSWORD setzen}
+      ENTRA_CLIENT_ID: ${ENTRA_CLIENT_ID:?ENTRA_CLIENT_ID setzen}
+      ENTRA_CLIENT_SECRET: ${ENTRA_CLIENT_SECRET:?ENTRA_CLIENT_SECRET setzen}
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-common}
+      COMPANY_MCP_SECURE_COOKIES: "true"
+      COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:?COMPANY_MCP_SERVICE_TOKEN setzen}
+
+  frontend:
+    restart: unless-stopped
+    build:
+      args:
+        NG_CONFIGURATION: production
+    ports: !override []
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      frontend:
+        condition: service_started
+    environment:
+      MCP_DOMAIN: ${MCP_DOMAIN:?MCP_DOMAIN setzen, z. B. mcp.example.com}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile.prod:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - tpr-network
+
+volumes:
+  caddy_data:
+  caddy_config:

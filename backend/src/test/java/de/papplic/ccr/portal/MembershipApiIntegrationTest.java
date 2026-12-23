@@ -95,11 +95,15 @@ class MembershipApiIntegrationTest extends BaseIntegrationTest {
     }
 
     private WebTestClient.ResponseSpec createProjectItem(String token) {
+        return createItem(token, "PROJECT", TestSeeds.PROJECT_DEMO_SHOP);
+    }
+
+    private WebTestClient.ResponseSpec createItem(String token, String scopeType, UUID scopeId) {
         return client.post().uri("/api/v1/items")
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
                 .bodyValue("{\"name\":\"" + CAROL_ITEM + "\",\"displayName\":\"Member Item\",\"type\":\"TOOL\","
-                        + "\"scopeType\":\"PROJECT\",\"scopeId\":\"" + TestSeeds.PROJECT_DEMO_SHOP + "\"}")
+                        + "\"scopeType\":\"" + scopeType + "\",\"scopeId\":\"" + scopeId + "\"}")
                 .exchange();
     }
 
@@ -206,6 +210,40 @@ class MembershipApiIntegrationTest extends BaseIntegrationTest {
         putRole(TestSeeds.CAROL_TOKEN, TestSeeds.USER_CAROL, "TENANT", TestSeeds.TENANT_PAPPLIC, "ADMIN")
                 .expectStatus().isForbidden();
         assertThat(tenantAdminBindings()).isEqualTo(1);
+    }
+
+    @Test
+    void projectOnlyAdmin_hasNoTenantAdminRights_butKeepsTheOwnProject() {
+        putRole(TestSeeds.ALICE_TOKEN, TestSeeds.USER_CAROL, "PROJECT", TestSeeds.PROJECT_DEMO_SHOP, "ADMIN")
+                .expectStatus().isOk();
+
+        client.get().uri("/api/v1/admin/service-tokens")
+                .header("Authorization", "Bearer " + TestSeeds.CAROL_TOKEN)
+                .exchange()
+                .expectStatus().isForbidden();
+        createItem(TestSeeds.CAROL_TOKEN, "TENANT", TestSeeds.TENANT_PAPPLIC).expectStatus().isForbidden();
+        createItem(TestSeeds.CAROL_TOKEN, "PROJECT", TestSeeds.PROJECT_BACKEND_API).expectStatus().isForbidden();
+
+        createProjectItem(TestSeeds.CAROL_TOKEN).expectStatus().isCreated();
+    }
+
+    @Test
+    void me_reportsTheTenantRoleOnly() {
+        putRole(TestSeeds.ALICE_TOKEN, TestSeeds.USER_CAROL, "PROJECT", TestSeeds.PROJECT_DEMO_SHOP, "ADMIN")
+                .expectStatus().isOk();
+
+        me(TestSeeds.ALICE_TOKEN).jsonPath("$.role").isEqualTo("ADMIN");
+        me(TestSeeds.CAROL_TOKEN)
+                .jsonPath("$.role").doesNotExist()
+                .jsonPath("$.projects[0].role").isEqualTo("ADMIN");
+    }
+
+    private WebTestClient.BodyContentSpec me(String token) {
+        return client.get().uri("/api/v1/auth/me")
+                .header("Authorization", "Bearer " + token)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody();
     }
 
     @Test
