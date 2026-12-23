@@ -5,12 +5,16 @@ import de.papplic.ccr.iam.PatAuthenticationManager;
 import de.papplic.ccr.iam.Role;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.portal.ServiceTokenGuard;
+import de.papplic.ccr.oauth2.OidcSessionFilter;
+import de.papplic.ccr.oauth2.OidcSessionPrincipals;
+import de.papplic.ccr.oauth2.ProvisioningOidcUserService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -68,6 +72,8 @@ public class SecurityConfig {
                                             OAuth2AuthorizationRequestResolver authorizationRequestResolver,
                                             ServiceTokenGuard serviceTokenGuard,
                                             RBACAuthorizer rbacAuthorizer,
+                                            ProvisioningOidcUserService oidcUserService,
+                                            OidcSessionPrincipals oidcSessionPrincipals,
                                             CookieCsrfTokenRepository csrfTokenRepository) throws Exception {
         AuthenticationEntryPoint entryPoint = new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED);
         PatAuthenticationFilter patFilter = new PatAuthenticationFilter(authManager, entryPoint);
@@ -125,10 +131,15 @@ public class SecurityConfig {
                         .requestMatchers("/llm/**", "/error").permitAll()
                         .anyRequest().denyAll())
                 .oauth2Login(oauth2 -> oauth2
-                        .authorizationEndpoint(ae -> ae.authorizationRequestResolver(authorizationRequestResolver)))
+                        .authorizationEndpoint(ae -> ae.authorizationRequestResolver(authorizationRequestResolver))
+                        .userInfoEndpoint(userInfo -> userInfo.oidcUserService(oidcUserService)))
+                .logout(logout -> logout
+                        .logoutUrl("/api/v1/auth/logout")
+                        .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 // Keep the REST API stateless-token friendly: unauthenticated /api/** calls
                 // return 401 rather than being redirected into the interactive login flow.
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPoint))
+                .addFilterAfter(new OidcSessionFilter(oidcSessionPrincipals), OAuth2LoginAuthenticationFilter.class)
                 .addFilterAfter(patFilter, OAuth2LoginAuthenticationFilter.class)
                 .build();
     }

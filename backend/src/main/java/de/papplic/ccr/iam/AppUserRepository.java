@@ -14,6 +14,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     /** Look up a user by their Entra ID {@code oid} link within a tenant. */
     Optional<AppUser> findByTenantIdAndOauth2Id(UUID tenantId, String oauth2Id);
 
+    boolean existsByTenantIdAndUsername(UUID tenantId, String username);
+
     /** Look up a user by email within a tenant (email is unique per tenant). */
     Optional<AppUser> findByTenantIdAndEmail(UUID tenantId, String email);
 
