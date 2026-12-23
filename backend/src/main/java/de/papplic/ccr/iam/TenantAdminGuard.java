@@ -7,9 +7,8 @@ import org.springframework.stereotype.Component;
 /**
  * Tenant-level ADMIN check against the database.
  *
- * <p>The global {@code ROLE_ADMIN} authority on the principal is also granted for
- * PROJECT-scoped ADMIN bindings, so it must not be used for tenant administration.
- * This guard requires an ADMIN binding whose scope is the caller's own tenant.
+ * <p>Requires an ADMIN binding whose scope is the caller's own tenant, read from the database
+ * rather than from the authorities on the principal.
  * Callers must run inside a transaction with the tenant RLS context active.
  */
 @Component
