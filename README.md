@@ -98,6 +98,13 @@ Lokale Klone dieser Repositories sind nicht mehr vorhanden. Der Stand bleibt auf
 - `CHANGELOG.md` / `TODO.md` – Änderungsprotokoll & Roadmap
 - `docs/superpowers/` – Historische Specs und Pläne
 
+## Mitwirken und Sicherheit
+
+- **`main` ist geschützt.** Nur der Inhaber `Arnold1307` kann dort pushen oder Pull Requests mergen. Force-Push und Löschen von `main` sind für alle gesperrt.
+- **Änderungen von anderen** laufen über einen eigenen Branch oder Fork und einen Pull Request. Zuständig für das Review ist laut [CODEOWNERS](.github/CODEOWNERS) der Inhaber.
+- **Keine Geheimnisse ins Repo.** `.env`-Dateien und private Schlüssel sind per `.gitignore` ausgeschlossen; Secret Scanning mit Push Protection ist eingeschaltet.
+- **Sicherheitslücken** bitte vertraulich melden: [SECURITY.md](SECURITY.md).
+
 ## Engineering-Leitfaden und Agenten
 
 - [Engineering- und Spezifikationsleitfaden](docs/engineering-guide.md)
