@@ -30,7 +30,7 @@ Testdaten: [Lokale Demo](docs/local-demo.md). Demo-Dienste nicht oeffentlich exp
 - Abos (Opt-in/Opt-out) je Person, Auflösung des wirksamen Satzes mit Vorschau im Portal
 - Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
 - Mandantentrennung per PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`, non-superuser `tpr_app`), RBAC je Projekt, Optimistic Locking
-- Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
+- Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC (die `tenant.id` muss der Entra-Mandanten-ID `tid` entsprechen); Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
 - KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`), Einzelereignis-Lesepfad und mandantengebundenem Feed `GET /api/v1/events`. Der Feed verwendet Cursor, Filter und tenant-scoped Tokens mit den Scopes `events.read`/`events.read.all`. Der Alias `test` liefert vorbereitete Antworten nur bei `gateway.test-mode.enabled=true` und nie in `prod`, `production` oder `kubernetes`. Die Dateien liegen auf der Test-Classpath, nicht im Laufzeit-Jar.
 - Nutzungsdaten, DORA-/Review-Metriken, Analytics-Dashboard & Modell-Register (`tpr_model_approval`). Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`), Kostenmeldung (`POST /api/v1/analytics/kosten`) und Modell-Vergleich (`/api/v1/models/comparisons`) nutzen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`.
 
