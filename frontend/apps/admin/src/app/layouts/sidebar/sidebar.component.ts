@@ -65,7 +65,10 @@ export class SidebarComponent {
     : this.baseNavItems);
 
   readonly adminNavItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
-    ? [{ label: 'Audit Log', path: '/admin/audit', icon: 'A' }]
+    ? [
+        { label: 'Audit Log', path: '/admin/audit', icon: 'A' },
+        { label: 'Service Tokens', path: '/admin/service-tokens', icon: '⚿' },
+      ]
     : []);
 
   readonly skillHubItems = computed<readonly NavItem[]>(() => {

@@ -21,7 +21,7 @@ Stand **06.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path
 ## Roadmap
 
 - [ ] **Automatische Regressionsläufe bei Modellwechsel:** Bei Änderung einer Modellfreigabe im Modell-Register (`/admin/governance`) optional einen Hintergrund-Eval-Lauf für produktiv installierte Skills anstoßen. (Grundlage seit V29: `tpr_regression_run`.)
-- [ ] **Oberfläche für mandantenspezifische Service-Tokens** unter `/admin` (Backend seit V27 vorhanden).
+- [x] **Oberfläche für mandantenspezifische Service-Tokens** unter `/admin/service-tokens` (23.12.2026).
 - [ ] **Provenance-Signatur für externe Git-Importe:** Neben `LicenseCheck` und SSRF-Schutz (`GitService`) optional Commit-Signaturen (GPG/SSH) beim Import über `/admin/discover` prüfen.
 
 ## Erledigt
