@@ -18,6 +18,7 @@ describe('authGuard', () => {
   let auth: {
     isAuthenticated: jest.Mock;
     checkSession: jest.Mock;
+    currentUser: jest.Mock;
   };
   let router: Router;
 
@@ -25,6 +26,7 @@ describe('authGuard', () => {
     auth = {
       isAuthenticated: jest.fn(),
       checkSession: jest.fn(),
+      currentUser: jest.fn().mockReturnValue(null),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -40,8 +42,19 @@ describe('authGuard', () => {
     router = TestBed.inject(Router);
   });
 
+  it('loads the profile when a stored token survives a page reload', (done) => {
+    auth.isAuthenticated.mockReturnValue(true);
+    auth.checkSession.mockReturnValue(of(true));
+    (runGuard('/admin') as ReturnType<typeof of>).subscribe((result) => {
+      expect(result).toBe(true);
+      expect(auth.checkSession).toHaveBeenCalledTimes(1);
+      done();
+    });
+  });
+
   it('allows navigation when already authenticated (no backend call)', (done) => {
     auth.isAuthenticated.mockReturnValue(true);
+    auth.currentUser.mockReturnValue({ username: 'alice' });
     (runGuard('/admin') as ReturnType<typeof of>).subscribe((result) => {
       expect(result).toBe(true);
       expect(auth.checkSession).not.toHaveBeenCalled();
