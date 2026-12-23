@@ -24,3 +24,8 @@ company-mcp ist die TPR-Plattform mit Backend, Angular-Frontend und PostgreSQL/p
 
 Nutze vorhandene Agents `security-analyzer`, `performance-analyzer`, `test-optimizer` und `build-optimizer` bei passenden Aufgaben und die vorhandenen Skills zur RLS-, Test-, Query- oder Build-Prüfung. Links prüfen, `git diff --check` ausführen und Ergebnisse der Tests präzise berichten.
 
+## Git-Historie und Pull Requests
+
+Für freigegebene Historienbereinigungen gilt die lokale
+[Checkliste](../.agents/skills/git-historienbereinigung/SKILL.md): Zugangsdaten zuerst
+sperren oder rotieren, Referenzen und Sicherungen prüfen und GitHub-PR-Refs gesondert behandeln.
