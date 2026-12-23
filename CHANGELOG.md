@@ -4,7 +4,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Kein Relea
 
 ## [Unveröffentlicht]
 
+### Added
+- **Dienst-Tokens im Portal (`/admin/service-tokens`):** Mandanten-Admins legen Tokens für Dienste an, wählen den Lesezugriff auf Ereignisse und sperren sie. Bisher ging das nur über die API. Der Klartext erscheint einmal; Standard ist „nur senden“. Tests: `service-tokens.component.spec.ts` (5), `e2e/service-tokens.spec.ts` (2).
+
+### Fixed
+- **Name und Admin-Menü nach dem Neuladen:** Mit gespeichertem Token lud das Portal das Profil nach einem Neuladen nicht nach. Der Name fehlte („Welcome, .“), und „Members“, „Audit Log“ und „Service Tokens“ verschwanden bis zur nächsten Anmeldung. `authGuard` holt das Profil jetzt nach.
+- **Entra-Anmeldung nutzbar:** Nach der Anmeldung fehlte der API der interne Nutzer; die vorhandene Kontoanlage wurde nie aufgerufen. Jetzt entsteht das Konto bei der Anmeldung, und Rollen sowie Sperren werden bei jeder Anfrage aus der Datenbank gelesen. Unbekannte Mandanten und deaktivierte Konten landen wieder auf der Login-Seite. Zwei Personen mit gleichem Anzeigenamen können sich beide anmelden. Voraussetzung: Die `tenant.id` entspricht der Entra-Mandanten-ID (`tid`). Test: `EntraLoginIntegrationTest` (5) gegen einen lokalen Anmeldedienst mit signierten Tokens, nicht gegen echtes Entra.
+- **Abmelden beendet die Sitzung:** `POST /api/v1/auth/logout` gab es im Backend nicht, obwohl das Portal es aufruft.
+- **Admin-Menü sichtbar:** `/api/v1/auth/me` liefert jetzt die Mandantenrolle als `role`. Das Portal fragte sie ab, das Backend sendete sie nie; „Members“, „Audit Log“ und „AI & Audit Ops“ fehlten deshalb auch für Admins im Menü.
+
 ### Security
+- **Projekt-Admins sind keine Mandanten-Admins mehr:** Eine `ADMIN`-Rolle auf einem einzelnen Projekt ergab `ROLE_ADMIN` für den ganzen Mandanten. Damit ließen sich unter anderem Dienst-Tokens anlegen und Einträge fremder Projekte ändern. Außerhalb des eigenen Projekts gilt nun `ROLE_EDITOR`, wie bei Projekt-Editoren. Test: `MembershipApiIntegrationTest.projectOnlyAdmin_hasNoTenantAdminRights_butKeepsTheOwnProject`.
 - **`/actuator/prometheus` abgesichert (`55b39ca`):** `SecurityConfig` verlangt den globalen Service-Token (`X-Company-Mcp-Token`) oder `ADMIN`/`PLATFORM_ADMIN` (anonym/falsches Token → 401, Nicht-Admin → 403). `frontend/nginx.conf` leitet nur noch `/actuator/health` weiter und blockiert alle übrigen `/actuator`-Pfade mit 404. Tests: `DefaultDenySecurityIntegrationTest` (6/6), `ReviewEventMetricsIntegrationTest` (3/3), CI-Laufzeitprüfung.
 - **Seed-Skills klassifiziert & `targetModel` fail-closed (`8198e94`, `V32__classify_seed_skills.sql`):** Alle 16 Seed-Skills (inkl. JSON-`TOOL_DEFINITION`s) sind explizit als `INTERNAL` klassifiziert. `ModelRegistryService.extractClassification` liest auch JSON-Klassifikationsfelder; fehlende Klassifikation gilt bei `load_skill`, `getPrompt` (mit `targetModel`) sowie `ModelRegistryService.checkCompliance` fail-closed als `RESTRICTED`. Tests: `ModelRegistryTest` (24/24), `McpIntegrationTest` (14/14), `PromptSkillAdapterIntegrationTest` (9/9).
 - **Striktes YAML-Frontmatter bei Releases (`ee11601`):** `ReleaseService.parseFrontmatter` lehnt fehlerhaftes, ungeschlossenes oder nicht-objektartiges YAML-Frontmatter mit `BadInputException` (`FRONTMATTER_INVALID`, HTTP 400) ab, bevor Bundle oder Katalog geschrieben werden. Test: `ReleaseServiceFrontmatterTest` (7/7).
