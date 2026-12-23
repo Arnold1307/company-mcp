@@ -71,7 +71,7 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-Hinweis:** Auf `main` (`53c05c7`, 22.12.2026) sind Backend (Java 25, 614 Tests), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
+> **CI-Hinweis:** Auf `main` (`143bd63`, 23.12.2026) sind Backend (Java 25, 621 Tests, 2 davon übersprungen), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
 
 ## Sicherheits-Defaults
 
@@ -97,6 +97,13 @@ Lokale Klone dieser Repositories sind nicht mehr vorhanden. Der Stand bleibt auf
 - `USE-CASE.md` – Anwendungsfälle nach Rolle (UC-1 bis UC-8)
 - `CHANGELOG.md` / `TODO.md` – Änderungsprotokoll & Roadmap
 - `docs/superpowers/` – Historische Specs und Pläne
+
+## Mitwirken und Sicherheit
+
+- **`main` ist geschützt.** Nur der Inhaber `Arnold1307` kann dort pushen oder Pull Requests mergen. Force-Push und Löschen von `main` sind für alle gesperrt.
+- **Änderungen von anderen** laufen über einen eigenen Branch oder Fork und einen Pull Request. Zuständig für das Review ist laut [CODEOWNERS](.github/CODEOWNERS) der Inhaber.
+- **Keine Geheimnisse ins Repo.** `.env`-Dateien und private Schlüssel sind per `.gitignore` ausgeschlossen; Secret Scanning mit Push Protection ist eingeschaltet.
+- **Sicherheitslücken** bitte vertraulich melden: [SECURITY.md](SECURITY.md).
 
 ## Engineering-Leitfaden und Agenten
 
