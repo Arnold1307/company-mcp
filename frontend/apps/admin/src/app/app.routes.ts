@@ -77,6 +77,13 @@ export const appRoutes: Route[] = [
           ),
       },
       {
+        path: 'service-tokens',
+        loadComponent: () =>
+          import('./pages/service-tokens/service-tokens.component').then(
+            (m) => m.ServiceTokensComponent,
+          ),
+      },
+      {
         path: 'governance',
         loadComponent: () =>
           import('./pages/governance/governance.component').then(

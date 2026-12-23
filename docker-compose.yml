@@ -39,7 +39,7 @@ services:
         sdlc_m2: ${SDLC_M2_DIR:-${USERPROFILE:-${HOME}}/.m2/repository/de/sdlc}
     container_name: tpr-backend
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${COMPANY_MCP_BACKEND_PORT:-8080}:8080"
     environment:
       SPRING_PROFILES_ACTIVE: ${COMPANY_MCP_SPRING_PROFILES:-standalone}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tpr
@@ -97,7 +97,7 @@ services:
         NG_CONFIGURATION: docker
     container_name: tpr-frontend
     ports:
-      - "4200:80"
+      - "127.0.0.1:${COMPANY_MCP_FRONTEND_PORT:-4200}:80"
     depends_on:
       backend:
         condition: service_healthy

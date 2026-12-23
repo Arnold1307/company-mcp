@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -14,10 +13,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Component
 @RequiredArgsConstructor
@@ -27,7 +22,7 @@ public class PatAuthenticationManager implements AuthenticationManager {
 
     private final PersonalAccessTokenRepository tokenRepo;
     private final AppUserRepository userRepo;
-    private final RoleBindingRepository roleRepo;
+    private final PrincipalLoader principalLoader;
     private final TenantContext tenantContext;
     private final TransactionTemplate transactionTemplate;
 
@@ -55,8 +50,6 @@ public class PatAuthenticationManager implements AuthenticationManager {
                 throw new BadCredentialsException("User is deactivated");
             }
 
-            List<RoleBinding> roles = roleRepo.findByUserId(user.getId());
-
             // Refresh last_used_at at most once a minute: a write on every request adds load
             // without giving more useful information.
             Instant now = Instant.now();
@@ -65,19 +58,8 @@ public class PatAuthenticationManager implements AuthenticationManager {
                 tokenRepo.save(pat);
             }
 
-            List<SimpleGrantedAuthority> authorities = roles.stream()
-                    .map(rb -> new SimpleGrantedAuthority("ROLE_" + rb.getRole().name()))
-                    .toList();
-
-            Map<UUID, Role> projectRoles = roles.stream()
-                    .filter(rb -> rb.getScopeType() == ScopeType.PROJECT)
-                    .collect(Collectors.toMap(RoleBinding::getScopeId, RoleBinding::getRole,
-                            (first, second) -> first.ordinal() <= second.ordinal() ? first : second));
-
-            TprPrincipal principal = new TprPrincipal(
-                    user.getId(), user.getTenantId(), user.getUsername(), authorities, projectRoles);
-
-            return new TprAuthentication(principal, authorities);
+            TprPrincipal principal = principalLoader.load(user);
+            return new TprAuthentication(principal, principal.authorities());
         });
     }
 

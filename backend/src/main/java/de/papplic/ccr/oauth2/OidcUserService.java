@@ -87,7 +87,7 @@ public class OidcUserService {
         user.setTenantId(tenantId);
         user.setOauth2Id(oid);
         user.setEmail(email != null ? email : oid + "@oidc.local");
-        String username = deriveUsername(displayName, email, oid);
+        String username = uniqueUsername(tenantId, deriveUsername(displayName, email, oid), oid);
         user.setUsername(username);
         user.setDisplayName(displayName != null && !displayName.isBlank() ? displayName.trim() : username);
         user.setPasswordHash(OIDC_PASSWORD_PLACEHOLDER);
@@ -95,6 +95,15 @@ public class OidcUserService {
         AppUser saved = userRepository.save(user);
         roleProvisioner.apply(saved, role);
         return userRepository.save(saved);
+    }
+
+    /** Two people can share a display name, but usernames are unique within a tenant. */
+    private String uniqueUsername(UUID tenantId, String base, String oid) {
+        if (!userRepository.existsByTenantIdAndUsername(tenantId, base)) {
+            return base;
+        }
+        String suffix = " (" + oid.substring(0, Math.min(8, oid.length())) + ")";
+        return base.substring(0, Math.min(base.length(), USERNAME_MAX_LENGTH - suffix.length())) + suffix;
     }
 
     private static String deriveUsername(String displayName, String email, String oid) {

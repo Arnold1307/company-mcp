@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 18.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.0 + Spring AI 2.1.0 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0.
+**Stand 22.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.1 + Spring AI 2.1.1 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0. Gehärtete Defaults: `Secure`/`SameSite=Lax`-Cookies, HSTS in Nginx, `application-prod.yml` (Swagger/API-Docs in `prod` aus), Loopback-Compose-Ports und `ProductionSecurityValidator`.
 Zusätzlich integriert:
 - **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
 - **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
@@ -30,15 +30,18 @@ Testdaten: [Lokale Demo](docs/local-demo.md). Demo-Dienste nicht oeffentlich exp
 - Abos (Opt-in/Opt-out) je Person, Auflösung des wirksamen Satzes mit Vorschau im Portal
 - Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
 - Mandantentrennung per PostgreSQL Row-Level Security (`ENABLE` + `FORCE ROW LEVEL SECURITY`, non-superuser `tpr_app`), RBAC je Projekt, Optimistic Locking
-- Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC; Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
+- Anmeldung per Personal Access Token (`Authorization: Bearer ccr_...`) oder Entra ID OIDC (die `tenant.id` muss der Entra-Mandanten-ID `tid` entsprechen); Demo-Konten Alice (Admin), Bob (Editor), Carol (Viewer)
 - KI-Gateway `/llm/v1` mit Ledger, Euro-Budget, Rate-Limit und Fallback sowie Ereignisspeicher `POST /api/v1/events` (`sdlc-event/v1`), Einzelereignis-Lesepfad und mandantengebundenem Feed `GET /api/v1/events`. Der Feed verwendet Cursor, Filter und tenant-scoped Tokens mit den Scopes `events.read`/`events.read.all`. Der Alias `test` liefert vorbereitete Antworten nur bei `gateway.test-mode.enabled=true` und nie in `prod`, `production` oder `kubernetes`. Die Dateien liegen auf der Test-Classpath, nicht im Laufzeit-Jar.
 - Nutzungsdaten, DORA-/Review-Metriken, Analytics-Dashboard & Modell-Register (`tpr_model_approval`). Katalog-Sync (`POST /api/v1/catalog/sync`, `POST /api/v1/items/sync-from-kanon`), Kostenmeldung (`POST /api/v1/analytics/kosten`) und Modell-Vergleich (`/api/v1/models/comparisons`) nutzen `COMPANY_MCP_SERVICE_TOKEN` im Header `X-Company-Mcp-Token`.
 
 ## Schnellstart
 
 ```bash
-docker compose up -d --build     # postgres (pgvector:pg16, nur 127.0.0.1:5432), backend:8080, portal:4200
+cp .env.example .env             # einmalig: lokale Zugangsdaten & Ports (standardmäßig an 127.0.0.1 gebunden)
+docker compose up -d --build     # postgres (pgvector:pg16), backend:8080, portal:4200
 ```
+
+Für produktiven Betrieb mit automatischem HTTPS (`SPRING_PROFILES_ACTIVE=prod`, Swagger aus, Secure-Cookies erzwungen) siehe `env-prod.example` sowie das VPS-Runbook in [`sdlc-plattform/deploy/vps/README.md`](../sdlc-plattform/deploy/vps/README.md).
 
 Der Standard aktiviert das Profil `standalone`; die Plattform läuft mit ihrer
 eigenen Datenbank und ohne Incident-Weiterleitung an Schwesteranwendungen.
@@ -68,13 +71,14 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-Hinweis:** Der letzte hier dokumentierte vollständige grüne company-mcp-CI-Lauf stammt vom 04.12.2026. Aktuelle GitHub-Runs wurden am 18.12. nicht live abgefragt; der damalige Secret-Blocker `CONTRACTS_READ_TOKEN` gilt laut Änderungsnotiz vom 06.12. als behoben.
+> **CI-Hinweis:** Auf `main` (`143bd63`, 23.12.2026) sind Backend (Java 25, 621 Tests, 2 davon übersprungen), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
 
 ## Sicherheits-Defaults
 
 - Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, Prometheus-Endpunkt, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`.
 - Unbekannte Datenklassifikationen werden als `RESTRICTED` behandelt.
-- Das Portal (nginx) setzt eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
+- Session- und XSRF-Cookies setzen `Secure` und `SameSite=Lax` (`COMPANY_MCP_SECURE_COOKIES=true` als Standard); im Profil `prod` sind Swagger/OpenAPI deaktiviert und `ProductionSecurityValidator` verhindert den Start mit Default-Zugangsdaten.
+- Das Portal (nginx) setzt `Strict-Transport-Security` (HSTS) und eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI lokal funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
 - Die Compose-Datei schaltet den OTLP-Export aus, weil kein Collector im Stack läuft (`OTEL_*_EXPORT_ENABLED=false` als Standard).
 
 ## Archivierte Vorgänger-Repositories
@@ -93,6 +97,13 @@ Lokale Klone dieser Repositories sind nicht mehr vorhanden. Der Stand bleibt auf
 - `USE-CASE.md` – Anwendungsfälle nach Rolle (UC-1 bis UC-8)
 - `CHANGELOG.md` / `TODO.md` – Änderungsprotokoll & Roadmap
 - `docs/superpowers/` – Historische Specs und Pläne
+
+## Mitwirken und Sicherheit
+
+- **`main` ist geschützt.** Nur der Inhaber `Arnold1307` kann dort pushen oder Pull Requests mergen. Force-Push und Löschen von `main` sind für alle gesperrt.
+- **Änderungen von anderen** laufen über einen eigenen Branch oder Fork und einen Pull Request. Zuständig für das Review ist laut [CODEOWNERS](.github/CODEOWNERS) der Inhaber.
+- **Keine Geheimnisse ins Repo.** `.env`-Dateien und private Schlüssel sind per `.gitignore` ausgeschlossen; Secret Scanning mit Push Protection ist eingeschaltet.
+- **Sicherheitslücken** bitte vertraulich melden: [SECURITY.md](SECURITY.md).
 
 ## Engineering-Leitfaden und Agenten
 
