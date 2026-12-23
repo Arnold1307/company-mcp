@@ -424,11 +424,11 @@ jobs:
 - `.claude/agents/build-optimizer.md`
 
 ### Skills
-- `.claude/skills/profile-queries.md`
-- `.claude/skills/optimize-cache-strategy.md`
-- `.claude/skills/audit-rls-enforcement.md`
-- `.claude/skills/analyze-test-coverage.md`
-- `.claude/skills/optimize-build-time.md`
+- `.claude/skills/profile-queries/SKILL.md`
+- `.claude/skills/optimize-cache-strategy/SKILL.md`
+- `.claude/skills/audit-rls-enforcement/SKILL.md`
+- `.claude/skills/analyze-test-coverage/SKILL.md`
+- `.claude/skills/optimize-build-time/SKILL.md`
 
 ### Documentation
 - `CLAUDE.md` — Quick start and architecture
