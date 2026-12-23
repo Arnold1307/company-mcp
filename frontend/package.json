@@ -70,6 +70,7 @@
     "http-proxy-middleware": "4.2.2",
     "terser": "5.51.4",
     "glob": "14.0.6",
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.22",
+    "parse5": "8.1.1"
   }
 }
