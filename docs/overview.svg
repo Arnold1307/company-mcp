@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="660" viewBox="0 0 1120 660" role="img" aria-labelledby="title desc">
+  <title id="title">company-mcp architecture overview</title>
+  <desc id="desc">The Angular portal and external MCP clients enter through nginx or tenant/project-scoped HTTP endpoints. A Spring Boot platform handles identity, catalog resolution, governance and AI gateway requests with PostgreSQL row-level security.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#71819b"/></marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#edf3ff}.title{font-size:27px;font-weight:700}.sub{font-size:14px;fill:#b8c5d8}.head{font-size:17px;font-weight:700}.body{font-size:13px;fill:#d2dceb}.tiny{font-size:12px;fill:#bdc9dc}.client{fill:#153047;stroke:#48a1c2;stroke-width:1.5}.edge{fill:#342c47;stroke:#9b83df}.backend{fill:#202b4a;stroke:#8584e9}.db{fill:#17382f;stroke:#50bf91}.external{fill:#3a2c21;stroke:#e6a652}.governance{fill:#352b3b;stroke:#bd83c3}.line{stroke:#71819b;stroke-width:2;fill:none;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1120" height="660" rx="18" fill="#0c1422"/>
+  <text x="44" y="52" class="title">company-mcp · governed content to scoped agent context</text>
+  <text x="44" y="78" class="sub">Single platform for authoring, review, release and MCP delivery across tenant/project/user scopes.</text>
+
+  <rect x="42" y="144" width="193" height="111" rx="14" class="client"/>
+  <text x="65" y="177" class="head">Browser</text><text x="65" y="205" class="body">Angular admin portal</text><text x="65" y="231" class="tiny">Catalog · workbench · ops</text>
+  <rect x="42" y="337" width="193" height="103" rx="14" class="client"/>
+  <text x="65" y="372" class="head">MCP clients</text><text x="65" y="400" class="body">Scoped tools / prompts</text><text x="65" y="424" class="tiny">HTTP tenant + project path</text>
+
+  <rect x="285" y="153" width="159" height="90" rx="13" class="edge"/>
+  <text x="310" y="185" class="head">nginx</text><text x="310" y="212" class="body">:4200 · reverse proxy</text>
+  <path d="M235 198H277" class="line"/>
+
+  <rect x="493" y="110" width="395" height="401" rx="17" class="backend"/>
+  <text x="519" y="147" class="head">Spring Boot · Spring AI MCP</text>
+  <rect x="520" y="168" width="341" height="94" rx="10" fill="#192641" stroke="#6262ae"/>
+  <text x="541" y="198" class="body">IAM · tenant/project/user scopes</text>
+  <text x="541" y="222" class="body">TPR catalog · resolution · search</text>
+  <text x="541" y="246" class="tiny">Effective set: USER &gt; PROJECT &gt; TENANT</text>
+  <rect x="520" y="277" width="341" height="104" rx="10" class="governance"/>
+  <text x="541" y="307" class="body">Personal authoring · Eval Lab · discovery</text>
+  <text x="541" y="331" class="body">Submission · quality gates · four-eyes review</text>
+  <text x="541" y="355" class="tiny">Immutable releases · installations · audit</text>
+  <rect x="520" y="398" width="158" height="85" rx="10" class="external"/>
+  <text x="540" y="430" class="body">MCP server</text><text x="540" y="454" class="tiny">search · load · prompt/resource</text>
+  <rect x="703" y="398" width="158" height="85" rx="10" class="external"/>
+  <text x="723" y="430" class="body">LLM gateway</text><text x="723" y="454" class="tiny">routes · budget · ledger</text>
+  <path d="M444 198H485" class="line"/>
+  <path d="M235 389H484" class="line"/>
+
+  <rect x="956" y="155" width="137" height="131" rx="13" class="db"/>
+  <text x="977" y="191" class="head">PostgreSQL</text><text x="977" y="218" class="body">pgvector + FTS</text><text x="977" y="242" class="tiny">Flyway · RLS</text><text x="977" y="265" class="tiny">tenant-isolated data</text>
+  <path d="M888 217H948" class="line"/>
+
+  <rect x="943" y="358" width="158" height="106" rx="13" class="external"/>
+  <text x="966" y="394" class="head">External services</text><text x="966" y="421" class="body">AI · GitLab · SDLC</text><text x="966" y="445" class="tiny">configured adapters/events</text>
+  <path d="M888 441H935" class="line"/>
+
+  <text x="46" y="555" class="sub">Portal and MCP APIs share authorization, tenant scope, governance and persistence.</text>
+  <text x="46" y="585" class="tiny">Local Compose starts PostgreSQL, backend and nginx portal; demo credentials are for local development only.</text>
+</svg>

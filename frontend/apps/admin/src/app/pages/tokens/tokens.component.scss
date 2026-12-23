@@ -55,7 +55,7 @@
     gap: 1rem;
     background: var(--tpr-surface);
     border: 1px solid var(--tpr-border);
-    border-radius: 6px;
+    border-radius: 8px;
     padding: 0.75rem 1rem;
   }
 
@@ -107,7 +107,7 @@
 
   &:focus {
     border-color: var(--tpr-primary, var(--tpr-accent));
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    box-shadow: 0 0 0 3px var(--tpr-accent-soft);
   }
 }
 

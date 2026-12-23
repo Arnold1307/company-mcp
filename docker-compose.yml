@@ -39,8 +39,9 @@ services:
         sdlc_m2: ${SDLC_M2_DIR:-${USERPROFILE:-${HOME}}/.m2/repository/de/sdlc}
     container_name: tpr-backend
     ports:
-      - "8080:8080"
+      - "127.0.0.1:${COMPANY_MCP_BACKEND_PORT:-8080}:8080"
     environment:
+      SPRING_PROFILES_ACTIVE: ${COMPANY_MCP_SPRING_PROFILES:-standalone}
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tpr
       # Application connects as the non-superuser role (RLS enforced). The role is
       # provisioned by Flyway migration V5, which runs as the superuser below.
@@ -65,6 +66,10 @@ services:
       KANON_AI_GATEWAY_BASE_URL: ${KANON_AI_GATEWAY_BASE_URL:-}
       KANON_AI_GATEWAY_ALIAS: ${KANON_AI_GATEWAY_ALIAS:-standard}
       KANON_AI_DATA_CLASS: ${KANON_AI_DATA_CLASS:-vertraulich}
+      AI_LEARNING_INCIDENT_URL: ${AI_LEARNING_INCIDENT_URL:-}
+      AI_LEARNING_INCIDENT_TOKEN: ${AI_LEARNING_INCIDENT_TOKEN:-}
+      SPECLAB_INCIDENT_URL: ${SPECLAB_INCIDENT_URL:-}
+      SPECLAB_INCIDENT_TOKEN: ${SPECLAB_INCIDENT_TOKEN:-}
       # Kein OTel-Collector in dieser Compose-Datei; verhindert Connection-Refused-Rauschen auf localhost:4318.
       MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED: ${OTEL_TRACES_EXPORT_ENABLED:-false}
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: ${OTEL_METRICS_EXPORT_ENABLED:-false}
@@ -92,7 +97,7 @@ services:
         NG_CONFIGURATION: docker
     container_name: tpr-frontend
     ports:
-      - "4200:80"
+      - "127.0.0.1:${COMPANY_MCP_FRONTEND_PORT:-4200}:80"
     depends_on:
       backend:
         condition: service_healthy

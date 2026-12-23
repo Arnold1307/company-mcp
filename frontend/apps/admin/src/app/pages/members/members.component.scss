@@ -7,7 +7,7 @@
 .members-invite__search > div { display: flex; gap: .5rem; margin-top: .35rem; }
 .members-invite__fields { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; }
 .members-invite label { display: grid; gap: .35rem; color: var(--tpr-text-secondary, var(--tpr-muted)); font-size: .875rem; }
-.members-invite input, .members-invite select, .members-list select { min-height: 2.4rem; padding: .4rem .6rem; border: 1px solid var(--tpr-border-subtle, var(--tpr-border)); border-radius: 5px; background: var(--tpr-surface); color: var(--tpr-text-primary, var(--tpr-fg)); }
+.members-invite input, .members-invite select, .members-list select { min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--tpr-border-input); border-radius: 8px; background: var(--tpr-surface); color: var(--tpr-text-primary, var(--tpr-fg)); }
 .members-table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: .75rem; border-bottom: 1px solid var(--tpr-border-subtle, var(--tpr-border)); }

@@ -29,6 +29,8 @@ describe('DashboardLayoutComponent', () => {
   it('renders the navbar, sidebar and a router outlet', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('app-navbar')).not.toBeNull();
+    expect(el.querySelector('app-page-help-button .help-button')?.getAttribute('aria-label'))
+      .toBe('Hilfe zu dieser Seite');
     expect(el.querySelector('app-sidebar')).not.toBeNull();
     expect(el.querySelector('router-outlet')).not.toBeNull();
   });

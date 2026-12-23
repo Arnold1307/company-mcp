@@ -2,6 +2,7 @@ package de.papplic.ccr.evidence;
 
 import de.papplic.ccr.BaseIntegrationTest;
 import de.papplic.ccr.TestSeeds;
+import de.papplic.ccr.portal.ServiceTokenService;
 import de.sdlc.contracts.events.Receipt;
 import de.sdlc.contracts.events.ReceiptStatus;
 import jakarta.persistence.EntityManager;
@@ -15,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -22,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Gleichzeitige Einreichungen am Ereignisspeicher (WS-06 T2, Spec A-1).
@@ -42,6 +45,9 @@ class EventStoreConcurrencyIntegrationTest extends BaseIntegrationTest {
     private EventStoreService eventStore;
 
     @Autowired
+    private EventFeedService eventFeedService;
+
+    @Autowired
     private EntityManager entityManager;
 
     @Autowired
@@ -49,6 +55,9 @@ class EventStoreConcurrencyIntegrationTest extends BaseIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private ServiceTokenService serviceTokenService;
 
     @Test
     void gleichesEreignisGleichzeitig_eineAccepted_alleAnderenDuplicate_eineZeile() throws Exception {
@@ -82,12 +91,73 @@ class EventStoreConcurrencyIntegrationTest extends BaseIntegrationTest {
         for (int i = 0; i < SCHREIBER; i++) {
             ids.add(UUID.randomUUID().toString());
         }
+        long startCursor = currentCursor();
+        UUID consumerId = feedConsumerId();
 
         List<Receipt> receipts = einreichenGleichzeitig(i -> body(ids.get(i), "eigen-" + i));
 
         assertThat(anzahl(receipts, ReceiptStatus.ACCEPTED)).isEqualTo(SCHREIBER);
         for (String id : ids) {
             assertThat(zeilen(id)).isEqualTo(1L);
+        }
+        List<EventFeedService.FeedEvent> feedEvents = eventFeedService.read(
+                consumerId, TestSeeds.TENANT_PAPPLIC, startCursor, SCHREIBER, List.of("spec.approved"),
+                null, null, null).events();
+        assertThat(feedEvents).hasSize(SCHREIBER);
+        assertThat(feedEvents.stream().map(e -> e.eventId().toString()))
+                .containsExactlyInAnyOrderElementsOf(ids);
+        List<Long> sequences = feedEvents.stream().map(EventFeedService.FeedEvent::seq).toList();
+        assertThat(sequences).isSorted().doesNotHaveDuplicates();
+    }
+
+    @Test
+    void cursorCannotSkipAnEventWhileConcurrentWriterWaitsForCommit() throws Exception {
+        long startCursor = currentCursor();
+        UUID consumerId = feedConsumerId();
+        String firstId = UUID.randomUUID().toString();
+        String secondId = UUID.randomUUID().toString();
+        CountDownLatch firstInserted = new CountDownLatch(1);
+        CountDownLatch releaseFirstCommit = new CountDownLatch(1);
+        CountDownLatch secondStarted = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Receipt> first = pool.submit(() -> transactionTemplate.execute(status -> {
+                Receipt receipt = eventStore.submit(
+                        TestSeeds.TENANT_PAPPLIC, objectMapper.readTree(body(firstId, "first-commit")));
+                firstInserted.countDown();
+                awaitCommitRelease(releaseFirstCommit);
+                return receipt;
+            }));
+            assertThat(firstInserted.await(10, TimeUnit.SECONDS)).isTrue();
+
+            Future<Receipt> second = pool.submit(() -> {
+                secondStarted.countDown();
+                return eventStore.submit(
+                        TestSeeds.TENANT_PAPPLIC, objectMapper.readTree(body(secondId, "second-commit")));
+            });
+            assertThat(secondStarted.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> second.get(200, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(java.util.concurrent.TimeoutException.class);
+
+            EventFeedService.FeedPage betweenCommits = eventFeedService.read(
+                    consumerId, TestSeeds.TENANT_PAPPLIC, startCursor, 10, List.of("spec.approved"),
+                    null, null, null);
+            assertThat(betweenCommits.events()).isEmpty();
+
+            releaseFirstCommit.countDown();
+            assertThat(first.get(10, TimeUnit.SECONDS).status()).isEqualTo(ReceiptStatus.ACCEPTED);
+            assertThat(second.get(10, TimeUnit.SECONDS).status()).isEqualTo(ReceiptStatus.ACCEPTED);
+
+            EventFeedService.FeedPage afterCommits = eventFeedService.read(
+                    consumerId, TestSeeds.TENANT_PAPPLIC, startCursor, 10, List.of("spec.approved"),
+                    null, null, null);
+            assertThat(afterCommits.events()).extracting(e -> e.eventId().toString())
+                    .containsExactly(firstId, secondId);
+            assertThat(afterCommits.events().get(0).seq())
+                    .isLessThan(afterCommits.events().get(1).seq());
+        } finally {
+            releaseFirstCommit.countDown();
+            pool.shutdownNow();
         }
     }
 
@@ -133,6 +203,37 @@ class EventStoreConcurrencyIntegrationTest extends BaseIntegrationTest {
                     .getSingleResult()).longValue();
         });
         return count == null ? 0L : count;
+    }
+
+    private long currentCursor() {
+        Long cursor = transactionTemplate.execute(status -> {
+            entityManager.createNativeQuery("SELECT set_config('app.current_tenant_id', :id, true)")
+                    .setParameter("id", TestSeeds.TENANT_PAPPLIC.toString())
+                    .getSingleResult();
+            return ((Number) entityManager.createNativeQuery(
+                            "SELECT COALESCE(MAX(seq), 0) FROM sdlc_event WHERE tenant_id = :tenantId")
+                    .setParameter("tenantId", TestSeeds.TENANT_PAPPLIC)
+                    .getSingleResult()).longValue();
+        });
+        return cursor == null ? 0 : cursor;
+    }
+
+    private UUID feedConsumerId() {
+        return serviceTokenService.create(
+                TestSeeds.TENANT_PAPPLIC,
+                "concurrency-feed-test-" + UUID.randomUUID(),
+                java.util.Set.of(ServiceTokenService.SCOPE_EVENTS_READ)).id();
+    }
+
+    private static void awaitCommitRelease(CountDownLatch release) {
+        try {
+            if (!release.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting to commit event transaction");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting to commit event transaction", e);
+        }
     }
 
     private static String body(String eventId, String marker) {

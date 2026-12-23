@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 import java.util.UUID;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -69,6 +70,36 @@ class ServiceTokenIntegrationTest extends BaseIntegrationTest {
                 .bodyValue("{\"name\":\"nope\"}")
                 .exchange()
                 .expectStatus().isEqualTo(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void adminCanIssueAFeedTokenWithExplicitScopes() {
+        ServiceTokenService.IssuedToken issued = client.post().uri(ADMIN_PATH)
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(java.util.Map.of(
+                        "name", "feed-consumer-" + UUID.randomUUID(),
+                        "scopes", List.of("events.read")))
+                .exchange()
+                .expectStatus().isCreated()
+                .expectBody(ServiceTokenService.IssuedToken.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(issued).isNotNull();
+        assertThat(issued.scopes()).containsExactly("events.read");
+    }
+
+    @Test
+    void adminCannotIssueUnknownServiceTokenScopes() {
+        client.post().uri(ADMIN_PATH)
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(java.util.Map.of(
+                        "name", "bad-scope-" + UUID.randomUUID(),
+                        "scopes", List.of("events.admin")))
+                .exchange()
+                .expectStatus().isBadRequest();
     }
 
     private ServiceTokenService.IssuedToken issue(String name) {
