@@ -262,6 +262,9 @@ cd frontend && npx nx run-many --target=test --all
 - **V30__incident_closed.sql:** Incident close-back channel (`incident.closed`, WS-10): idempotent storage per tenant and event/incident
 - **V31__governance_audit_log_append_only.sql:** `tpr_app` loses UPDATE/DELETE/TRUNCATE on `governance_audit_log`; trigger rejects changes
 - **V32__classify_seed_skills.sql:** Adds explicit `classification: INTERNAL` to all 16 seed skills (V2 + V25), sample submission, and rule proposal so `targetModel` checks can fail closed to `RESTRICTED`
+- **V33__service_token_scopes.sql:** Scopes (`events.read`, `events.read.all`) on `tpr_service_token`
+- **V34__sdlc_event_feed_sequence.sql:** Per-tenant sequence `seq` on `sdlc_event` for the event feed
+- **V35__sdlc_event_feed_consumer_metrics.sql:** Poll state per feed consumer (`sdlc_event_feed_consumer_state`)
 - **Gaps:** there is no V22 and no V26 file. The app-role password is set only by `R__align_app_role_password.sql`.
 
 ### RLS Policies
@@ -499,6 +502,25 @@ so the browser sees a single origin and no CORS setup is required.
 
 The frontend image accepts `NG_CONFIGURATION` as a build arg: `docker` (default,
 same-origin + demo login) or `production` (no seed tokens).
+
+---
+
+## Agents and skills
+
+Claude Code loads these by itself; read the matching file before you start.
+
+| File | Use for |
+|---|---|
+| [`audit-rls-enforcement`](.claude/skills/audit-rls-enforcement/SKILL.md) | Skill: Mandantentrennung (RLS) in company-mcp prüfen |
+| [`rls-migration`](.claude/skills/rls-migration/SKILL.md) | Skill: Neue Tabelle oder Schemaänderung in company-mcp |
+| [`rest-endpunkt`](.claude/skills/rest-endpunkt/SKILL.md) | Skill: REST-Endpunkt in company-mcp anlegen oder ändern |
+| [`profile-queries`](.claude/skills/profile-queries/SKILL.md) | Skill: Langsame oder zu viele Datenbankabfragen in company-mcp finden |
+| [`optimize-cache-strategy`](.claude/skills/optimize-cache-strategy/SKILL.md) | Skill: Zwischenspeicher in company-mcp prüfen oder ändern |
+| [`analyze-test-coverage`](.claude/skills/analyze-test-coverage/SKILL.md) | Skill: Testlücken in company-mcp finden |
+| [`optimize-build-time`](.claude/skills/optimize-build-time/SKILL.md) | Skill: Langsamen Build oder langsame CI in company-mcp untersuchen |
+| [`governance-reviewer`](.claude/agents/governance-reviewer.md) | Agent: Prüft company-mcp-Änderungen an Skill-Freigabe, Modell-Gateway, Klassifikation, Budget und Audit auf offene statt geschlossene Fehlerfälle |
+
+Further agents: [`.claude/agents/`](.claude/agents/README.md) (security, performance, tests, build).
 
 ---
 

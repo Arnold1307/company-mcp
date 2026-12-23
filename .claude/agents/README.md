@@ -181,8 +181,14 @@ SDD execution hit the monthly spend limit while dispatching the fix subagent for
 ## Configuration Files
 
 - `.claude/launch.json` — Dev server configurations (Spring Boot, Docker Postgres)
-- `.claude/skills/README.md` — This file
+- `.claude/skills/README.md` — Skill index
 - `.claude/agents/README.md` — Agent documentation (this file)
+
+---
+
+## Governance Agent
+
+- [`governance-reviewer`](governance-reviewer.md): read-only review of skill approval, model gateway, classification, budget, and audit chain.
 
 ---
 
