@@ -44,6 +44,7 @@ export class DashboardComponent implements OnInit {
   // --- Section B: MCP counts -------------------------------------------
   readonly allItems = signal<TprItem[]>([]);
   readonly itemsLoading = signal(false);
+  readonly itemsError = signal(false);
 
   readonly companyCount = computed(() =>
     this.allItems().filter(i => i.scopeType === 'TENANT').length
@@ -81,14 +82,18 @@ export class DashboardComponent implements OnInit {
       });
   }
 
-  private loadItems(): void {
+  loadItems(): void {
     this.itemsLoading.set(true);
+    this.itemsError.set(false);
     this.itemService.list().subscribe({
       next: (items) => {
         this.allItems.set(items);
         this.itemsLoading.set(false);
       },
-      error: () => this.itemsLoading.set(false),
+      error: () => {
+        this.itemsError.set(true);
+        this.itemsLoading.set(false);
+      },
     });
   }
 }

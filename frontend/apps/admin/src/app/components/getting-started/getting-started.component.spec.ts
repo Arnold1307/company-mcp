@@ -29,6 +29,14 @@ describe('GettingStartedComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Token created');
   });
 
+  it('allows the setup steps to be collapsed without dismissing onboarding', () => {
+    const details = fixture.nativeElement.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    details.open = false;
+    expect(fixture.nativeElement.querySelector('[data-testid="getting-started"]')).not.toBeNull();
+    expect(localStorage.getItem('tpr.onboarding.dismissed')).toBeNull();
+  });
+
   it('hides when the dismissed flag is set', () => {
     fixture.componentInstance.dismiss();
     fixture.detectChanges();

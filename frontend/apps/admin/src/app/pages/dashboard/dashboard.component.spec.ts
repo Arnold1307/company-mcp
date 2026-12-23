@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { ItemService, API_CONFIG, ProjectService, TokenService } from '@tpr/shared/api';
 import { AuthService } from '@tpr/shared/auth';
 import { DashboardComponent } from './dashboard.component';
@@ -71,6 +71,20 @@ describe('DashboardComponent', () => {
     fixture.detectChanges();
     const tiles = fixture.nativeElement.querySelectorAll('.dash-tile');
     expect(tiles.length).toBe(3);
+  });
+
+  it('shows a retryable error instead of zero counts when loading fails', () => {
+    const items = TestBed.inject(ItemService);
+    jest.spyOn(items, 'list').mockReturnValueOnce(throwError(() => new Error('unavailable'))).mockReturnValueOnce(of([]));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    fixture.detectChanges();
+    httpMock.expectOne('/api/v1/analytics/user-activity?limit=5').flush([]);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Could not load MCP counts.');
+    expect(fixture.nativeElement.querySelectorAll('.dash-tile').length).toBe(0);
+    fixture.nativeElement.querySelector('.dash-error button').click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('.dash-tile').length).toBe(3);
   });
 
   it('renders project chips in My Groups', () => {

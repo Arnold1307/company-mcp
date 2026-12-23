@@ -8,6 +8,14 @@
 <!-- Section B: MCP Overview -->
 <section class="dash-section">
   <h2 class="dash-section__title">MCP Overview</h2>
+  @if (itemsLoading()) {
+    <p class="dash-loading" role="status">Loading MCP counts…</p>
+  } @else if (itemsError()) {
+    <div class="dash-error" role="alert">
+      <p>Could not load MCP counts.</p>
+      <button type="button" (click)="loadItems()">Try again</button>
+    </div>
+  } @else {
   <div class="dash-tiles">
     <a class="dash-tile" routerLink="/admin/items" [queryParams]="{ scope: 'TENANT' }">
       <span class="dash-tile__count">{{ companyCount() }}</span>
@@ -22,6 +30,7 @@
       <span class="dash-tile__label">My MCPs</span>
     </a>
   </div>
+  }
 </section>
 
 <!-- Section C: My Groups -->

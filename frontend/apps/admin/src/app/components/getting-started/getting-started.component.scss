@@ -3,10 +3,11 @@
 .getting-started__head h2 { margin: 0 0 .25rem; font-size: 1.2rem; }
 .getting-started__head p, .getting-started__steps p { margin: .25rem 0; color: var(--tpr-text-secondary, var(--tpr-muted)); }
 .getting-started__dismiss { border: 0; background: transparent; color: var(--tpr-muted); font-size: 1.5rem; cursor: pointer; align-self: flex-start; }
+.getting-started summary { margin-top: 1rem; cursor: pointer; font-weight: 600; }
 .getting-started__steps { display: grid; gap: 1rem; list-style: none; margin: 1.25rem 0 0; padding: 0; }
 .getting-started__steps li { display: grid; grid-template-columns: 2rem 1fr; gap: .75rem; align-items: start; }
 .getting-started__check { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--tpr-border); color: var(--tpr-muted); font-weight: 700; }
 .getting-started__step--done .getting-started__check { color: var(--tpr-success); background: var(--tpr-success-soft); }
 .getting-started__project-step { display: grid; justify-items: start; gap: .5rem; }
-.getting-started__project-step select { min-width: 14rem; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--tpr-border-input); border-radius: 8px; background: var(--tpr-surface); color: var(--tpr-fg); }
+.getting-started__project-step select { width: min(100%, 14rem); min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--tpr-border-input); border-radius: 8px; background: var(--tpr-surface); color: var(--tpr-fg); }
 .getting-started__project-step pre { max-width: 100%; overflow: auto; margin: 0; padding: .8rem; border-radius: 6px; background: var(--tpr-surface-2); color: var(--tpr-fg); font-size: .8rem; }

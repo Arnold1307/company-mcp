@@ -8,6 +8,8 @@
       <button type="button" class="getting-started__dismiss" aria-label="Dismiss getting started" (click)="dismiss()">×</button>
     </header>
 
+    <details open>
+    <summary>Setup steps</summary>
     <ol class="getting-started__steps">
       <li [class.getting-started__step--done]="hasToken()">
         <span class="getting-started__check" aria-hidden="true">{{ hasToken() ? '✓' : '1' }}</span>
@@ -35,5 +37,6 @@
         <div><strong>Try it in your assistant</strong><p>Ask Claude: <code>skill_search code review</code></p></div>
       </li>
     </ol>
+    </details>
   </section>
 }

@@ -2,7 +2,7 @@
   <div class="sidebar__group">
     <p class="sidebar__heading" id="sidebar-nav-heading">Navigate</p>
     <ul class="sidebar__list" aria-labelledby="sidebar-nav-heading">
-      @for (item of [...navItems(), ...adminNavItems()]; track item.path) {
+      @for (item of navItems(); track item.path) {
         <li>
           <a
             class="sidebar__link"
@@ -18,6 +18,23 @@
       }
     </ul>
   </div>
+
+  @if (adminNavItems().length) {
+    <div class="sidebar__group">
+      <p class="sidebar__heading" id="sidebar-admin-heading">Administration</p>
+      <ul class="sidebar__list" aria-labelledby="sidebar-admin-heading">
+        @for (item of adminNavItems(); track item.path) {
+          <li>
+            <a class="sidebar__link" [routerLink]="item.path"
+               routerLinkActive="sidebar__link--active" (click)="onNavigate()">
+              <span class="sidebar__icon" aria-hidden="true">{{ item.icon }}</span>
+              <span class="sidebar__label">{{ item.label }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </div>
+  }
 
   <div class="sidebar__group">
     <p class="sidebar__heading" id="sidebar-skills-heading">Skills &amp; Governance</p>

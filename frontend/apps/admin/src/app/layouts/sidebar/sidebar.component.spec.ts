@@ -72,7 +72,8 @@ describe('SidebarComponent', () => {
   });
 
   it('shows Members only when the current user has the tenant ADMIN role', () => {
-    expect(component.navItems().some((i) => i.label === 'Members')).toBe(true);
+    expect(component.adminNavItems().some((i) => i.label === 'Members')).toBe(true);
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="sidebar-admin-heading"]').textContent).toContain('Members');
     expect(component.adminNavItems().some((i) => i.label === 'Audit Log')).toBe(true);
     expect(component.adminNavItems().some((i) => i.path === '/admin/service-tokens')).toBe(true);
 
@@ -80,6 +81,7 @@ describe('SidebarComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).not.toContain('Members');
     expect(fixture.nativeElement.textContent).not.toContain('Audit Log');
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="sidebar-admin-heading"]')).toBeNull();
 
     currentUser.set({ userId: 'user-2', tenantId: 'tenant-1', username: 'bob', authType: 'oauth2', projects: [] });
     fixture.detectChanges();

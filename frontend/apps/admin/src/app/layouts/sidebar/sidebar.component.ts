@@ -60,12 +60,11 @@ export class SidebarComponent {
     { label: 'Nachweise', path: '/admin/evidence', icon: '✔' },
   ];
 
-  readonly navItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
-    ? [...this.baseNavItems, { label: 'Members', path: '/admin/members', icon: '♙' }]
-    : this.baseNavItems);
+  readonly navItems = computed<readonly NavItem[]>(() => this.baseNavItems);
 
   readonly adminNavItems = computed<readonly NavItem[]>(() => this.authService.currentUser()?.role === 'ADMIN'
     ? [
+        { label: 'Members', path: '/admin/members', icon: '♙' },
         { label: 'Audit Log', path: '/admin/audit', icon: 'A' },
         { label: 'Service Tokens', path: '/admin/service-tokens', icon: '⚿' },
       ]
