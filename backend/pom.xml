@@ -20,9 +20,10 @@
     <description>Centralized MCP server for Tools, Prompts, and Resources</description>
 
     <properties>
+        <flyway.version>13.15.0</flyway.version>
         <java.version>25</java.version>
         <spring-ai.version>2.1.1</spring-ai.version>
-        <springdoc.version>3.3.0</springdoc.version>
+        <springdoc.version>3.3.1</springdoc.version>
     </properties>
 
     <dependencyManagement>
@@ -230,7 +231,7 @@
         <dependency>
             <groupId>io.github.openhtmltopdf</groupId>
             <artifactId>openhtmltopdf-pdfbox</artifactId>
-            <version>1.2.8</version>
+            <version>1.4.1</version>
         </dependency>
     </dependencies>
 
