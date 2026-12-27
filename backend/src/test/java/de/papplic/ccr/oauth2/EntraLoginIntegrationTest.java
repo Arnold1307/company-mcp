@@ -130,6 +130,25 @@ class EntraLoginIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void authorizationRedirectUsesForwardedHttpsHostAndPort() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("http://localhost:" + port + "/oauth2/authorization/entra-id"))
+                .header("X-Forwarded-Host", "203.0.113.10:8445")
+                .header("X-Forwarded-Port", "8445")
+                .header("X-Forwarded-Proto", "https")
+                .GET()
+                .build();
+        HttpResponse<String> response = HttpClient.newHttpClient().send(
+                request, HttpResponse.BodyHandlers.ofString());
+
+        assertThat(response.statusCode()).isEqualTo(302);
+        var query = UriComponentsBuilder.fromUriString(response.headers().firstValue("Location").orElseThrow())
+                .build().getQueryParams();
+        assertThat(query.getFirst("redirect_uri"))
+                .isEqualTo("https://203.0.113.10:8445/login/oauth2/code/entra-id");
+    }
+
+    @Test
     void twoPeopleWithTheSameName_canBothLogIn() throws Exception {
         for (int i = 0; i < 2; i++) {
             Browser browser = new Browser();
