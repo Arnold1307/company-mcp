@@ -19,7 +19,7 @@ services:
       POSTGRES_DB: tpr
       POSTGRES_USER: tpr
       # Dev defaults only. Override via environment or .env outside local development.
-      POSTGRES_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr}
+      POSTGRES_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr} # portcullis:allow loopback-only standalone; production compose requires owner password
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -47,11 +47,11 @@ services:
       # provisioned by Flyway migration V5, which runs as the superuser below.
       SPRING_DATASOURCE_USERNAME: tpr_app
       # Set on the role by the repeatable migration R__align_app_role_password.sql. Dev default only; override via environment or .env.
-      SPRING_DATASOURCE_PASSWORD: ${TPR_APP_PASSWORD:-tpr_app}
-      TPR_APP_PASSWORD: ${TPR_APP_PASSWORD:-tpr_app}
+      SPRING_DATASOURCE_PASSWORD: ${TPR_APP_PASSWORD:-tpr_app} # portcullis:allow loopback-only standalone; production validator rejects default
+      TPR_APP_PASSWORD: ${TPR_APP_PASSWORD:-tpr_app} # portcullis:allow loopback-only standalone; production compose requires app password
       # Flyway performs schema management (DDL + role provisioning) as the superuser.
       SPRING_FLYWAY_USER: tpr
-      SPRING_FLYWAY_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr}
+      SPRING_FLYWAY_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr} # portcullis:allow loopback-only standalone; production compose requires owner password
       SPRING_THREADS_VIRTUAL_ENABLED: "true"
       COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
       KANON_AI_MAX_DATA_BOUNDARY: ${KANON_AI_MAX_DATA_BOUNDARY:-EXTERNAL}

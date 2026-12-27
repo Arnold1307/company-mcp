@@ -23,7 +23,7 @@ spring:
         registration:
           entra-id:
             client-id: ${ENTRA_CLIENT_ID:tpr-platform-client}
-            client-secret: ${ENTRA_CLIENT_SECRET:change-me}
+            client-secret: ${ENTRA_CLIENT_SECRET:change-me} # portcullis:allow standalone development only; production validator rejects this
             client-name: Entra ID
             authorization-grant-type: authorization_code
             redirect-uri: "{baseUrl}/login/oauth2/code/entra-id"
@@ -47,7 +47,7 @@ spring:
     # Application connects as the non-superuser role so Row-Level Security is
     # actually enforced. RLSValidator fails startup if this resolves to a superuser.
     username: ${SPRING_DATASOURCE_USERNAME:tpr_app}
-    password: ${SPRING_DATASOURCE_PASSWORD:tpr_app}
+    password: ${SPRING_DATASOURCE_PASSWORD:tpr_app} # portcullis:allow standalone development only; production validator rejects this
     hikari:
       maximum-pool-size: 20
 
@@ -62,10 +62,10 @@ spring:
     # Flyway manages the schema as the superuser owner (DDL + role provisioning),
     # while the application datasource above connects as the non-superuser tpr_app.
     user: ${SPRING_FLYWAY_USER:tpr}
-    password: ${SPRING_FLYWAY_PASSWORD:tpr}
+    password: ${SPRING_FLYWAY_PASSWORD:tpr} # portcullis:allow standalone development only; production compose requires owner password
     # Sets the password of the app role tpr_app (repeatable migration R__align_app_role_password.sql). Keep it equal to the datasource password.
     placeholders:
-      tpr_app_password: ${TPR_APP_PASSWORD:tpr_app}
+      tpr_app_password: ${TPR_APP_PASSWORD:tpr_app} # portcullis:allow standalone development only; production compose requires app password
 
   ai:
     mcp:

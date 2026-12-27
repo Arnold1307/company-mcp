@@ -46,6 +46,20 @@ class ProductionSecurityValidatorTest {
     }
 
     @Test
+    void productionProfile_rejectsDefaultFlywayOwnerPassword() {
+        MockEnvironment env = new MockEnvironment();
+        env.setActiveProfiles("prod");
+        env.setProperty("spring.security.oauth2.client.registration.entra-id.client-secret", "real-entra-secret-xyz");
+        env.setProperty("spring.datasource.password", "secure-db-password-456");
+        env.setProperty("spring.flyway.password", "tpr");
+
+        ProductionSecurityValidator validator = new ProductionSecurityValidator(env);
+        assertThatThrownBy(validator::validateProductionSecurity)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("SPRING_FLYWAY_PASSWORD");
+    }
+
+    @Test
     void productionProfile_acceptsSecureCredentials() {
         MockEnvironment env = new MockEnvironment();
         env.setActiveProfiles("prod");
