@@ -53,6 +53,8 @@ services:
       SPRING_FLYWAY_USER: tpr
       SPRING_FLYWAY_PASSWORD: ${TPR_DB_OWNER_PASSWORD:-tpr} # portcullis:allow loopback-only standalone; production compose requires owner password
       SPRING_THREADS_VIRTUAL_ENABLED: "true"
+      # Lokales HTTP ohne TLS: Secure-Cookie nur bei Bedarf auf true setzen (compose.prod.yml erzwingt true).
+      COMPANY_MCP_SECURE_COOKIES: ${COMPANY_MCP_SECURE_COOKIES:-false}
       COMPANY_MCP_SERVICE_TOKEN: ${COMPANY_MCP_SERVICE_TOKEN:-}
       KANON_AI_MAX_DATA_BOUNDARY: ${KANON_AI_MAX_DATA_BOUNDARY:-EXTERNAL}
       KANON_GITLAB_ENABLED: ${KANON_GITLAB_ENABLED:-false}
