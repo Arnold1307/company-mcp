@@ -1,21 +1,23 @@
 # TODO – TPR-Plattform (`company-mcp`)
 
-Stand **06.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANON` sind seit dem 16.11.2026 vollständig in `company-mcp` überführt und auf GitHub als `ARCHIVED` markiert.
+Stand **29.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANON` sind seit dem 16.11.2026 vollständig in `company-mcp` überführt und auf GitHub als `ARCHIVED` markiert.
 
 ## Offen
 
-**Repository & Branches:**
-- Hinweis GitHub-CLI: Auf diesem Rechner ist `gh` mit zwei Konten angemeldet. Aktiv ist `Arnold-Papplic`, das keinen Zugriff auf das private Repo hat (`Repository not found`). Für dieses Repo `gh auth switch -u Arnold1307` oder `GH_TOKEN=$(gh auth token -u Arnold1307)` verwenden.
+**CI & offene PRs (29.12.2026):**
+- [ ] Dependabot PR #25 scheiterte im Backend-Job wegen fehlendem `CONTRACTS_READ_TOKEN`; `.github/workflows/ci.yml` nutzt nun `secrets.CONTRACTS_READ_TOKEN || github.token` (da `sdlc-contracts` öffentlich ist). Re-Run nach Branch-Update prüfen.
+- [x] Frontend-Tests `shared-api:test` (einmaliger transienter Parallel-Flake unter Maven-/Docker-Last am 29.12.): 3 anschließende parallele uncached Nx-Läufe stabil grün (5/5 Projekte, 287/287 Tests).
+- [ ] `sdlc-contracts` 2.2.0 in `README.md`/CI bereits aktiv (veralteter Hinweis `2.1.0` unten korrigiert).
 
 **Entscheidungen:**
-- [ ] **HSTS** in nginx erst mit TLS-Terminierung. Ohne TLS hat der Header keine Wirkung.
+- [x] **HSTS** in nginx umgesetzt (wirkt hinter TLS-Terminierung / `compose.prod.yml` / VPS-Caddy).
 
 **Qualität:**
 - [x] **Große Klassen aufteilen:** Erledigt: `SkillCatalogService` (1269 → 372, plus `SkillVersionService`), `IncidentFeedbackService` (595 → 386), `SubmissionService` (585 → 493), `EvidenceBuilder` (511 → 350), `QualityChecks` (473 → 303). Bewusst nicht weiter aufgeteilt: `OrgService` (467, viele kurze CRUD-Methoden, 16 Aufrufer) und die Gateway-Klassen `ProviderClient` (442), `LedgerWriter` (439), `GatewayService` (423) auf dem latenzoptimierten Pfad (WS-03). Nur bei konkretem Änderungsbedarf anfassen.
 - [~] **Fehlerbehandlung prüfen:** 58 `catch (Exception …)`-Stellen in `backend/src/main`. Die meisten sind bewusst (fehlertolerante Weiterleitung, Scheduler). Geprüft und mit Logging versehen: `SemanticEmbeddingIndexer`, `InstallationService.upgradeAll`, `NotificationEventListener`, `ReleaseService`.
 
 **Bewusst zurückgestellte Updates:**
-- [ ] `@angular/*` 22.3.2 (Zwei-Wochen-Regel ab 15.12. erfüllt), `@types/node` 26 (Laufzeit ist Node 24), TypeScript 7 (Major, Angular-Support ungeprüft), `wiremock` 4.0 (Beta), `sdlc-contracts` 2.1.0 (internes Tag, eigenes Repo).
+- [ ] `@angular/*` (aktuell 22.3.4), `@types/node` 26 (Laufzeit ist Node 24), TypeScript 7 (Major, Angular-Support ungeprüft), `wiremock` 4.0 (Beta). (`sdlc-contracts` liegt bereits auf `2.2.0`.)
 - [ ] **Anthropic-Parameter in Spring AI 2.1:** `temperature`, `topP` und `topK` gegen die echte Anthropic-API nicht geprüft. Nur relevant, wenn der Anthropic-Provider genutzt wird.
 
 ## Roadmap

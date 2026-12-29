@@ -51,10 +51,9 @@ jobs:
           repository: Arnold1307/sdlc-contracts
           ref: v2.2.0
           path: .contracts
-          # sdlc-contracts is private: the default GITHUB_TOKEN cannot read it. Store a fine-grained
-          # PAT (Contents: read on sdlc-contracts) as the secret CONTRACTS_READ_TOKEN. Without the
-          # secret this checkout keeps failing, as it does today.
-          token: ${{ secrets.CONTRACTS_READ_TOKEN }}
+          # sdlc-contracts is public since 2026-12-22; fall back to github.token so Dependabot PRs work without secrets.
+          token: ${{ secrets.CONTRACTS_READ_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Install shared contracts
         run: mvn -B -q -f .contracts/java/pom.xml install -DskipTests
@@ -154,7 +153,8 @@ jobs:
           repository: Arnold1307/sdlc-contracts
           ref: v2.2.0
           path: .contracts
-          token: ${{ secrets.CONTRACTS_READ_TOKEN }}
+          token: ${{ secrets.CONTRACTS_READ_TOKEN || github.token }}
+          persist-credentials: false
 
       - name: Install shared contracts
         run: mvn -B -q -f .contracts/java/pom.xml install -DskipTests

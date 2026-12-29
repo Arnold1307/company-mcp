@@ -2,7 +2,7 @@
 
 Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 22.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.1 + Spring AI 2.1.1 + PostgreSQL 16/pgvector, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0. Gehärtete Defaults: `Secure`/`SameSite=Lax`-Cookies, HSTS in Nginx, `application-prod.yml` (Swagger/API-Docs in `prod` aus), Loopback-Compose-Ports und `ProductionSecurityValidator`.
+**Stand 29.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.1 + Spring AI 2.1.1 + PostgreSQL 16/pgvector, Flyway V1–V35, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0 (öffentlich seit 22.12.2026; CI-Fallback auf `github.token` für Dependabot-PRs). Gehärtete Defaults: `Secure`/`SameSite=Lax`-Cookies (im lokalen HTTP-Compose `COMPANY_MCP_SECURE_COOKIES=false`, in `compose.prod.yml` erzwungen `true`), HSTS in Nginx, `application-prod.yml` (Swagger/API-Docs in `prod` aus), Loopback-Compose-Ports und `ProductionSecurityValidator`.
 Zusätzlich integriert:
 - **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
 - **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
@@ -25,7 +25,7 @@ Testdaten: [Lokale Demo](docs/local-demo.md). Demo-Dienste nicht oeffentlich exp
 
 ## Basisfunktionen (company-mcp)
 
-- MCP-Server (Spring AI 2.1.0) mit den Meta-Tools `skill_search` und `load_skill` sowie dynamischer Projekt-/Scope-Auflösung (`/mcp/t/{tenantSlug}/p/{projectSlug}`)
+- MCP-Server (Spring AI 2.1.1) mit den Meta-Tools `skill_search` und `load_skill` sowie dynamischer Projekt-/Scope-Auflösung (`/mcp/t/{tenantSlug}/p/{projectSlug}`)
 - Katalog für Items und Versionen mit Lebenszyklus `DRAFT` → `PUBLISHED` → `DEPRECATED` → `ARCHIVED`, Versionsvergleich (Diff), Export und Import als Bundle, Paginierung
 - Abos (Opt-in/Opt-out) je Person, Auflösung des wirksamen Satzes mit Vorschau im Portal
 - Hybride Suche (`pgvector/pgvector:pg16` + PostgreSQL-Volltext `tsvector`)
@@ -71,13 +71,13 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-Hinweis:** Auf `main` (`143bd63`, 23.12.2026) sind Backend (Java 25, 621 Tests, 2 davon übersprungen), Frontend (Lint, Tests, Build, `npm audit --omit=dev` 0 Befunde) und Trivy Dependency-Scan in GitHub Actions grün; `Docker Build & Playwright E2E` läuft im selben Workflow.
+> **CI-/Prüfhinweis:** Lokal am 29.12.2026 verifiziert: Backend `mvn verify` **623 Tests** (0 Fehler, 2 übersprungen, Checkstyle OK), `data-init` **3/3**, Frontend sequenziell/uncached **50 Suiten / 287 Tests** (Hinweis: einmaliger transienter Nx-Parallel-Flake in `shared-api:test`). Auf GitHub scheiterte Dependabot PR #25 am fehlenden `CONTRACTS_READ_TOKEN`; `.github/workflows/ci.yml` nutzt lokal den Fallback `github.token` (Push steht aus).
 
 ## Sicherheits-Defaults
 
 - Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, Prometheus-Endpunkt, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`.
 - Unbekannte Datenklassifikationen werden als `RESTRICTED` behandelt.
-- Session- und XSRF-Cookies setzen `Secure` und `SameSite=Lax` (`COMPANY_MCP_SECURE_COOKIES=true` als Standard); im Profil `prod` sind Swagger/OpenAPI deaktiviert und `ProductionSecurityValidator` verhindert den Start mit Default-Zugangsdaten.
+- Session- und XSRF-Cookies setzen `Secure` und `SameSite=Lax` (`COMPANY_MCP_SECURE_COOKIES=true` als Anwendungs-Default; im lokalen HTTP-`docker-compose.yml` auf `false`, in `compose.prod.yml` und `prod`-Profil erzwungen `true`); im Profil `prod` sind Swagger/OpenAPI deaktiviert und `ProductionSecurityValidator` verhindert den Start mit Default-Zugangsdaten.
 - Das Portal (nginx) setzt `Strict-Transport-Security` (HSTS) und eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI lokal funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
 - Die Compose-Datei schaltet den OTLP-Export aus, weil kein Collector im Stack läuft (`OTEL_*_EXPORT_ENABLED=false` als Standard).
 
