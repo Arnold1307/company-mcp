@@ -1,7 +1,7 @@
 {
   "name": "tpr-platform-frontend",
   "version": "0.1.0",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "start": "nx serve admin",
     "build": "nx build admin --configuration=production",
