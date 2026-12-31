@@ -72,6 +72,7 @@ docker compose down -v
 ```
 
 > **CI-/Prüfhinweis:** Lokal am 29.12.2026 verifiziert: Backend `mvn verify` **623 Tests** (0 Fehler, 2 übersprungen, Checkstyle OK), `data-init` **3/3**, Frontend sequenziell/uncached **50 Suiten / 287 Tests** (Hinweis: einmaliger transienter Nx-Parallel-Flake in `shared-api:test`). Auf GitHub scheiterte Dependabot PR #25 am fehlenden `CONTRACTS_READ_TOKEN`; `.github/workflows/ci.yml` nutzt lokal den Fallback `github.token` (Push steht aus).
+> **Fachregeln als Verträge (31.12.2026):** Qualitätsbewertung ([`QualityScoreContract`](backend/src/main/java/de/papplic/ccr/governance/QualityScoreContract.java)) und Freigaberichtlinien inkl. Vier-Augen-Prinzip ([`ApprovalPolicyContract`](backend/src/main/java/de/papplic/ccr/governance/ApprovalPolicyContract.java)) werden mit [Rulewright 0.5.0](backend/libs/README.md) gegen die Implementierungen geprüft. Akzeptanzberichte entstehen in `backend/target/contracts/`.
 
 ## Sicherheits-Defaults
 

@@ -20,10 +20,11 @@ import java.util.UUID;
 
 @Component
 @RequiredArgsConstructor
-public class ApprovalPolicyEvaluator {
+public class ApprovalPolicyEvaluator implements ApprovalPolicyContract {
 
     private final OrgService orgService;
 
+    @Override
     public Set<ApprovalBasis> evaluateRemaining(
             UUID tenantId,
             SubmissionView sub,
@@ -73,6 +74,7 @@ public class ApprovalPolicyEvaluator {
         return false;
     }
 
+    @Override
     public ApprovalBasis resolveBasisForUser(UUID tenantId, UUID userId, SubmissionView sub, ScopeDto targetScope, String requestedBasis) {
         Set<Role> roles = orgService.userRoles(tenantId, userId);
 

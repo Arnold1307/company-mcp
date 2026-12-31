@@ -8,8 +8,9 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 @Component
-public class QualityScoreCalculator {
+public class QualityScoreCalculator implements QualityScoreContract {
 
+    @Override
     public QualityScore calculate(List<CheckFinding> findings) {
         int deductions = 0;
         int blockingCount = 0;

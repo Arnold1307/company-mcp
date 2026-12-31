@@ -24,7 +24,18 @@
         <java.version>25</java.version>
         <spring-ai.version>2.1.1</spring-ai.version>
         <springdoc.version>3.3.1</springdoc.version>
+        <rulewright.version>0.5.0</rulewright.version>
     </properties>
+
+    <repositories>
+        <repository>
+            <!-- Rulewright is not published yet; see libs/README.md -->
+            <id>company-mcp-vendored</id>
+            <url>${project.baseUri}libs/maven-repo</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+    </repositories>
 
     <dependencyManagement>
         <dependencies>
@@ -98,6 +109,12 @@
             <groupId>de.sdlc</groupId>
             <artifactId>sdlc-contracts</artifactId>
             <version>2.2.0</version>
+        </dependency>
+        <!-- Contract annotations only; the checks run in tests, see rulewright-test -->
+        <dependency>
+            <groupId>io.github.arnold1307</groupId>
+            <artifactId>rulewright-annotations</artifactId>
+            <version>${rulewright.version}</version>
         </dependency>
 
         <!-- OAuth2 / OIDC client (Entra ID login). Brings in
@@ -225,6 +242,12 @@
             <groupId>org.wiremock</groupId>
             <artifactId>wiremock-standalone</artifactId>
             <version>3.13.3</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.github.arnold1307</groupId>
+            <artifactId>rulewright-test</artifactId>
+            <version>${rulewright.version}</version>
             <scope>test</scope>
         </dependency>
         <!-- PDF-Nachweis (WS-06 T7): HTML aus EvidenceHtmlRenderer rendern (io.github fork mit PDFBox 3.0.8). -->
