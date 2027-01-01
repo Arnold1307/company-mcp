@@ -14,7 +14,7 @@ Vier Kernabläufe bestimmen das Verhalten der konsolidierten Plattform:
 Persönlicher Entwurf (/admin/my-skills, KI-Draft / Live-Lint / Eval Lab)
    │
    ▼
-Einreichung (Submission DRAFT ──► SUBMITTED ──► 6-stufige Qualitätsprüfung + Lizenzcheck per SSE)
+Einreichung (Submission DRAFT ──► CHECKING ──► 6-stufige Qualitätsprüfung + Lizenzcheck per SSE)
    │                                                    │
    │                                                    ▼
    │                                                IN_REVIEW
@@ -33,9 +33,9 @@ PUBLISHED ──► Tarball-Bundle + interner Sync in tpr_item (PUBLISHED) ─�
 | Schritt | Wer | Gate / Prüfung | Ergebnis |
 |---|---|---|---|
 | **1. Entwurf & Test** | Entwickler / Autor | Live-Validierung, KI-Security-Scan, Multi-Modell-Eval (`/admin/evals`) | Persönlicher Skill oder Einreichungs-Entwurf |
-| **2. Einreichung** | Autor | Pflichtfelder, Scope/Kategorie, optionaler GitLab-MR (`kanon.gitlab.enabled`) | 6-stufige Qualitätskette startet |
+| **2. Einreichung** | Autor; automatisch bei Anlegen, Import, Regelvorschlag und Team-Veröffentlichung in gemeinsame Bereiche | Pflichtfelder, Scope/Kategorie, optionaler GitLab-MR (`kanon.gitlab.enabled`) | 6-stufige Qualitätskette startet |
 | **3. Qualitätskette** | Automatisch | Struktur, Frontmatter, Prompt-Sicherheit, Secrets, Lizenz, KI-Review | Score (0–100), Ampel (`GREEN`/`YELLOW`/`RED`), Findings |
-| **4. Review & Freigabe** | Reviewer / Curator | Vier-Augen-Prinzip (`authorId != reviewerId`), keine blockierenden Findings | Status `APPROVED` oder `CHANGES_REQUESTED` / `REJECTED` |
+| **4. Review & Freigabe** | Reviewer / Curator | Vier-Augen-Prinzip (`authorId != reviewerId`, keine Freigabe selbst geschriebener Dateien), Freigaben gelten nur bis zum nächsten Einreichen, keine blockierenden Findings | Status `APPROVED` oder `CHANGES_REQUESTED` / `REJECTED` |
 | **5. Eval-Attestierung** | Security / Admin | Nachweis eines bestandenen Regressions-/Eval-Laufs | `skill_eval_attestation` gespeichert |
 | **6. Veröffentlichung** | Curator / Admin | Eval-Attestierung liegt vor | Unveränderliche `skill_version` (`PUBLISHED`) + Tarball + automatischer Sync als `tpr_item` |
 | **7. Installation & MCP** | Projektteam / Agent | SemVer-Range-Auflösung (`^1.0.0`), Context-Budget-Prüfung | `kanon.yaml`, `kanon.lock.yaml`, Auslieferung über `/mcp/t/{tenant}/p/{project}` |

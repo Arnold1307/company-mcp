@@ -17,7 +17,7 @@
 ## UC-3: Skill einreichen, prüfen, im Vier-Augen-Prinzip freigeben und veröffentlichen
 
 **Akteur:** Autor, Reviewer/Curator, Security Champion, Admin (`/admin/submissions`).
-**Ablauf:** Autor reicht Skill ein (`POST /api/v1/submissions/{id}/submit`) → 6-stufige Qualitätskette inkl. Lizenzcheck läuft automatisch durch → ein zweiter Berechtigter prüft Diff und Findings und gibt frei (`APPROVE`, Vier-Augen-Prinzip) → Security/Admin hinterlegt die Eval-Attestierung → Curator/Admin veröffentlicht die Version (`PUBLISH`).
+**Ablauf:** Autor reicht Skill ein (`POST /api/v1/submissions/{id}/submit`) → 6-stufige Qualitätskette inkl. Lizenzcheck läuft automatisch durch → ein zweiter Berechtigter prüft Diff und Findings und gibt frei (`APPROVE`, Vier-Augen-Prinzip) → Security/Admin hinterlegt die Eval-Attestierung → Curator/Admin veröffentlicht die Version (`PUBLISH`). Nach einer Änderung beginnt mit dem erneuten Einreichen eine neue Freigaberunde; frühere Freigaben zählen nicht mehr.
 **Ergebnis:** Unveränderliches Tarball-Release, automatische Synchronisation in den `tpr_item`-Katalog (`PUBLISHED`) und Benachrichtigung der Abonnenten per SSE.
 
 ## UC-4: Skills im Projekt-Scope installieren und MCP-Konfiguration exportieren
@@ -35,8 +35,8 @@
 ## UC-6: Community-Skills aus GitHub/GitLab entdecken und importieren
 
 **Akteur:** Entwickler / Admin (`/admin/discover`).
-**Ablauf:** Öffentliches oder internes Git-Repository registrieren (SSRF-geschützt) → gefundene `SKILL.md`-Dateien in der Vorschau prüfen → per 1-Klick in den Katalog importieren.
-**Ergebnis:** Externe Skills werden kontrolliert übernommen.
+**Ablauf:** Öffentliches oder internes Git-Repository registrieren (SSRF-geschützt) → gefundene `SKILL.md`-Dateien in der Vorschau prüfen → importieren. Für gemeinsame Bereiche entsteht dabei eine Einreichung wie in UC-3, nur im eigenen persönlichen Bereich erscheint der Skill sofort.
+**Ergebnis:** Externe Skills gelangen erst nach Freigabe durch eine zweite Person in den gemeinsamen Katalog.
 
 ## UC-7: Regelvorschläge aus Befunden sichten (Triage)
 

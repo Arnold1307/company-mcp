@@ -2,13 +2,13 @@
 
 Zentraler MCP-Server mit einheitlichem Web-Portal für **T**ools, **P**rompts, **R**esources und **Skills** (`company-mcp` + konsolidierte Governance-, Katalog-, Discovery-, Eval-Lab- und KI-Routing-Funktionen). Unternehmen, Projekte/Teams und einzelne Personen pflegen ihre Agenten-Bausteine an einer zentralen Stelle; jeder Agent bekommt über MCP genau den wirksamen Satz (Vorrang USER > PROJECT > TENANT).
 
-**Stand 29.12.2026:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.1 + Spring AI 2.1.1 + PostgreSQL 16/pgvector, Flyway V1–V35, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0 (öffentlich seit 22.12.2026; CI-Fallback auf `github.token` für Dependabot-PRs). Gehärtete Defaults: `Secure`/`SameSite=Lax`-Cookies (im lokalen HTTP-Compose `COMPANY_MCP_SECURE_COOKIES=false`, in `compose.prod.yml` erzwungen `true`), HSTS in Nginx, `application-prod.yml` (Swagger/API-Docs in `prod` aus), Loopback-Compose-Ports und `ProductionSecurityValidator`.
+**Stand 01.01.2027:** Konsolidierung in **eine** Full-Stack-Anwendung abgeschlossen (`backend/` auf Java 25 + Spring Boot 4.2.1 + Spring AI 2.1.1 + PostgreSQL 16/pgvector, Flyway V1–V37, `frontend/` auf Angular 22.3 + Nx 24.1). Der SDLC-Ereignisspeicher nutzt `sdlc-contracts` 2.2.0 (öffentlich seit 22.12.2026; CI-Fallback auf `github.token` für Dependabot-PRs). Gehärtete Defaults: `Secure`/`SameSite=Lax`-Cookies (im lokalen HTTP-Compose `COMPANY_MCP_SECURE_COOKIES=false`, in `compose.prod.yml` erzwungen `true`), HSTS in Nginx, `application-prod.yml` (Swagger/API-Docs in `prod` aus), Loopback-Compose-Ports und `ProductionSecurityValidator`.
 Zusätzlich integriert:
 - **Governed Skill Catalog & Detail** (`/admin/skills`, `/admin/skills/:name`): Suche, Facetten, Verifizierung, Likes/Comments/Ratings, Versionen, Dateien, Scope-Overrides und direkte MCP-Aktivierung
-- **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Einreichung zur Governance
-- **Repository Discovery** (`/admin/discover`): Git-Repository-Analyse mit automatischem `SKILL.md`-Import-Vorschlag
+- **Personal Skills Workbench** (`/admin/my-skills`): Persönliche Skills (YAML-Frontmatter + Markdown), KI-Draft-Studio (SSE-Streaming), Eval-Check, Live-Lint/Validierung und Veröffentlichung im Team über eine Einreichung
+- **Repository Discovery** (`/admin/discover`): Git-Repository-Analyse mit `SKILL.md`-Vorschau; der Import in gemeinsame Bereiche erzeugt eine Einreichung
 - **Eval Lab** (`/admin/evals`): A/B-Benchmark von Skill-Varianten gegen mehrere Modelle & Testfälle inklusive gespeicherter Lauf-Historie
-- **Rule Proposals & Submissions** (`/admin/proposals`, `/admin/submissions`): Review-Queue für aus Events vorgeschlagene Regeln, Freigabe-Pipeline (`PENDING` → `APPROVED`/`REJECTED`) und automatische `tpr_item`-/MCP-Synchronisation (plus optionale GitLab-MR-Simulation/Integration)
+- **Rule Proposals & Submissions** (`/admin/proposals`, `/admin/submissions`): Review-Queue für aus Events vorgeschlagene Regeln, Freigabe-Pipeline (`DRAFT` → `CHECKING` → `IN_REVIEW` → `APPROVED` → `MERGED`) mit Freigabe durch eine zweite Person und automatische `tpr_item`-/MCP-Synchronisation (plus optionale GitLab-MR-Simulation/Integration)
 - **Installationen & Benachrichtigungen** (`/admin/installations`, `/admin/notifications`): Scope-Installationen + Live-SSE-Benachrichtigungen in der Navbar
 - **AI- & Audit-Ops** (`/admin/ai-governance`, ADMIN): Dynamische KI-Routen je Zweck (`draft`, `review`, `semver`, `embedding`, `eval`, `chat`), Data-Boundary/Budget-Leitplanken, Team-/Kategorie-Verwaltung sowie Manipulationserkennung über SHA-256-Hash-Chain (`AuditEvent`)
 
@@ -71,12 +71,14 @@ npx playwright test
 docker compose down -v
 ```
 
-> **CI-/Prüfhinweis:** Lokal am 29.12.2026 verifiziert: Backend `mvn verify` **623 Tests** (0 Fehler, 2 übersprungen, Checkstyle OK), `data-init` **3/3**, Frontend sequenziell/uncached **50 Suiten / 287 Tests** (Hinweis: einmaliger transienter Nx-Parallel-Flake in `shared-api:test`). Auf GitHub scheiterte Dependabot PR #25 am fehlenden `CONTRACTS_READ_TOKEN`; `.github/workflows/ci.yml` nutzt lokal den Fallback `github.token` (Push steht aus).
+> **CI-/Prüfhinweis:** GitHub-CI auf `main` am 01.01.2027 grün ([Lauf 53168303702](https://github.com/Arnold1307/company-mcp/actions/runs/53168303702), Commit `81c0884`): Backend **637 Tests** (0 Fehler, 3 übersprungen), `data-init` **3/3**, Playwright **8/8**, dazu Frontend-Job und Trivy-Scan.
 > **Fachregeln als Verträge (31.12.2026):** Qualitätsbewertung ([`QualityScoreContract`](backend/src/main/java/de/papplic/ccr/governance/QualityScoreContract.java)) und Freigaberichtlinien inkl. Vier-Augen-Prinzip ([`ApprovalPolicyContract`](backend/src/main/java/de/papplic/ccr/governance/ApprovalPolicyContract.java)) werden mit [Rulewright 0.5.0](backend/libs/README.md) gegen die Implementierungen geprüft. Akzeptanzberichte entstehen in `backend/target/contracts/`.
 
 ## Sicherheits-Defaults
 
-- Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, Prometheus-Endpunkt, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`.
+- Endpunkte außerhalb von `/api/**` sind standardmäßig gesperrt (Default-deny in `SecurityConfig`). Öffentlich sind nur Health-Probe, `/llm/**` (mit eigener Service-Token-Prüfung) und `/error`. `/actuator/prometheus` verlangt den globalen Service-Token oder `ADMIN`/`PLATFORM_ADMIN`.
+- Neue Skills für gemeinsame Bereiche (`COMPANY`, `PROJECT`) brauchen die Freigabe einer zweiten Person. Direkt veröffentlicht wird nur im eigenen persönlichen Bereich. Jedes erneute Einreichen verwirft frühere Freigaben, und wer die Dateien zuletzt geschrieben hat, kann sie nicht freigeben.
+- **Ausnahme:** Die technische Registry (`/admin/items`, `PUT /api/v1/items/{itemId}/versions/{versionId}/publish`) kennt keine zweite Person. Admins und Projekt-Editoren veröffentlichen dort allein.
 - Unbekannte Datenklassifikationen werden als `RESTRICTED` behandelt.
 - Session- und XSRF-Cookies setzen `Secure` und `SameSite=Lax` (`COMPANY_MCP_SECURE_COOKIES=true` als Anwendungs-Default; im lokalen HTTP-`docker-compose.yml` auf `false`, in `compose.prod.yml` und `prod`-Profil erzwungen `true`); im Profil `prod` sind Swagger/OpenAPI deaktiviert und `ProductionSecurityValidator` verhindert den Start mit Default-Zugangsdaten.
 - Das Portal (nginx) setzt `Strict-Transport-Security` (HSTS) und eine `Content-Security-Policy` für die SPA-Auslieferung (`script-src 'self'`, kein Inline-Skript). Backend-Routen sind davon ausgenommen, damit Swagger UI lokal funktioniert. Der Admin-Build nutzt `inlineCritical: false`, damit Angular kein Inline-Skript erzeugt.
