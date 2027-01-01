@@ -13,7 +13,6 @@ import de.papplic.ccr.iam.Role;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.org.OrgModels.ScopeDto;
-import de.papplic.ccr.org.OrgModels.ScopeLevel;
 import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillFileRef;
 import de.papplic.ccr.skillcatalog.SkillVersionService;
@@ -101,13 +100,7 @@ public class SubmissionService {
         SemVer.parse(req.proposedVersion().trim());
 
         ScopeDto targetScope = orgService.getScope(tenantId, req.targetScopeId());
-        if (targetScope.level() == ScopeLevel.PROJECT && !orgService.isScopeMember(tenantId, authorId, targetScope.id())
-                && !orgService.userRoles(tenantId, authorId).contains(Role.ADMIN)) {
-            throw new ForbiddenException("Kein Zugriff auf Ziel-Scope: " + targetScope.key());
-        }
-        if (targetScope.level() == ScopeLevel.PERSONAL && !authorId.equals(targetScope.ownerUserId())) {
-            throw new ForbiddenException("Fremder persönlicher Scope.");
-        }
+        orgService.requireTargetScopeAccess(tenantId, authorId, targetScope);
 
         Map<String, String> normalizedFiles = normalizeFiles(skillName, req.files());
 
@@ -140,7 +133,7 @@ public class SubmissionService {
     public SubmissionDto updateFiles(TprPrincipal principal, UUID submissionId, Map<String, String> files) {
         UUID tenantId = principal.tenantId();
         tenantTx.runVoid(principal, () -> {
-            SubmissionView sub = getInTx(submissionId);
+            SubmissionView sub = getForUpdateInTx(submissionId);
             ensureAuthorOrAdmin(tenantId, principal.userId(), sub);
             if (sub.state() != SubmissionState.DRAFT && sub.state() != SubmissionState.CHANGES_REQUESTED) {
                 throw new ConflictException("Dateien können nur im Status DRAFT oder CHANGES_REQUESTED geändert werden.");
@@ -155,7 +148,7 @@ public class SubmissionService {
     public SubmissionDto submit(TprPrincipal principal, UUID submissionId) {
         UUID tenantId = principal.tenantId();
         SubmissionView sub = tenantTx.run(principal, () -> {
-            SubmissionView s = getInTx(submissionId);
+            SubmissionView s = getForUpdateInTx(submissionId);
             ensureAuthorOrAdmin(tenantId, principal.userId(), s);
             if (s.state() != SubmissionState.DRAFT && s.state() != SubmissionState.CHANGES_REQUESTED) {
                 throw new ConflictException("Einreichung kann aus Status " + s.state() + " nicht eingereicht werden.");
@@ -165,6 +158,9 @@ public class SubmissionService {
             }
 
             Timestamp now = Timestamp.from(Instant.now(clock));
+            // Every submit starts a new review round: decisions on the previous content no longer count.
+            jdbc.sql("update approval set superseded_at = ? where submission_id = ? and superseded_at is null")
+                    .params(now, submissionId).update();
             String branch = s.mrBranch();
             Integer mrIid = s.mrIid();
             String mrWebUrl = s.mrWebUrl();
@@ -218,23 +214,28 @@ public class SubmissionService {
         return getDto(tenantId, submissionId);
     }
 
-    public void updateState(UUID tenantId, UUID submissionId, SubmissionState newState) {
-        tenantTx.runVoid(tenantId, () -> {
+    /**
+     * Applies the pipeline result, but only while the submission is still being checked. A submission that was
+     * withdrawn in the meantime keeps its state. Returns the state the submission has afterwards.
+     */
+    public SubmissionState finishChecks(UUID tenantId, UUID submissionId, SubmissionState newState) {
+        return tenantTx.run(tenantId, () -> {
             String pipelineStatus = switch (newState) {
                 case IN_REVIEW, APPROVED, MERGED -> "success";
                 case CHANGES_REQUESTED, REJECTED -> "failed";
                 default -> "running";
             };
-            jdbc.sql("update submission set state = ?, pipeline_status = ?, version = version + 1 where id = ?")
+            jdbc.sql("update submission set state = ?, pipeline_status = ?, version = version + 1 where id = ? and state = 'CHECKING'")
                     .params(newState.name(), pipelineStatus, submissionId)
                     .update();
+            return getInTx(submissionId).state();
         });
     }
 
     public void withdraw(TprPrincipal principal, UUID submissionId) {
         UUID tenantId = principal.tenantId();
         SubmissionView sub = tenantTx.run(principal, () -> {
-            SubmissionView s = getInTx(submissionId);
+            SubmissionView s = getForUpdateInTx(submissionId);
             ensureAuthorOrAdmin(tenantId, principal.userId(), s);
             if (s.state() == SubmissionState.MERGED || s.state() == SubmissionState.WITHDRAWN) {
                 throw new ConflictException("Einreichung befindet sich bereits im Endstatus " + s.state());
@@ -264,20 +265,20 @@ public class SubmissionService {
             throw new BadInputException("Ungültige Entscheidung: " + req.decision());
         }
 
-        SubmissionView sub = get(tenantId, submissionId);
-        if (sub.state() != SubmissionState.IN_REVIEW && sub.state() != SubmissionState.APPROVED) {
-            throw new ConflictException("Entscheidungen sind nur im Status IN_REVIEW möglich (aktuell: " + sub.state() + ").");
-        }
-
-        ScopeDto targetScope = orgService.getScope(tenantId, sub.targetScopeId());
-        ApprovalBasis basis = policyEvaluator.resolveBasisForUser(tenantId, userId, sub, targetScope, req.basis());
-        if (basis == null) {
-            throw new ForbiddenException("Keine Berechtigung für diese Freigabe-Rolle (oder Vier-Augen-Prinzip verletzt).");
-        }
-
         String actorDisplay = orgService.userDisplayName(tenantId, userId);
 
-        tenantTx.runVoid(principal, () -> {
+        // State and files are read under a row lock, so the decision cannot hit a submission that changed meanwhile.
+        Decided decided = tenantTx.run(principal, () -> {
+            SubmissionView sub = getForUpdateInTx(submissionId);
+            if (sub.state() != SubmissionState.IN_REVIEW && sub.state() != SubmissionState.APPROVED) {
+                throw new ConflictException("Entscheidungen sind nur im Status IN_REVIEW möglich (aktuell: " + sub.state() + ").");
+            }
+            ScopeDto targetScope = orgService.getScope(tenantId, sub.targetScopeId());
+            ApprovalBasis basis = policyEvaluator.resolveBasisForUser(tenantId, userId, sub, targetScope, req.basis());
+            if (basis == null) {
+                throw new ForbiddenException("Keine Berechtigung für diese Freigabe-Rolle (oder Vier-Augen-Prinzip verletzt).");
+            }
+
             jdbc.sql("""
                     insert into approval (id, tenant_id, submission_id, user_id, basis, decision, comment, created_at)
                     values (?, ?, ?, ?, ?, ?, ?, ?)""")
@@ -301,7 +302,10 @@ public class SubmissionService {
                             .param(submissionId).update();
                 }
             }
+            return new Decided(sub, basis);
         });
+        SubmissionView sub = decided.submission();
+        ApprovalBasis basis = decided.basis();
 
         switch (decision) {
             case APPROVE -> events.publishEvent(new SubmissionApproved(tenantId, sub.id(), sub.key(), userId, actorDisplay, basis.name()));
@@ -354,6 +358,15 @@ public class SubmissionService {
     // Internal helpers (run inside active tenantTx)
     // -------------------------------------------------------------------------
 
+    private record Decided(SubmissionView submission, ApprovalBasis basis) {}
+
+    /** Locks the row until the transaction ends, so that concurrent state changes wait for each other. */
+    private SubmissionView getForUpdateInTx(UUID id) {
+        jdbc.sql("select id from submission where id = ? for update").param(id).query(UUID.class).optional()
+                .orElseThrow(() -> new NotFoundException("Einreichung nicht gefunden: " + id));
+        return getInTx(id);
+    }
+
     private SubmissionView getInTx(UUID id) {
         Map<String, Object> row = jdbc.sql("""
                 select id, tenant_id, key, kind, skill_name, target_scope_id, category_id, base_version_id,
@@ -392,10 +405,11 @@ public class SubmissionService {
         }
     }
 
+    /** Decisions of the current review round only. */
     private List<ApprovalRecord> loadApprovalsInTx(UUID submissionId) {
         return jdbc.sql("""
                 select id, submission_id, user_id, basis, decision, comment, created_at
-                from approval where submission_id = ? order by created_at asc""")
+                from approval where submission_id = ? and superseded_at is null order by created_at asc""")
                 .param(submissionId)
                 .query((rs, i) -> new ApprovalRecord(
                         rs.getObject(1, UUID.class),

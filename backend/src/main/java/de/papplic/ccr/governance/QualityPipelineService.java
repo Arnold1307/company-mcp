@@ -162,8 +162,8 @@ public class QualityPipelineService {
                     Map.of("stage", stage.name(), "status", finalResult.status().name()));
         }
 
-        SubmissionState finalState = anyBlocking ? SubmissionState.CHANGES_REQUESTED : SubmissionState.IN_REVIEW;
-        submissions.updateState(tenantId, submissionId, finalState);
+        SubmissionState finalState = submissions.finishChecks(tenantId, submissionId,
+                anyBlocking ? SubmissionState.CHANGES_REQUESTED : SubmissionState.IN_REVIEW);
         log.info("Quality pipeline completed for submission {}: final state {}", submissionId, finalState);
         sseBroadcaster.emit(submissionId, "pipeline_finished",
                 Map.of("submissionId", submissionId, "state", finalState.name()));

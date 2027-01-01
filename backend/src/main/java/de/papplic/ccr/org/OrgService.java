@@ -6,6 +6,7 @@ import de.papplic.ccr.common.TenantTx;
 import de.papplic.ccr.iam.AppUser;
 import de.papplic.ccr.iam.AppUserRepository;
 import de.papplic.ccr.iam.TprPrincipal;
+import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.org.OrgModels.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -379,6 +380,19 @@ public class OrgService {
             }
             return ids;
         });
+    }
+
+    /** Who may put content into a scope: project scopes need membership (or an admin), personal scopes their owner. */
+    public void requireTargetScopeAccess(UUID tenantId, UUID userId, ScopeDto scope) {
+        if (scope.level() == ScopeLevel.PROJECT && !isScopeMember(tenantId, userId, scope.id())) {
+            Set<de.papplic.ccr.iam.Role> roles = userRoles(tenantId, userId);
+            if (!roles.contains(de.papplic.ccr.iam.Role.ADMIN) && !roles.contains(de.papplic.ccr.iam.Role.PLATFORM_ADMIN)) {
+                throw new ForbiddenException("Kein Zugriff auf Ziel-Scope: " + scope.key());
+            }
+        }
+        if (scope.level() == ScopeLevel.PERSONAL && !userId.equals(scope.ownerUserId())) {
+            throw new ForbiddenException("Fremder persönlicher Scope.");
+        }
     }
 
     public boolean isScopeMember(UUID tenantId, UUID userId, UUID scopeId) {

@@ -41,6 +41,7 @@ public class SkillVersionService {
     private final SemanticEmbeddingIndexer embeddingIndexer;
     private final SkillBundleService bundleService;
     private final SkillCatalogService catalog;
+    private final DirectPublishGate directPublishGate;
     private final Clock clock;
 
     public List<VersionRef> versions(UUID tenantId, UUID skillId) {
@@ -102,10 +103,14 @@ public class SkillVersionService {
                 companionFiles.put(f.fileName(), f.fileContent());
             }
         }
+        orgService.requireTargetScopeAccess(tenantId, principal.userId(), orgService.getScope(tenantId, targetScopeId));
+
         String title = (req.title() != null && !req.title().isBlank()) ? req.title().trim() : slug;
         String description = req.description() != null ? req.description().trim() : "";
         var bundle = bundleService.createBundle(slug, description, req.contentMarkdown(), companionFiles);
         String skillMd = bundle.files().get("SKILL.md");
+
+        directPublishGate.requireNoBlockingFindings(bundle.files());
 
         StringBuilder allContent = new StringBuilder(skillMd);
         companionFiles.values().forEach(c -> allContent.append('\n').append(c));
