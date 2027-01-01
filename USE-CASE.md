@@ -41,7 +41,7 @@
 ## UC-7: Regelvorschläge aus Befunden sichten (Triage)
 
 **Akteur:** Prüfstand/Dienst (`POST /api/v1/rule-proposals`), Admin/Editor (`/admin/proposals`).
-**Ablauf:** Externes System meldet wiederkehrenden Befund idempotent über `origin_system + external_source_id` → Reviewer sichtet den Markdown-Vorschlag in der Inbox und nimmt ihn an (`ACCEPT` → erzeugt Katalog-Skill) oder lehnt ihn mit Pflichtbegründung ab (`DISMISS`).
+**Ablauf:** Externes System meldet wiederkehrenden Befund idempotent über `origin_system + external_source_id` → Reviewer sichtet den Markdown-Vorschlag in der Inbox und nimmt ihn an (`ACCEPT` → erzeugt eine Einreichung, die eine zweite Person freigibt) oder lehnt ihn mit Pflichtbegründung ab (`DISMISS`).
 **Ergebnis:** Geschlossener Rückkanal von Produktions-/Review-Befunden in den Agenten-Wissensbestand.
 
 ## UC-8: Modell-Governance, KI-Routen und Ticketkosten steuern

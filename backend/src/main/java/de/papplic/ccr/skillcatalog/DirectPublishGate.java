@@ -3,7 +3,7 @@ package de.papplic.ccr.skillcatalog;
 import java.util.Map;
 
 /**
- * Skills that reach the catalog without a submission skip the quality pipeline. This gate applies the pipeline's
+ * Skills in a personal scope reach the catalog without a submission and skip the quality pipeline. This gate applies the pipeline's
  * blocking security findings (secrets, hidden Unicode, destructive commands) to them as well.
  */
 public interface DirectPublishGate {

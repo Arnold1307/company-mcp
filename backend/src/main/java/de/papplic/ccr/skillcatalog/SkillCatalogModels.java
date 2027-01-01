@@ -135,6 +135,23 @@ public final class SkillCatalogModels {
             List<SkillFileInput> files
     ) {}
 
+    /**
+     * Result of bringing a new skill into the catalog: either published (personal scope, {@code skillId} set) or
+     * waiting for the approval of a second person (shared scope, submission fields set).
+     */
+    public record SkillPublicationDto(
+            String name,
+            boolean published,
+            UUID skillId,
+            UUID submissionId,
+            String submissionKey,
+            String submissionState
+    ) {
+        public static SkillPublicationDto published(UUID skillId, String name) {
+            return new SkillPublicationDto(name, true, skillId, null, null, null);
+        }
+    }
+
     public record SearchIndexStatusDto(String modelKey, long totalPublishedVersions, long indexedVersions) {}
 
     public record SkillDraftRequest(String titleHint, @NotBlank String rawNotes, String formatStyle) {}

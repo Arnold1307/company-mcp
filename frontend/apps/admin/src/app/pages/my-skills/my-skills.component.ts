@@ -295,7 +295,12 @@ export class MySkillsComponent implements OnInit {
         description: this.pubDescription().trim(),
       })
       .subscribe({
-        next: () => {
+        next: (skill) => {
+          if (skill.submissionId) {
+            this.notice.set('Zur Freigabe eingereicht. Veröffentlicht wird der Skill nach der Freigabe durch eine zweite Person.');
+            this.router.navigate(['/admin/submissions', skill.submissionId]);
+            return;
+          }
           this.notice.set(`Veröffentlicht als „${this.pubSlug()}“.`);
           this.router.navigate(['/admin/skills', this.pubSlug().trim()]);
         },

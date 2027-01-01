@@ -12,8 +12,8 @@ import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.org.OrgModels.CategoryDto;
 import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.CreateSkillRequest;
-import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
-import de.papplic.ccr.skillcatalog.SkillVersionService;
+import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillPublicationDto;
+import de.papplic.ccr.skillcatalog.SkillPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -30,7 +30,7 @@ public class DiscoverService {
     private final JdbcClient jdbc;
     private final TenantTx tenantTx;
     private final GitProviderService gitProviderService;
-    private final SkillVersionService versionService;
+    private final SkillPublisher skillPublisher;
     private final OrgService orgService;
     private final RBACAuthorizer rbac;
     private final Clock clock;
@@ -163,7 +163,7 @@ public class DiscoverService {
                 .list());
     }
 
-    public SkillDetailDto importSkill(TprPrincipal principal, ImportSkillRequest request) {
+    public SkillPublicationDto importSkill(TprPrincipal principal, ImportSkillRequest request) {
         CategoryDto category = orgService.getCategory(principal.tenantId(), request.categoryId());
         boolean hasGovernanceRole = rbac.hasRole(principal, Role.EDITOR, Role.CURATOR, Role.ADMIN, Role.PLATFORM_ADMIN);
         boolean isTeamMember = category.ownerTeamId() != null
@@ -181,7 +181,7 @@ public class DiscoverService {
         if (slug.isEmpty()) slug = "imported-skill";
         if (slug.length() < 3) slug = slug + "-skill";
 
-        return versionService.createDirectSkill(principal, new CreateSkillRequest(
+        return skillPublisher.publish(principal, new CreateSkillRequest(
                 request.categoryId(), request.scopeId(), slug, title, description, markdown, List.of()));
     }
 

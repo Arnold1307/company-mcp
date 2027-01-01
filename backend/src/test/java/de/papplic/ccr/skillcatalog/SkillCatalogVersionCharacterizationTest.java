@@ -36,6 +36,7 @@ class SkillCatalogVersionCharacterizationTest extends BaseIntegrationTest {
     private static final UUID CATEGORY_BACKEND = UUID.fromString("33333333-0000-4000-8000-000000000401");
     private static final UUID SCOPE_COMPANY_PAPPLIC = UUID.fromString("22222222-0000-4000-8000-000000000301");
 
+    @Autowired private SkillCatalogService catalog;
     @Autowired
     private WebTestClient client;
 
@@ -98,23 +99,15 @@ class SkillCatalogVersionCharacterizationTest extends BaseIntegrationTest {
         assertThat(versions).contains("1.0.0", "1.1.0");
     }
 
-    /** Creates a skill through the public API and returns its id. */
+    /** Creates a skill with version 1.0.0 the way a release does and returns its id. */
     private UUID createSkill(String name, List<Map<String, String>> files) {
-        String body = client.post().uri("/api/v1/skills")
-                .header("Authorization", AUTH)
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(Map.of(
-                        "categoryId", CATEGORY_BACKEND.toString(),
-                        "scopeId", SCOPE_COMPANY_PAPPLIC.toString(),
-                        "name", name,
-                        "contentMarkdown", "# " + name + "\n\nVersion probe.",
-                        "files", files))
-                .exchange()
-                .expectStatus().isCreated()
-                .expectBody(String.class)
-                .returnResult()
-                .getResponseBody();
-        return UUID.fromString(json.readTree(body).get("id").asText());
+        UUID skillId = catalog.createSkillRecord(TestSeeds.TENANT_PAPPLIC, name, SCOPE_COMPANY_PAPPLIC,
+                CATEGORY_BACKEND, null, TestSeeds.USER_ALICE, List.of()).id();
+        List<SkillFileRef> refs = new java.util.ArrayList<>();
+        refs.add(fileRef("SKILL.md", "# " + name + "\n\nVersion probe."));
+        files.forEach(f -> refs.add(fileRef(f.get("fileName"), f.get("fileContent"))));
+        publish(skillId, "1.0.0", refs);
+        return skillId;
     }
 
     /** Publishes a version directly through {@link SkillVersionService} (same path the governance release uses). */

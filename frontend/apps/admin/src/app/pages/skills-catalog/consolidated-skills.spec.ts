@@ -167,6 +167,7 @@ describe('Consolidated Skill Governance Frontend', () => {
       targetTeamName: null,
       dismissedReason: null,
       acceptedSkillId: null,
+      acceptedSubmissionId: null,
       description: 'Use RFC 9457 ProblemDetail',
       version: 0,
       createdAt: '2026-11-16T08:00:00Z',
@@ -174,7 +175,10 @@ describe('Consolidated Skill Governance Frontend', () => {
     };
     const api = {
       list: jest.fn().mockReturnValue(of([proposal])),
-      accept: jest.fn().mockReturnValue(of({ id: 'sk-2', name: 'enforce-problem-detail' })),
+      accept: jest.fn().mockReturnValue(of({
+        name: 'enforce-problem-detail', published: false, skillId: null,
+        submissionId: 'sub-7', submissionKey: 'SUB-1007', submissionState: 'IN_REVIEW',
+      })),
       dismiss: jest.fn().mockReturnValue(of(void 0)),
     };
     const orgApi = {
@@ -199,7 +203,7 @@ describe('Consolidated Skill Governance Frontend', () => {
     expect(comp.proposals().length).toBe(1);
     comp.accept();
     expect(api.accept).toHaveBeenCalledWith('prop-1', expect.objectContaining({ slug: 'enforce-problem-detail' }));
-    expect(router.navigate).toHaveBeenCalledWith(['/admin/skills', 'enforce-problem-detail']);
+    expect(router.navigate).toHaveBeenCalledWith(['/admin/submissions', 'sub-7']);
   });
 
   it('NotificationsComponent lists notifications and marks all read', () => {

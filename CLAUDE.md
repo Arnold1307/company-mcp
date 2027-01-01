@@ -178,7 +178,7 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 - **Scope precedence:** USER > PROJECT > TENANT. Enforcement levels were removed in V9.
 - **Single published version:** at most one PUBLISHED version per item and channel (DB partial unique index, V10).
 - **Immutable versions:** DRAFT → PUBLISHED → DEPRECATED → ARCHIVED (only one PUBLISHED per channel)
-- **Four-eyes governance:** Submission author cannot approve their own submission (`authorId != reviewerId`); publishing requires an eval attestation and `ADMIN`/`CURATOR` role.
+- **Four-eyes governance:** Submission author cannot approve their own submission (`authorId != reviewerId`), and nobody approves files they wrote last (`submission.content_by`). New skills for shared scopes always go through a submission (`SkillPublisher`), only the personal scope publishes directly; publishing requires an eval attestation and `ADMIN`/`CURATOR` role.
 - **5-minute cache TTL** on resolved sets per (userId, projectId), partitioned by tenant with max-size eviction
 - **Virtual-thread execution** — Spring MVC + JPA operations run directly on Java 25 virtual threads (`spring.threads.virtual.enabled: true`)
 - **Default-deny security:** new endpoints outside `/api/**` are refused for anonymous callers unless listed in `SecurityConfig`. Add an explicit `permitAll` only with a comment that says why it is public.

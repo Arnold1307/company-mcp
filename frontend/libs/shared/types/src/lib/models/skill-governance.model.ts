@@ -263,6 +263,16 @@ export interface CreateSkillRequest {
   files?: SkillFileInput[];
 }
 
+/** Published at once (personal scope) or waiting for a second person as a submission (shared scope). */
+export interface SkillPublicationDto {
+  name: string;
+  published: boolean;
+  skillId: string | null;
+  submissionId: string | null;
+  submissionKey: string | null;
+  submissionState: string | null;
+}
+
 export interface SkillDraftRequest {
   titleHint?: string;
   rawNotes: string;
@@ -342,6 +352,7 @@ export interface PersonalSkillResponse {
   publishedCategoryName: string | null;
   publishedCategoryId: string | null;
   publishedSkillSlug: string | null;
+  submissionId: string | null;
   currentVersionNumber: number;
   activeVersionNumber: number | null;
   latestVersionNumber: number;
@@ -525,6 +536,7 @@ export interface RuleProposalResponse {
   state: 'OPEN' | 'ACCEPTED' | 'DISMISSED';
   dismissedReason: string | null;
   acceptedSkillId: string | null;
+  acceptedSubmissionId: string | null;
   version: number;
   createdAt: string;
   updatedAt: string;

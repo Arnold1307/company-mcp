@@ -99,7 +99,7 @@ test.describe('Company-MCP Skill Hub & Governance E2E', () => {
 
     await expect(page.getByRole('heading', { name: 'SDLC Rule Proposals' })).toBeVisible();
     await expect(page.getByText('Idempotency Keys für REST POST Endpunkte').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'In Katalog übernehmen' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Als Skill übernehmen' })).toBeVisible();
   });
 
   test('5. End-to-End 4-Eyes Submission -> Notification Deep-Link -> Approve -> Eval Attestation -> Publish -> MCP Install', async ({

@@ -75,10 +75,12 @@ class SubmissionApprovalRoundIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void directPublishingIsBlockedBySecurityFindingsAndForeignScopes() {
+    void sharedSkillsNeedAReviewAndForeignScopesAreRefused() {
         String name = "it-direct-" + UUID.randomUUID().toString().substring(0, 8);
-        createDirect(name, SCOPE_COMPANY, "# Cleanup\n\nrm -rf / \n").expectStatus().is4xxClientError()
-                .expectBody(String.class).value(body -> assertThat(body).contains("blockiert"));
+        createDirect(name, SCOPE_COMPANY, "# Cleanup\n\nrm -rf / \n").expectStatus().isCreated()
+                .expectBody()
+                .jsonPath("$.published").isEqualTo(false)
+                .jsonPath("$.submissionState").isEqualTo("CHANGES_REQUESTED");
         long created = tenantTx.run(TENANT, () -> jdbc.sql("select count(*) from skill where name = ?")
                 .param(name).query(Long.class).single());
         assertThat(created).isZero();
@@ -89,7 +91,9 @@ class SubmissionApprovalRoundIntegrationTest extends BaseIntegrationTest {
                         values (?, ?, 'PROJECT', ?, 'Foreign', ?, null)""")
                 .params(foreignScope, TENANT, "foreign-" + foreignScope, "/mcp/foreign-" + foreignScope).update());
         createDirect(name, foreignScope.toString(), "# Ok").expectStatus().isForbidden();
-        createDirect(name, SCOPE_COMPANY, "# Ok").expectStatus().isCreated();
+        // The name stays reserved while the submission above is open.
+        createDirect(name, SCOPE_COMPANY, "# Ok").expectStatus().is4xxClientError()
+                .expectBody(String.class).value(body -> assertThat(body).contains("SUB-"));
     }
 
     private WebTestClient.ResponseSpec createDirect(String name, String scopeId, String markdown) {

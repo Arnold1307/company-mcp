@@ -12,8 +12,8 @@ import de.papplic.ccr.org.OrgModels.CategoryDto;
 import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.ruleproposal.RuleProposalModels.*;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.CreateSkillRequest;
-import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
-import de.papplic.ccr.skillcatalog.SkillVersionService;
+import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillPublicationDto;
+import de.papplic.ccr.skillcatalog.SkillPublisher;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -34,7 +34,7 @@ public class RuleProposalInboxService {
     private final JdbcClient jdbc;
     private final TenantTx tenantTx;
     private final OrgService orgService;
-    private final SkillVersionService versionService;
+    private final SkillPublisher skillPublisher;
     private final RBACAuthorizer rbac;
     private final Clock clock;
 
@@ -90,7 +90,7 @@ public class RuleProposalInboxService {
         return out;
     }
 
-    public SkillDetailDto accept(TprPrincipal principal, UUID proposalId, AcceptProposalRequest req) {
+    public SkillPublicationDto accept(TprPrincipal principal, UUID proposalId, AcceptProposalRequest req) {
         UUID tenantId = principal.tenantId();
         RuleProposalResponse proposal = tenantTx.run(principal, () -> {
             RuleProposalResponse row = findByIdInTx(proposalId);
@@ -118,22 +118,24 @@ public class RuleProposalInboxService {
                 ? req.description().trim() : (proposal.description() != null ? proposal.description() : title);
         UUID scopeId = req != null ? req.scopeId() : null;
 
-        SkillDetailDto created = versionService.createDirectSkill(principal, new CreateSkillRequest(
-                categoryId, scopeId, slug, title, description, proposal.contentMarkdown(), List.of()));
+        return skillPublisher.publish(principal, new CreateSkillRequest(
+                categoryId, scopeId, slug, title, description, proposal.contentMarkdown(), List.of()),
+                created -> markAccepted(principal, proposal, created));
+    }
 
+    private void markAccepted(TprPrincipal principal, RuleProposalResponse proposal, SkillPublicationDto created) {
         tenantTx.runVoid(principal, () -> {
             int updated = jdbc.sql("""
                             update rule_proposal
-                            set state = 'ACCEPTED', accepted_skill_id = ?, updated_at = ?, version = version + 1
+                            set state = 'ACCEPTED', accepted_skill_id = ?, accepted_submission_id = ?, updated_at = ?, version = version + 1
                             where id = ? and version = ? and state = 'OPEN'""")
-                    .params(created.id(), Timestamp.from(Instant.now(clock)), proposalId, proposal.version())
+                    .params(created.skillId(), created.submissionId(), Timestamp.from(Instant.now(clock)),
+                            proposal.id(), proposal.version())
                     .update();
             if (updated == 0) {
                 throw new ConflictException("Regelvorschlag wurde parallel bereits übernommen.");
             }
         });
-
-        return created;
     }
 
     public RuleProposalResponse dismiss(TprPrincipal principal, UUID proposalId, DismissProposalRequest req) {
@@ -250,7 +252,7 @@ public class RuleProposalInboxService {
             select rp.id, rp.source_system, rp.source_id, rp.target_team_id, t.name,
                    rp.target_category_id, rp.title, rp.description, rp.content_markdown,
                    rp.suggested_slug, rp.state, rp.dismissed_reason, rp.accepted_skill_id,
-                   rp.version, rp.created_at, rp.updated_at
+                   rp.version, rp.created_at, rp.updated_at, rp.accepted_submission_id
             from rule_proposal rp
             left join team t on t.id = rp.target_team_id
             """;
@@ -270,6 +272,7 @@ public class RuleProposalInboxService {
                 rs.getString(11),
                 rs.getString(12),
                 rs.getObject(13, UUID.class),
+                rs.getObject(17, UUID.class),
                 rs.getLong(14),
                 rs.getTimestamp(15).toInstant(),
                 rs.getTimestamp(16).toInstant()

@@ -8,6 +8,8 @@ import de.papplic.ccr.common.TenantTx;
 import de.papplic.ccr.common.VersionRange;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.org.OrgModels.CategoryDto;
+import de.papplic.ccr.org.OrgModels.ScopeDto;
+import de.papplic.ccr.org.OrgModels.ScopeLevel;
 import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.*;
 import lombok.RequiredArgsConstructor;
@@ -91,7 +93,8 @@ public class SkillVersionService {
                 .list());
     }
 
-    public SkillDetailDto createDirectSkill(TprPrincipal principal, CreateSkillRequest req) {
+    /** Publishes into the owner's personal scope without a review. Shared scopes go through {@link SkillPublisher}. */
+    public SkillDetailDto createPersonalSkill(TprPrincipal principal, CreateSkillRequest req) {
         UUID tenantId = principal.tenantId();
         String slug = SkillName.of(req.name().trim()).value();
         UUID targetScopeId = req.scopeId() != null ? req.scopeId() : orgService.companyScope(tenantId).id();
@@ -103,7 +106,12 @@ public class SkillVersionService {
                 companionFiles.put(f.fileName(), f.fileContent());
             }
         }
-        orgService.requireTargetScopeAccess(tenantId, principal.userId(), orgService.getScope(tenantId, targetScopeId));
+        ScopeDto targetScope = orgService.getScope(tenantId, targetScopeId);
+        if (targetScope.level() != ScopeLevel.PERSONAL) {
+            throw new RuleViolationException("SUBMISSION_REQUIRED",
+                    "Skills für gemeinsame Bereiche brauchen eine Einreichung und die Freigabe einer zweiten Person.");
+        }
+        orgService.requireTargetScopeAccess(tenantId, principal.userId(), targetScope);
 
         String title = (req.title() != null && !req.title().isBlank()) ? req.title().trim() : slug;
         String description = req.description() != null ? req.description().trim() : "";

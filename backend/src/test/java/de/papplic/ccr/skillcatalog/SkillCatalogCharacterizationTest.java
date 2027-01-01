@@ -210,10 +210,16 @@ class SkillCatalogCharacterizationTest extends BaseIntegrationTest {
                 .bodyValue(Map.of("text", "probe " + UUID.randomUUID()))
                 .exchange()
                 .expectStatus().isEqualTo(202);
+
+        client.get().uri("/api/v1/governance/audit?action=SKILL_ISSUE_REPORTED")
+                .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).value(body -> org.assertj.core.api.Assertions.assertThat(body).contains("SKILL_ISSUE_REPORTED"));
     }
 
     @Test
-    void directSkillCreationReturns201AndIsReadableByName() {
+    void sharedSkillCreationReturns201WithASubmissionAndIsNotInTheCatalogYet() {
         String name = "probe-skill-" + UUID.randomUUID().toString().substring(0, 8);
         client.post().uri("/api/v1/skills")
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
@@ -227,12 +233,14 @@ class SkillCatalogCharacterizationTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
-                .jsonPath("$.name").isEqualTo(name);
+                .jsonPath("$.name").isEqualTo(name)
+                .jsonPath("$.published").isEqualTo(false)
+                .jsonPath("$.submissionId").isNotEmpty();
 
         client.get().uri("/api/v1/skills/" + name)
                 .header("Authorization", "Bearer " + TestSeeds.ALICE_TOKEN)
                 .exchange()
-                .expectStatus().isOk();
+                .expectStatus().isNotFound();
     }
 
     @Test

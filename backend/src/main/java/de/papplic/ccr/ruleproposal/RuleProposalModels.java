@@ -22,6 +22,7 @@ public final class RuleProposalModels {
             String state,
             String dismissedReason,
             UUID acceptedSkillId,
+            UUID acceptedSubmissionId,
             long version,
             Instant createdAt,
             Instant updatedAt

@@ -12,10 +12,11 @@ import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.personalskill.PersonalSkillModels.*;
 import de.papplic.ccr.skillcatalog.SkillBundleService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.CreateSkillRequest;
-import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
+import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillPublicationDto;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillRef;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.VersionRef;
 import de.papplic.ccr.skillcatalog.SkillCatalogService;
+import de.papplic.ccr.skillcatalog.SkillPublisher;
 import de.papplic.ccr.skillcatalog.SkillVersionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,6 +36,7 @@ public class PersonalSkillService {
     private final OrgService orgService;
     private final SkillCatalogService catalogService;
     private final SkillVersionService versionService;
+    private final SkillPublisher skillPublisher;
     private final SkillBundleService bundleService;
     private final RBACAuthorizer rbac;
     private final Clock clock;
@@ -42,7 +44,8 @@ public class PersonalSkillService {
     private record SkillRow(
             UUID id, UUID userId, String name, String description, String triggerContext,
             String contentMarkdown, Integer activeVersionNumber, String publishedCategoryName,
-            UUID publishedCategoryId, String publishedSkillSlug, Instant createdAt, Instant updatedAt
+            UUID publishedCategoryId, String publishedSkillSlug, Instant createdAt, Instant updatedAt,
+            UUID submissionId
     ) {}
 
     private record VersionRow(
@@ -80,7 +83,7 @@ public class PersonalSkillService {
             List<SkillRow> rows = jdbc.sql("""
                             select id, user_id, name, description, trigger_context, content_markdown,
                                    active_version_number, published_category_name, published_category_id,
-                                   published_skill_slug, created_at, updated_at
+                                   published_skill_slug, created_at, updated_at, submission_id
                             from personal_skill
                             where user_id = ?
                             order by updated_at desc""")
@@ -196,26 +199,30 @@ public class PersonalSkillService {
         }
 
         PersonalSkillResponse personal = getById(principal, id);
-        SkillDetailDto created = versionService.createDirectSkill(principal, new CreateSkillRequest(
-                req.categoryId(),
-                req.scopeId(),
-                req.slug(),
-                req.title(),
-                req.description(),
-                personal.contentMarkdown(),
-                List.of()
-        ));
+        skillPublisher.publish(principal, new CreateSkillRequest(
+                req.categoryId(), req.scopeId(), req.slug(), req.title(), req.description(),
+                personal.contentMarkdown(), List.of()),
+                created -> linkPublication(principal, id, category, created));
+        return getById(principal, id);
+    }
 
-        return tenantTx.run(principal, () -> {
-            jdbc.sql("""
-                            update personal_skill
-                            set published_category_name = ?, published_category_id = ?,
-                                published_skill_slug = ?, updated_at = ?
-                            where id = ? and user_id = ?""")
-                    .params(category.label(), category.id(), created.name(),
-                            Timestamp.from(Instant.now(clock)), id, principal.userId())
-                    .update();
-            return toResponseInTx(findOwnedInTx(principal.userId(), id));
+    /** Published at once: link to the skill. Otherwise link to the submission until it is released. */
+    private void linkPublication(TprPrincipal principal, UUID id, CategoryDto category, SkillPublicationDto created) {
+        Timestamp now = Timestamp.from(Instant.now(clock));
+        tenantTx.runVoid(principal, () -> {
+            if (created.published()) {
+                jdbc.sql("""
+                                update personal_skill
+                                set published_category_name = ?, published_category_id = ?,
+                                    published_skill_slug = ?, submission_id = null, updated_at = ?
+                                where id = ? and user_id = ?""")
+                        .params(category.label(), category.id(), created.name(), now, id, principal.userId())
+                        .update();
+            } else {
+                jdbc.sql("update personal_skill set submission_id = ?, updated_at = ? where id = ? and user_id = ?")
+                        .params(created.submissionId(), now, id, principal.userId())
+                        .update();
+            }
         });
     }
 
@@ -288,7 +295,7 @@ public class PersonalSkillService {
         return jdbc.sql("""
                         select id, user_id, name, description, trigger_context, content_markdown,
                                active_version_number, published_category_name, published_category_id,
-                               published_skill_slug, created_at, updated_at
+                               published_skill_slug, created_at, updated_at, submission_id
                         from personal_skill where id = ? and user_id = ?""")
                 .params(id, userId).query(this::mapSkillRow).optional()
                 .orElseThrow(() -> new ForbiddenException("Personal skill not found or not owned by you"));
@@ -320,7 +327,7 @@ public class PersonalSkillService {
         }
         return new PersonalSkillResponse(
                 s.id(), name, desc, trigger, content,
-                s.publishedCategoryName(), s.publishedCategoryId(), s.publishedSkillSlug(),
+                s.publishedCategoryName(), s.publishedCategoryId(), s.publishedSkillSlug(), s.submissionId(),
                 activeVersion, s.activeVersionNumber(), latestVersion,
                 s.createdAt(), s.updatedAt());
     }
@@ -338,7 +345,8 @@ public class PersonalSkillService {
                 rs.getObject(9, UUID.class),
                 rs.getString(10),
                 rs.getTimestamp(11).toInstant(),
-                rs.getTimestamp(12).toInstant()
+                rs.getTimestamp(12).toInstant(),
+                rs.getObject(13, UUID.class)
         );
     }
 

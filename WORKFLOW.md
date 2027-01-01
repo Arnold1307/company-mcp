@@ -53,7 +53,7 @@ Prüfstand / CI-Befund ──► POST /api/v1/rule-proposals (X-Skill-Path-Token
                                  │
                                  ▼
                     Triage in /admin/proposals (ADMIN / EDITOR)
-                      ├── ACCEPT  ──► Erzeugt neuen Skill im Katalog
+                      ├── ACCEPT  ──► Erzeugt eine Einreichung, Veröffentlichung nach Freigabe durch eine zweite Person
                       └── DISMISS ──► Ablehnung mit Pflichtbegründung
 ```
 

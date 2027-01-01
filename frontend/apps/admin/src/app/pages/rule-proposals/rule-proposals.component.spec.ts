@@ -20,6 +20,7 @@ describe('RuleProposalsComponent', () => {
     state: 'OPEN' as const,
     dismissedReason: null,
     acceptedSkillId: null,
+    acceptedSubmissionId: null,
     version: 0,
     createdAt: '2026-11-16T08:00:00Z',
     updatedAt: '2026-11-16T08:00:00Z',
@@ -28,7 +29,7 @@ describe('RuleProposalsComponent', () => {
   function setup(proposals: RuleProposalResponse[]) {
     const api = {
       list: jest.fn().mockReturnValue(of(proposals)),
-      accept: jest.fn().mockReturnValue(of({ id: 'sk-1', name: 'idempotency-keys' })),
+      accept: jest.fn().mockReturnValue(of({ name: 'idempotency-keys', published: true, skillId: 'sk-1', submissionId: null, submissionKey: null, submissionState: null })),
       dismiss: jest.fn().mockReturnValue(of({ ...baseProposal, state: 'DISMISSED', dismissedReason: 'Duplicate' })),
     };
     const orgApi = {
@@ -54,7 +55,7 @@ describe('RuleProposalsComponent', () => {
     const { fixture, comp, api } = setup([baseProposal]);
     expect(comp.stateFilter()).toBe('OPEN');
     expect(api.list).toHaveBeenCalledWith('OPEN');
-    expect(fixture.nativeElement.textContent).toContain('In Katalog übernehmen');
+    expect(fixture.nativeElement.textContent).toContain('Als Skill übernehmen');
 
     // Blank reason shows validation error instead of calling API
     comp.dismissReason.set('   ');
@@ -67,6 +68,6 @@ describe('RuleProposalsComponent', () => {
     const { fixture } = setup([{ ...baseProposal, state: 'DISMISSED', dismissedReason: 'Bereits abgedeckt' }]);
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Bereits abgedeckt');
-    expect(text).not.toContain('In Katalog übernehmen');
+    expect(text).not.toContain('Als Skill übernehmen');
   });
 });

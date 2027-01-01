@@ -14,6 +14,7 @@ import {
   RatingSummaryDto,
   SearchIndexStatusDto,
   SkillDetailDto,
+  SkillPublicationDto,
   SkillDraftRequest,
   SkillDraftResponse,
   SkillExecutionResultDto,
@@ -74,8 +75,8 @@ export class SkillCatalogApiService {
     return this.http.post<SkillDraftResponse>(`${this.base}/api/v1/skills/ai-draft`, req);
   }
 
-  createSkill(req: CreateSkillRequest): Observable<SkillDetailDto> {
-    return this.http.post<SkillDetailDto>(`${this.base}/api/v1/skills`, req);
+  createSkill(req: CreateSkillRequest): Observable<SkillPublicationDto> {
+    return this.http.post<SkillPublicationDto>(`${this.base}/api/v1/skills`, req);
   }
 
   detail(name: string, scope?: string, version?: string): Observable<SkillDetailDto> {

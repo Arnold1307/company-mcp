@@ -2,7 +2,7 @@ package de.papplic.ccr.discover;
 
 import de.papplic.ccr.discover.DiscoverModels.*;
 import de.papplic.ccr.iam.TprPrincipal;
-import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
+import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillPublicationDto;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -102,7 +102,7 @@ public class DiscoverController {
 
     @PostMapping("/import")
     @ResponseStatus(HttpStatus.CREATED)
-    public SkillDetailDto importSkill(
+    public SkillPublicationDto importSkill(
             @AuthenticationPrincipal TprPrincipal principal,
             @Valid @RequestBody ImportSkillRequest request
     ) {

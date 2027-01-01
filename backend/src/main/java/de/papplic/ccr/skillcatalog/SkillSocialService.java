@@ -209,13 +209,12 @@ public class SkillSocialService {
 
     public void reportIssue(TprPrincipal principal, String name, String scopeKey, String text) {
         SkillRef skill = catalog.resolveVisibleOrThrow(principal, name, scopeKey);
-        tenantTx.runVoid(principal, () -> {
-            String display = jdbc.sql("select coalesce(display_name, username) from app_user where id = ?")
-                    .param(principal.userId()).query(String.class).optional().orElse(principal.username());
-            events.publishEvent(new SkillIssueReported(
-                    principal.tenantId(), skill.id(), skill.name(), skill.ownerTeamId(),
-                    principal.userId(), display, text.strip()));
-        });
+        String display = tenantTx.run(principal, () -> jdbc.sql("select coalesce(display_name, username) from app_user where id = ?")
+                .param(principal.userId()).query(String.class).optional().orElse(principal.username()));
+        // After the transaction: the listeners write the audit entry and notifications in transactions of their own.
+        events.publishEvent(new SkillIssueReported(
+                principal.tenantId(), skill.id(), skill.name(), skill.ownerTeamId(),
+                principal.userId(), display, text.strip()));
     }
 
     private List<RatingRow> ratingRowsInTx(UUID skillId) {

@@ -198,7 +198,9 @@ class ConsolidatedGovernanceIntegrationTest extends BaseIntegrationTest {
                 .exchange()
                 .expectStatus().isCreated()
                 .expectBody()
-                .jsonPath("$.name").isEqualTo(uniqueSourceId);
+                .jsonPath("$.name").isEqualTo(uniqueSourceId)
+                .jsonPath("$.published").isEqualTo(false)
+                .jsonPath("$.submissionId").isNotEmpty();
     }
 
     @Test

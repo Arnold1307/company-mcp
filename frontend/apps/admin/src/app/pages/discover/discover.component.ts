@@ -141,9 +141,15 @@ export class DiscoverComponent implements OnInit {
         scopeId: this.importScopeId() || undefined,
       })
       .subscribe({
-        next: (detail) => {
-          this.notice.set(`Skill „${detail.name}“ importiert.`);
-          this.router.navigate(['/admin/skills', detail.name]);
+        next: (result) => {
+          this.notice.set(
+            result.published
+              ? `Skill „${result.name}“ importiert.`
+              : `Skill „${result.name}“ als ${result.submissionKey} zur Freigabe eingereicht.`,
+          );
+          this.router.navigate(
+            result.published ? ['/admin/skills', result.name] : ['/admin/submissions', result.submissionId],
+          );
         },
         error: (err) => this.error.set(toApiError(err).message),
       });

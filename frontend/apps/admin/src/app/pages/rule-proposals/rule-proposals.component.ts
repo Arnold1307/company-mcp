@@ -86,9 +86,15 @@ export class RuleProposalsComponent implements OnInit {
         expectedVersion: p.version,
       })
       .subscribe({
-        next: (skill) => {
-          this.notice.set(`Proposal akzeptiert und Skill „${skill.name}“ erstellt.`);
-          this.router.navigate(['/admin/skills', skill.name]);
+        next: (result) => {
+          this.notice.set(
+            result.published
+              ? `Proposal akzeptiert und Skill „${result.name}“ erstellt.`
+              : `Proposal akzeptiert und als ${result.submissionKey} zur Freigabe eingereicht.`,
+          );
+          this.router.navigate(
+            result.published ? ['/admin/skills', result.name] : ['/admin/submissions', result.submissionId],
+          );
         },
         error: (err) => this.error.set(toApiError(err).message),
       });

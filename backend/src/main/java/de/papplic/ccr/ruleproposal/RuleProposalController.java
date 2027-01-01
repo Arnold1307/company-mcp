@@ -6,7 +6,7 @@ import de.papplic.ccr.iam.Role;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.portal.ServiceTokenGuard;
 import de.papplic.ccr.ruleproposal.RuleProposalModels.*;
-import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillDetailDto;
+import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillPublicationDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -79,7 +79,7 @@ public class RuleProposalController {
 
     @PostMapping("/{id}/accept")
     @ResponseStatus(HttpStatus.CREATED)
-    public SkillDetailDto accept(
+    public SkillPublicationDto accept(
             @AuthenticationPrincipal TprPrincipal principal,
             @PathVariable UUID id,
             @RequestBody(required = false) AcceptProposalRequest request

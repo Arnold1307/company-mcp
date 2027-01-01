@@ -5,7 +5,7 @@ import {
   AcceptProposalRequest,
   DismissProposalRequest,
   RuleProposalResponse,
-  SkillDetailDto,
+  SkillPublicationDto,
 } from '@tpr/shared/types';
 import { API_CONFIG } from '../api.config';
 
@@ -28,8 +28,8 @@ export class RuleProposalApiService {
     return this.http.get<RuleProposalResponse>(`${this.base}/api/v1/rule-proposals/${id}`);
   }
 
-  accept(id: string, req: AcceptProposalRequest): Observable<SkillDetailDto> {
-    return this.http.post<SkillDetailDto>(`${this.base}/api/v1/rule-proposals/${id}/accept`, req);
+  accept(id: string, req: AcceptProposalRequest): Observable<SkillPublicationDto> {
+    return this.http.post<SkillPublicationDto>(`${this.base}/api/v1/rule-proposals/${id}/accept`, req);
   }
 
   dismiss(id: string, req: DismissProposalRequest): Observable<RuleProposalResponse> {

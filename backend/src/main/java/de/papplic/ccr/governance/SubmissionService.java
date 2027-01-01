@@ -13,6 +13,7 @@ import de.papplic.ccr.iam.Role;
 import de.papplic.ccr.iam.TprPrincipal;
 import de.papplic.ccr.iam.exception.ForbiddenException;
 import de.papplic.ccr.org.OrgModels.ScopeDto;
+import de.papplic.ccr.org.OrgModels.ScopeLevel;
 import de.papplic.ccr.org.OrgService;
 import de.papplic.ccr.skillcatalog.SkillCatalogModels.SkillFileRef;
 import de.papplic.ccr.skillcatalog.SkillVersionService;
@@ -117,10 +118,10 @@ public class SubmissionService {
             jdbc.sql("""
                     insert into submission (
                         id, tenant_id, key, kind, skill_name, target_scope_id, category_id, base_version_id,
-                        proposed_version, state, author_id, created_at)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)""")
+                        proposed_version, state, author_id, content_by, created_at)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?, ?)""")
                     .params(subId, tenantId, nextKey, req.kind().name(), skillName, req.targetScopeId(),
-                            req.categoryId(), req.baseVersionId(), req.proposedVersion().trim(), authorId, now)
+                            req.categoryId(), req.baseVersionId(), req.proposedVersion().trim(), authorId, authorId, now)
                     .update();
 
             insertFilesInTx(tenantId, subId, normalizedFiles);
@@ -141,6 +142,7 @@ public class SubmissionService {
             Map<String, String> normalized = normalizeFiles(sub.skillName(), files);
             jdbc.sql("delete from submission_file where submission_id = ?").param(submissionId).update();
             insertFilesInTx(tenantId, submissionId, normalized);
+            jdbc.sql("update submission set content_by = ? where id = ?").params(principal.userId(), submissionId).update();
         });
         return getDto(tenantId, submissionId);
     }
@@ -274,7 +276,10 @@ public class SubmissionService {
                 throw new ConflictException("Entscheidungen sind nur im Status IN_REVIEW möglich (aktuell: " + sub.state() + ").");
             }
             ScopeDto targetScope = orgService.getScope(tenantId, sub.targetScopeId());
-            ApprovalBasis basis = policyEvaluator.resolveBasisForUser(tenantId, userId, sub, targetScope, req.basis());
+            if (decision == ApprovalDecision.APPROVE && wroteSharedContentInTx(userId, sub, targetScope)) {
+                throw new ForbiddenException("Vier-Augen-Prinzip: Die aktuellen Dateien stammen von dir, freigeben muss sie jemand anderes.");
+            }
+            ApprovalBasis basis = resolveBasisInTx(tenantId, userId, sub, targetScope, req.basis());
             if (basis == null) {
                 throw new ForbiddenException("Keine Berechtigung für diese Freigabe-Rolle (oder Vier-Augen-Prinzip verletzt).");
             }
@@ -325,7 +330,8 @@ public class SubmissionService {
         boolean secRisk = policyEvaluator.requiresSecurityChampion(sub.files());
         Set<ApprovalBasis> remaining = policyEvaluator.evaluateRemaining(tenantId, sub, targetScope, records, secRisk);
         boolean canApprove = (sub.state() == SubmissionState.IN_REVIEW)
-                && policyEvaluator.canUserApprove(tenantId, principal.userId(), sub, targetScope);
+                && policyEvaluator.canUserApprove(tenantId, principal.userId(), sub, targetScope)
+                && !tenantTx.run(principal, () -> wroteSharedContentInTx(principal.userId(), sub, targetScope));
 
         List<ApprovalDto> dtos = records.stream()
                 .map(r -> new ApprovalDto(r.id(), r.userId(), orgService.userDisplayName(tenantId, r.userId()),
@@ -359,6 +365,31 @@ public class SubmissionService {
     // -------------------------------------------------------------------------
 
     private record Decided(SubmissionView submission, ApprovalBasis basis) {}
+
+    /** Nobody approves their own text, even if the submission was created by somebody else. */
+    private boolean wroteSharedContentInTx(UUID userId, SubmissionView sub, ScopeDto targetScope) {
+        return targetScope.level() != ScopeLevel.PERSONAL
+                && jdbc.sql("select count(*) from submission where id = ? and content_by = ?")
+                .params(sub.id(), userId).query(Long.class).single() > 0;
+    }
+
+    /**
+     * Without a requested basis the decision counts for an approval that is still missing and that the user may give.
+     * Otherwise a curator could never complete a project submission, which needs the MAINTAINER approval.
+     */
+    private ApprovalBasis resolveBasisInTx(UUID tenantId, UUID userId, SubmissionView sub, ScopeDto targetScope, String requested) {
+        if (requested == null || requested.isBlank()) {
+            Set<ApprovalBasis> remaining = policyEvaluator.evaluateRemaining(tenantId, sub, targetScope,
+                    loadApprovalsInTx(sub.id()), policyEvaluator.requiresSecurityChampion(sub.files()));
+            for (ApprovalBasis missing : remaining) {
+                ApprovalBasis basis = policyEvaluator.resolveBasisForUser(tenantId, userId, sub, targetScope, missing.name());
+                if (basis != null) {
+                    return basis;
+                }
+            }
+        }
+        return policyEvaluator.resolveBasisForUser(tenantId, userId, sub, targetScope, requested);
+    }
 
     /** Locks the row until the transaction ends, so that concurrent state changes wait for each other. */
     private SubmissionView getForUpdateInTx(UUID id) {

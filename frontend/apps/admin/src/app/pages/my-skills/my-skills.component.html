@@ -30,7 +30,7 @@
             (click)="selectSkill(s)"
           >
             <div style="font-weight:700;">{{ s.name }}</div>
-            <div style="font-size:0.75rem; color:var(--tpr-muted);">v{{ s.currentVersionNumber }} · {{ s.publishedSkillSlug ? 'Published: ' + s.publishedSkillSlug : 'Privat' }}</div>
+            <div style="font-size:0.75rem; color:var(--tpr-muted);">v{{ s.currentVersionNumber }} · {{ s.submissionId ? 'Eingereicht' : s.publishedSkillSlug ? 'Published: ' + s.publishedSkillSlug : 'Privat' }}</div>
           </button>
         }
       }
@@ -203,7 +203,7 @@
           <input type="text" [ngModel]="pubDescription()" (ngModelChange)="pubDescription.set($event)" />
         </label>
         <div>
-          <button type="button" class="tpr-btn tpr-btn--primary" (click)="publishToTeam()">In Team-Katalog veröffentlichen</button>
+          <button type="button" class="tpr-btn tpr-btn--primary" (click)="publishToTeam()">Für den Team-Katalog einreichen</button>
         </div>
       }
     </section>

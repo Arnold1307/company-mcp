@@ -37,6 +37,7 @@ public final class PersonalSkillModels {
             String publishedCategoryName,
             UUID publishedCategoryId,
             String publishedSkillSlug,
+            UUID submissionId,
             int currentVersionNumber,
             Integer activeVersionNumber,
             int latestVersionNumber,

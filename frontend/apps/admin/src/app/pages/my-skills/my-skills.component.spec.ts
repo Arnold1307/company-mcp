@@ -69,4 +69,34 @@ describe('MySkillsComponent', () => {
       expect.objectContaining({ contentMarkdown: '# Improved Checklist' }),
     );
   });
+
+  it('opens the submission instead of the catalog when a second person has to approve', () => {
+    const skill = {
+      id: 'ps-1', name: 'Checklist', description: 'Mindestens zehn Zeichen Beschreibung', contentMarkdown: '# Checklist',
+      publishedSkillSlug: null, submissionId: null as string | null, currentVersionNumber: 1,
+    };
+    const api = {
+      listMine: jest.fn().mockReturnValue(of([skill])),
+      listVersions: jest.fn().mockReturnValue(of([])),
+      publishToTeam: jest.fn().mockReturnValue(of({ ...skill, submissionId: 'sub-1' })),
+    };
+    const navigate = jest.fn();
+    TestBed.configureTestingModule({
+      imports: [MySkillsComponent],
+      providers: [
+        { provide: PersonalSkillApiService, useValue: api },
+        { provide: OrgApiService, useValue: { listCategories: () => of([]), scopes: () => of([]) } },
+        { provide: Router, useValue: { navigate } },
+      ],
+    });
+    const fixture = TestBed.createComponent(MySkillsComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.publishToTeam();
+    expect(navigate).toHaveBeenCalledWith(['/admin/submissions', 'sub-1']);
+
+    api.publishToTeam.mockReturnValue(of({ ...skill, publishedSkillSlug: 'checklist' }));
+    fixture.componentInstance.publishToTeam();
+    expect(navigate).toHaveBeenLastCalledWith(['/admin/skills', 'checklist']);
+  });
 });

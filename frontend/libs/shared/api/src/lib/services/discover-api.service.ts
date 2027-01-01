@@ -7,7 +7,7 @@ import {
   FavoriteSkillResponse,
   ImportSkillRequest,
   RemoteSkillResponse,
-  SkillDetailDto,
+  SkillPublicationDto,
 } from '@tpr/shared/types';
 import { API_CONFIG } from '../api.config';
 
@@ -68,7 +68,7 @@ export class DiscoverApiService {
     });
   }
 
-  importSkill(req: ImportSkillRequest): Observable<SkillDetailDto> {
-    return this.http.post<SkillDetailDto>(`${this.base}/api/v1/discover/import`, req);
+  importSkill(req: ImportSkillRequest): Observable<SkillPublicationDto> {
+    return this.http.post<SkillPublicationDto>(`${this.base}/api/v1/discover/import`, req);
   }
 }

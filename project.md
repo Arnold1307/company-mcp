@@ -90,7 +90,7 @@ Browser  ──► nginx (:4200)  ──► Angular SPA
 | `org/` | `de.papplic.ccr.org` | Teams, categories, scopes (`COMPANY`/`PROJECT`/`PERSONAL`) & notifications + SSE |
 | `skillcatalog/` | `de.papplic.ccr.skillcatalog` | Governed skill catalog, faceted search, versions, diffs, ratings/likes/comments, installations |
 | `personalskill/` | `de.papplic.ccr.personalskill` | Personal skill workbench, AI draft SSE chat, benchmark & team promotion |
-| `discover/` | `de.papplic.ccr.discover` | Git repository discovery, remote `SKILL.md` inspection & one-click import |
+| `discover/` | `de.papplic.ccr.discover` | Git repository discovery, remote `SKILL.md` inspection & import as a submission |
 | `eval/` | `de.papplic.ccr.eval` | Multi-model / multi-variant skill benchmark runner & run history |
 | `ruleproposal/` | `de.papplic.ccr.ruleproposal` | Rule proposal intake & accept/dismiss review workflow |
 | `governance/` | `de.papplic.ccr.governance` | Submission pipeline, eval/quality gates, GitLab MR sync & `tpr_item`/MCP sync |

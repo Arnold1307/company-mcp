@@ -2,7 +2,7 @@
   <header class="sk-head">
     <div>
       <h1 class="sk-head__title">Discover Repositories</h1>
-      <p class="sk-head__sub">Kuratierte &amp; eigene GitHub-/GitLab-Repositories durchsuchen, testen und direkt in den Katalog importieren.</p>
+      <p class="sk-head__sub">Kuratierte &amp; eigene GitHub-/GitLab-Repositories durchsuchen, testen und zur Freigabe für den Katalog einreichen.</p>
     </div>
   </header>
 
@@ -76,7 +76,7 @@
               >
                 @for (sc of scopes(); track sc.id) { <option [value]="sc.id">{{ sc.key }}</option> }
               </select>
-              <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="importSelected()">In Katalog importieren</button>
+              <button type="button" class="tpr-btn tpr-btn--primary tpr-btn--sm" (click)="importSelected()">Importieren</button>
             </div>
           }
         </div>

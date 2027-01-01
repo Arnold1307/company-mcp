@@ -22,7 +22,7 @@ import java.util.concurrent.CompletableFuture;
 public class SkillCatalogController {
 
     private final SkillCatalogService catalogService;
-    private final SkillVersionService versionService;
+    private final SkillPublisher skillPublisher;
     private final SkillSearchService searchService;
     private final SkillFileService fileService;
     private final SkillSocialService socialService;
@@ -81,12 +81,12 @@ public class SkillCatalogController {
 
     @PostMapping("/api/v1/skills")
     @ResponseStatus(HttpStatus.CREATED)
-    public SkillDetailDto createSkill(
+    public SkillPublicationDto createSkill(
             @AuthenticationPrincipal TprPrincipal principal,
             @Valid @RequestBody CreateSkillRequest request
     ) {
         rbac.requireAnyRole(principal, Role.EDITOR, Role.CURATOR, Role.ADMIN, Role.PLATFORM_ADMIN);
-        return versionService.createDirectSkill(principal, request);
+        return skillPublisher.publish(principal, request);
     }
 
     // -------------------------------------------------------------------------
