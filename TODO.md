@@ -1,11 +1,12 @@
 # TODO – TPR-Plattform (`company-mcp`)
 
-Stand **29.12.2026**. Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANON` sind seit dem 16.11.2026 vollständig in `company-mcp` überführt und auf GitHub als `ARCHIVED` markiert.
+Stand **01.01.2027**. Die Vorgänger-Repositories `Arnold1307/company-skill-path` und `Arnold1307/KANON` sind seit dem 16.11.2026 vollständig in `company-mcp` überführt und auf GitHub als `ARCHIVED` markiert.
 
 ## Offen
 
 **CI & offene PRs (29.12.2026):**
-- [ ] Dependabot PR #25 scheiterte im Backend-Job wegen fehlendem `CONTRACTS_READ_TOKEN`; `.github/workflows/ci.yml` nutzt nun `secrets.CONTRACTS_READ_TOKEN || github.token` (da `sdlc-contracts` öffentlich ist). Re-Run nach Branch-Update prüfen.
+- [x] Dependabot PR #25 ist gemergt (`d99667f`, 29.12.); `.github/workflows/ci.yml` nutzt `secrets.CONTRACTS_READ_TOKEN || github.token`, die CI auf `main` ist grün.
+- [ ] **Zweitfreigabe in der Registry:** `/admin/items` lässt Admins und Projekt-Editoren weiter allein veröffentlichen. Entscheiden, ob dort dieselbe Regel gelten soll wie im Skill-Katalog.
 - [x] Frontend-Tests `shared-api:test` (einmaliger transienter Parallel-Flake unter Maven-/Docker-Last am 29.12.): 3 anschließende parallele uncached Nx-Läufe stabil grün (5/5 Projekte, 287/287 Tests).
 - [ ] `sdlc-contracts` 2.2.0 in `README.md`/CI bereits aktiv (veralteter Hinweis `2.1.0` unten korrigiert).
 

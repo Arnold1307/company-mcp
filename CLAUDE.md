@@ -160,17 +160,17 @@ Use one of the seed tokens: `ccr_aaaa...` (alice), `ccr_bbbb...` (bob), `ccr_ccc
 - **`org/`**: Consolidated organization hierarchy — teams, categories, scopes (`COMPANY`/`PROJECT`/`PERSONAL`)
 - **`skillcatalog/`**: Governed skill catalog (`/api/v1/skills`), versions, diffs. Search, facets and trends live in `SkillSearchService` (hybrid FTS + native `pgvector` RRF); files, diff and ZIP export in `SkillFileService`; social features (likes, watches, comments, ratings, issue reports) in `SkillSocialService`. The controller calls them directly. Visibility checks and the shared SQL fragments stay in `SkillCatalogService`.
 - **`personalskill/`**: Personal skill workbench (`/api/v1/my-skills`), immutable version snapshots, AI draft SSE chat, benchmark & ZIP export
-- **`discover/`**: GitHub/GitLab repository discovery (`/api/v1/discover`) with SSRF protection & 1-click skill import
+- **`discover/`**: GitHub/GitLab repository discovery (`/api/v1/discover`) with SSRF protection & skill import (shared scopes: as a submission)
 - **`eval/`**: Multi-model / multi-variant skill evaluation runner (`/api/v1/evals`) with `mustContain` / `mustNotContain` assertions
-- **`ruleproposal/`**: Idempotent rule proposal intake (`/api/v1/rule-proposals`) & accept/dismiss triage
-- **`governance/`**: Submissions (`/api/v1/submissions`), 6-stage quality pipeline + license check (SSE), four-eyes approvals, eval attestation, immutable tarball releases, emergency revoke (`Kill-Switch`), scope installations (`/api/v1/projects/{key}/installations`), SSE notifications (`/api/v1/notifications`), SHA-256 audit hash chain on an append-only `governance_audit_log` (V31). Review comments live in `SubmissionReviewCommentService`, the MR status poll in `MergeRequestStatusSync`
-- **`ai/`**: Dynamic AI route configuration (`/api/v1/admin/ai-routes`), data-boundary & daily budget guardrails (`AiGatewayService`)
+- **`ruleproposal/`**: Idempotent rule proposal intake (`/api/v1/rule-proposals`) & accept/dismiss triage (accept creates a submission)
+- **`governance/`**: Submissions (`/api/v1/submissions`), 6-stage quality pipeline + license check (SSE), four-eyes approvals, eval attestation, immutable tarball releases, emergency revoke (`Kill-Switch`), scope installations (`/api/v1/scopes/{scopeKey}/installations`), SSE notifications (`/api/v1/notifications`), SHA-256 audit hash chain on an append-only `governance_audit_log` (V31). Review comments live in `SubmissionReviewCommentService`, the MR status poll in `MergeRequestStatusSync`
+- **`ai/`**: Dynamic AI route configuration (`/api/v1/admin/settings/ai`), data-boundary & daily budget guardrails (`AiGatewayService`)
 - **`telemetry/`**: Usage event recording (async, fire-and-forget on virtual threads)
 
 ### Data Flow
 1. **Request** → Spring Security extracts PAT token or OAuth2 session (with CSRF check on session-authenticated mutations)
 2. **Auth** → `PatAuthenticationManager` validates token hash, loads user/roles, activates RLS tenant context
-3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant across all tenant tables (V1–V30)
+3. **RLS** → PostgreSQL `SET LOCAL app.current_tenant_id` isolates rows per tenant across all tenant tables
 4. **Resolver / Services** → Computes effective item set (`USER > PROJECT > TENANT`) or executes governed skill workflows
 5. **Response** → REST API, SSE stream, or MCP tools return resolved items/events
 
@@ -265,6 +265,8 @@ cd frontend && npx nx run-many --target=test --all
 - **V33__service_token_scopes.sql:** Scopes (`events.read`, `events.read.all`) on `tpr_service_token`
 - **V34__sdlc_event_feed_sequence.sql:** Per-tenant sequence `seq` on `sdlc_event` for the event feed
 - **V35__sdlc_event_feed_consumer_metrics.sql:** Poll state per feed consumer (`sdlc_event_feed_consumer_state`)
+- **V36__approval_review_rounds.sql:** `approval.superseded_at`; every new submit starts a new review round. Submissions that were `APPROVED` with outdated decisions go back to `IN_REVIEW`
+- **V37__skill_publication_by_submission.sql:** `personal_skill.submission_id`, `rule_proposal.accepted_submission_id` and `submission.content_by` (who wrote the current files)
 - **Gaps:** there is no V22 and no V26 file. The app-role password is set only by `R__align_app_role_password.sql`.
 
 ### RLS Policies
@@ -330,7 +332,7 @@ All endpoints require `Authorization: Bearer ccr_...` header. Base path: `/api/v
 - `GET /items/{itemId}/versions` — List versions for item
 - `GET /items/{itemId}/versions/{versionId}` — Get version
 - `POST /items/{itemId}/versions` — Create version (body: versionNumber, contentType, content)
-- `PUT /items/{itemId}/versions/{versionId}/publish` — DRAFT → PUBLISHED (auto-deprecates previous)
+- `PUT /items/{itemId}/versions/{versionId}/publish` — DRAFT → PUBLISHED (auto-deprecates previous); no second person required here
 - `PUT /items/{itemId}/versions/{versionId}/deprecate` — PUBLISHED → DEPRECATED
 - `PUT /items/{itemId}/versions/{versionId}/archive` — DEPRECATED → ARCHIVED
 
@@ -464,7 +466,7 @@ tooling, and its Dockerfile. Neither build depends on the other.
 │   │   └── oauth2/  search/  telemetry/
 │   ├── src/main/resources/
 │   │   ├── application.yml
-│   │   └── db/migration/{V1..V32,R}__*.sql (no V22, V26)
+│   │   └── db/migration/{V1..V37,R}__*.sql (no V22, V26)
 │   ├── src/test/java/de/papplic/ccr/
 │   │   ├── BaseIntegrationTest.java
 │   │   ├── TestSeeds.java

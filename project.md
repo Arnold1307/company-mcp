@@ -123,7 +123,7 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | `GET` | `/api/v1/items/{itemId}/versions` | List versions |
 | `GET` | `/api/v1/items/{itemId}/versions/{versionId}` | Get version |
 | `POST` | `/api/v1/items/{itemId}/versions` | Create version (DRAFT) |
-| `PUT` | `/api/v1/items/{itemId}/versions/{versionId}/publish` | DRAFT → PUBLISHED |
+| `PUT` | `/api/v1/items/{itemId}/versions/{versionId}/publish` | DRAFT → PUBLISHED (registry only, no second person required) |
 | `PUT` | `/api/v1/items/{itemId}/versions/{versionId}/deprecate` | PUBLISHED → DEPRECATED |
 | `PUT` | `/api/v1/items/{itemId}/versions/{versionId}/archive` | DEPRECATED → ARCHIVED |
 
@@ -181,11 +181,15 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 |---|---|---|
 | `GET` | `/api/v1/skills` | Faceted search (`q`, `category`, `level`, `platform`, `verified`, `sort`, `page`, `size`) |
 | `GET` | `/api/v1/skills/facets` | Facet counts by category, scope level, and platform |
-| `GET` | `/api/v1/skills/trending` | Top trending governed skills |
+| `GET` | `/api/v1/skills/trends` | Top trending governed skills |
+| `POST` | `/api/v1/skills` | New skill. Shared scopes: creates a submission; personal scope: published at once. Returns `SkillPublicationDto` (see below) |
+| `POST` | `/api/v1/skills/ai-draft` | AI draft for title, description and files |
 | `GET` | `/api/v1/skills/{name}` | Skill detail, versions, files, ratings, and comments |
-| `GET` | `/api/v1/skills/{name}/versions/{v}/diff/{other}` | Line-by-line diff between two skill versions |
-| `POST` | `/api/v1/skills/{name}/fork` | Copy governed skill into personal skills workbench |
-| `POST` | `/api/v1/skills/{name}/like` / `watch` / `ratings` / `comments` | Social & feedback actions |
+| `GET` | `/api/v1/skills/{name}/diff?from=&to=` | Line-by-line diff between two skill versions |
+| `POST` | `/api/v1/skills/{name}/like` / `comments` / `issues` | Toggle like, comment, report a problem |
+| `PUT` / `DELETE` | `/api/v1/skills/{name}/watch` / `ratings/mine` | Watch a skill, set or remove the own rating |
+
+`SkillPublicationDto`: `name`, `published`, `skillId` (only when published at once), `submissionId`, `submissionKey`, `submissionState`. `POST /api/v1/skills`, `POST /api/v1/discover/import` and `POST /api/v1/rule-proposals/{id}/accept` all return it.
 
 ### Personal Skills Workbench (`/api/v1/my-skills`)
 
@@ -193,9 +197,9 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 |---|---|---|
 | `GET` / `POST` | `/api/v1/my-skills` | List or create personal skills |
 | `PUT` / `DELETE` | `/api/v1/my-skills/{id}` | Update (creates immutable snapshot) or delete personal skill |
-| `POST` | `/api/v1/my-skills/ai-draft` | AI draft assistant |
-| `POST` | `/api/v1/my-skills/{id}/security-scan` / `benchmark` | Run security scan or simulated benchmark |
-| `POST` | `/api/v1/my-skills/{id}/submit` | Create governance submission from personal skill |
+| `POST` | `/api/v1/my-skills/chat` / `audit` / `test` / `benchmark` | AI draft chat, security scan, test run and benchmark |
+| `POST` | `/api/v1/my-skills/fork/{skillId}` | Copy governed skill into the personal workbench |
+| `POST` | `/api/v1/my-skills/{id}/publish-to-team` | Publish to a team scope through a governance submission |
 
 ### Submissions, Quality Pipeline & Releases (`/api/v1/submissions`)
 
@@ -205,21 +209,22 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | `POST` | `/api/v1/submissions/{id}/submit` | Run 6-stage quality pipeline + license check & open review |
 | `POST` | `/api/v1/submissions/{id}/withdraw` | Withdraw submission |
 | `GET` | `/api/v1/submissions/{id}/checks` / `score` / `approvals` / `diff` | Quality findings, traffic-light score, approval state & diff |
-| `POST` | `/api/v1/submissions/{id}/decide` | Submit `APPROVE` / `REQUEST_CHANGES` / `REJECT` (four-eyes enforced) |
+| `POST` | `/api/v1/submissions/{id}/decisions` | Submit `APPROVE` / `REQUEST_CHANGES` / `REJECT` (four-eyes enforced; decisions count until the next submit) |
 | `POST` | `/api/v1/submissions/{id}/eval-attestation` | Record eval attestation (`ADMIN` / `SECURITY_CHAMPION`) |
 | `POST` | `/api/v1/submissions/{id}/publish` | Publish immutable version & sync to `tpr_item` (`ADMIN` / `CURATOR`) |
-| `GET` / `POST` | `/api/v1/skills/{name}/versions/{v}/impact` / `revoke` | Impact analysis & emergency version revoke (`Kill-Switch`) |
+| `GET` / `POST` | `/api/v1/versions/{versionId}/impact` / `revoke` | Impact analysis & emergency version revoke (`Kill-Switch`) |
 
 ### Installations, Eval Lab, Discover, Proposals & AI Governance
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` / `POST` | `/api/v1/projects/{key}/installations` | List or install skills in a scope with SemVer range |
-| `GET` | `/api/v1/projects/{key}/updates` / `context-budget` / `manifest` / `mcp-config` | Scope update check, token budget, `kanon.yaml` & MCP JSON config |
-| `GET` / `POST` | `/api/v1/evals/models` / `runs` | List approved eval models, run multi-variant benchmarks & view history |
-| `GET` / `POST` | `/api/v1/discover/repos` / `import` | Register Git repos (SSRF-guarded), inspect `SKILL.md` & import |
-| `GET` / `POST` | `/api/v1/rule-proposals` | Idempotent rule proposal intake & `accept` / `dismiss` triage |
-| `GET` / `PUT` | `/api/v1/admin/ai-routes` / `audit/verify` | Dynamic AI route configuration & SHA-256 audit hash-chain verification |
+| `GET` / `POST` | `/api/v1/scopes/{scopeKey}/installations` | List or install skills in a scope with SemVer range |
+| `GET` | `/api/v1/scopes/{scopeKey}/updates` / `context-budget` / `manifest` / `mcp-config` | Scope update check, token budget, `kanon.yaml` & MCP JSON config |
+| `GET` / `POST` | `/api/v1/evals/models`, `runs` / `run` | List approved eval models, run multi-variant benchmarks & view history |
+| `GET` / `POST` | `/api/v1/discover/repos` / `import` | Register Git repos (SSRF-guarded), inspect `SKILL.md` & import (shared scopes: as a submission) |
+| `GET` / `POST` | `/api/v1/rule-proposals` | Idempotent rule proposal intake & `{id}/accept` (creates a submission) / `{id}/dismiss` triage |
+| `GET` / `PUT` | `/api/v1/admin/settings/ai` / `routes/{purpose}` | Dynamic AI route configuration |
+| `GET` | `/api/v1/governance/audit/verify` | SHA-256 audit hash-chain verification |
 | `GET` | `/api/v1/notifications` / `/api/v1/notifications/stream` | Notification inbox & live SSE stream |
 
 ---
@@ -279,6 +284,9 @@ Base path: `http://localhost:4200/api/v1` (via nginx) or `http://localhost:8080/
 | V11–V23 | `V11`..`V23` | Item optimistic locking, run costs/lineage, model registry & comparison log, LLM gateway/budgets, SDLC event store, evidence revisions & review indices |
 | V24 | `V24__consolidated_skill_governance_schema.sql` | Consolidated schema for teams, scopes, skill catalog, personal skills, discover repos, evals, rule proposals, submissions, installations, notifications, AI routing & audit hash chain (`FORCE ROW LEVEL SECURITY`) |
 | V25 | `V25__seed_consolidated_skills.sql` | Seed data for teams, scopes, categories, governed skills, personal skills, eval runs, rule proposals & AI routes |
+| V27–V35 | `V27`..`V35` | Service tokens & scopes, rule-proposal source, regression runs, incident close-back, append-only audit log, seed classification, event feed (details in `CLAUDE.md`) |
+| V36 | `V36__approval_review_rounds.sql` | Approvals count only for the review round they were given in |
+| V37 | `V37__skill_publication_by_submission.sql` | Links personal skills and rule proposals to their submission; records who wrote the current files |
 | R | `R__align_app_role_password.sql` | Repeatable migration aligning `tpr_app` password with `TPR_APP_PASSWORD` |
 
 ### Row-Level Security
