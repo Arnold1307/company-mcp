@@ -69,8 +69,9 @@
   "overrides": {
     "http-proxy-middleware": "4.2.2",
     "terser": "5.51.4",
-    "glob": "14.0.6",
-    "minimatch": "11.0.22",
+    "glob": "15.0.14",
+    "minimatch": "11.0.33",
+    "@isaacs/nonrecursive-glob-match": "1.1.15",
     "parse5": "8.1.1"
   }
 }
